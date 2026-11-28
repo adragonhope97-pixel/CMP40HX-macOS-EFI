@@ -16,7 +16,6 @@
 set +e
 
 KEXT_NAME="CMP40HXAccelerator.kext"
-EXPECT_SHA="a3f61d6b195dfc80ef7bd58e3bf7077605ab04ae35f8a0461d8a8f45f1252fb4"
 PROJ="$HOME/Desktop/CMP40HX-Metal-Skeleton"
 TS="$(date '+%Y%m%d-%H%M%S')"
 LOG="$HOME/Desktop/CMP40HX-ALLINONE-$TS.txt"
@@ -31,7 +30,7 @@ echo "日志: $LOG"
 # ---------------------------------------------------------------- 1. 找 U 盘
 say "1/7 定位 U 盘"
 DST_ROOT=""
-for cand in "/Volumes/<USB_VOLUME>" "/Volumes/<USB_VOLUME>"; do
+for cand in ""; do
   if [ -f "$cand/EFI/OC/config.plist" ]; then DST_ROOT="$cand"; break; fi
 done
 if [ -z "$DST_ROOT" ]; then
@@ -85,7 +84,7 @@ if otool -l "$SRC/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | grep -q "__km
   echo "OK: __kmod_info 段存在"
 else
   echo "FAIL: 缺 __kmod_info 段 —— 内核不会加载这个 kext"
-  echo "      说明源码里的 KMOD_EXPLICIT_DECL 没生效, 停止部署"
+  echo "      检查 src/CMP40HXAccelerator.cpp 的 kmod_info 定义与 build.sh 断言"
   read -r -p "按 Enter 退出..."; exit 1
 fi
 
@@ -93,6 +92,7 @@ fi
 say "4/7 复制 kext 到 U 盘"
 # 同时把最新的取证脚本同步进工程目录(若 U 盘上有)
 if [ -f "$DST_ROOT/verify-skeleton.sh" ]; then
+  mkdir -p "$PROJ/tests"
   cp "$DST_ROOT/verify-skeleton.sh" "$PROJ/tests/verify-skeleton.sh" && echo "已更新 tests/verify-skeleton.sh (v2)"
 fi
 rm -rf "$KEXTS/$KEXT_NAME"
@@ -124,7 +124,7 @@ else:
     add.append({
         "Arch": "Any",
         "BundlePath": name,
-        "Comment": "PMC probe v0.2 (CMP 40HX)",
+        "Comment": "PMC probe (CMP40HX skeleton)",
         "Enabled": True,
         "ExecutablePath": "Contents/MacOS/CMP40HXAccelerator",
         "MaxKernel": "",
@@ -225,14 +225,13 @@ echo "改后 SHA256: $CFG_SHA_AFTER"
 # ---------------------------------------------------------------- 完成
 say "全部完成"
 cat <<EOF
-已启用: $KEXT_NAME (ProbeScore 40000, PMC 探针 v0.2)
+已启用: $KEXT_NAME (ProbeScore 40000, PMC 探针)
 备份  : $BAK
 
 下一步:
   1) 重启 Mac
-  2) 桌面出来后, 终端执行:
-       bash ~/Desktop/CMP40HX-Metal-Skeleton/tests/verify-skeleton.sh
-  3) 把生成的 CMP40HX-SKELETON-*.txt 发回分析
+  2) 桌面出来后, 双击 U 盘上的 mac-98-verify-all.command(需输一次密码)
+  3) 报告自动写到桌面 + U 盘, 交回分析
 
 预期: 启动日志出现 "CMP40HX-Probe: sample 0: boot0=0x..."
       ioreg 里 CMP40HX,verdict = GPU_ALIVE 或 GPU_NOT_RESPONDING

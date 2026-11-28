@@ -12,7 +12,7 @@ echo "===== CMP40HX REVERT $TS ====="
 
 # 找 U 盘
 DST_ROOT=""
-for cand in "/Volumes/<USB_VOLUME>" "/Volumes/<USB_VOLUME>"; do
+for cand in ""; do
   [ -f "$cand/EFI/OC/config.plist" ] && { DST_ROOT="$cand"; break; }
 done
 if [ -z "$DST_ROOT" ]; then
@@ -39,6 +39,20 @@ echo "备份 SHA256: $(shasum -a 256 "$BAK" | awk '{print $1}')"
 cp "$CFG" "$CFG.before-revert-$TS"
 cp "$BAK" "$CFG" || { echo "FAIL: 恢复失败"; read -r -p "按 Enter 退出..."; exit 1; }
 echo "已恢复 config.plist"
+python3 - "$CFG" <<'PY'
+import sys, plistlib
+cfg = sys.argv[1]
+with open(cfg,'rb') as f: d = plistlib.load(f)
+add = d.get('Kernel',{}).get('Add',[])
+n0 = len(add)
+add2 = [k for k in add if k.get('BundlePath') != 'CMP40HXAccelerator.kext']
+if len(add2) != n0:
+    d['Kernel']['Add'] = add2
+    with open(cfg,'wb') as f: plistlib.dump(d, f, sort_keys=False)
+    print("REVERT: 已剥除探针条目 (%d -> %d)" % (n0, len(add2)))
+else:
+    print("REVERT: 探针条目不存在, 无需剥除")
+PY
 plutil -lint "$CFG" || echo "WARN: plutil 校验未通过, 请人工检查"
 
 # 删除 kext
@@ -51,6 +65,6 @@ fi
 
 echo
 echo "完成。当前 config SHA256: $(shasum -a 256 "$CFG" | awk '{print $1}')"
-echo "预期基线值: 43182d0baeb832cf8781405365cbda5ba57efdbb6ed7e2ebad2322c47b89ebe4"
+echo "最近一次部署改后基线: 3a61c901bb3dc27e0f398713cfbb2669c34e4c211be274330059a6d6faab9dcd (PLAN-PROBE-V03)"
 echo "现在可以正常重启。"
 read -r -p "按 Enter 退出..."

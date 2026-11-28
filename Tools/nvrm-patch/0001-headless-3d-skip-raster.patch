@@ -1,0 +1,84 @@
+diff --git a/kexts/NVRM/NVRM.cpp b/kexts/NVRM/NVRM.cpp
+index 3c942d5..e867377 100644
+--- a/kexts/NVRM/NVRM.cpp
++++ b/kexts/NVRM/NVRM.cpp
+@@ -1073,6 +1073,47 @@ static bool nvrmNoDisplayAnywhere()
+     return nvrmNoDisplayOnAnyConnector(counts, n);
+ }
+ 
++// ---------------------------------------------------------------------------
++// Headless 3D controller support (CMP 40HX and other mining cards)
++//
++// A card whose PCI class is 03/02 (3D controller) has no display engine. The
++// raster and head registers this driver reads to measure the boot screen do not
++// exist there, and on some boards reading them takes the card off the bus. The
++// RM gate then reads PMC_BOOT_0/42 as 0xFFFFFFFF and reports
++// NV_ERR_GPU_IS_LOST (0xF) - which looks like "device unsupported" but is not.
++//
++// Keep those reads away from headless cards, and log what the gate sees.
++// ---------------------------------------------------------------------------
++static bool nvrmIsHeadless3D(IOPCIDevice *pci)
++{
++    if (!pci) return false;
++    const UInt8 cls = pci->configRead8(0x0B);
++    const UInt8 sub = pci->configRead8(0x0A);
++    return (cls == 0x03 && sub == 0x02);
++}
++
++static void nvrmLogPmcRegisters(nv_state_t *nv, IOPCIDevice *pci)
++{
++    if (!nv || !nv->regs || !nv->regs->cpu_address) { LOG("pmc: no register window"); return; }
++    // The gate (osapi.c) maps this window without touching the command register, and go(2)
++    // only enables memory decode after pass 1. A BAR read with decode off answers all-F,
++    // which is indistinguishable from a dead card - so make the state visible and correct it.
++    const UInt16 cmd = pci ? pci->configRead16(0x04) : 0;
++    if (pci && !(cmd & 0x2)) { pci->setMemoryEnable(true); LOG("pmc: memory decode was off - enabled (cmd was 0x%04x)", cmd); }
++    IOMemoryDescriptor *md = IOMemoryDescriptor::withPhysicalAddress(
++        (IOPhysicalAddress)nv->regs->cpu_address, 0x1000, kIODirectionIn);
++    IOMemoryMap *map = md ? md->map(kIOMapInhibitCache) : NULL;
++    if (!map) { LOG("pmc: BAR0 map failed"); if (md) md->release(); return; }
++    volatile UInt32 *b = (volatile UInt32 *)map->getVirtualAddress();
++    if (!b) { LOG("pmc: BAR0 virtual address missing"); map->release(); if (md) md->release(); return; }
++    const UInt32 b0 = b[0], b1 = b[1], b42 = b[0xA00 / 4];   // NV_PMC_BOOT_0/1/42, nv_ref.h:151-152
++    LOG("pmc: BOOT_0=0x%08x BOOT_1=0x%08x BOOT_42=0x%08x cmd=0x%04x%s",
++        b0, b1, b42, cmd,
++        (b0 == 0xFFFFFFFFu && b42 == 0xFFFFFFFFu)
++            ? "  <-- card is not answering register reads (gate will say GPU_IS_LOST)" : "");
++    map->release(); if (md) md->release();
++}
++
+ void NVRM::autoGo(void *p0, wait_result_t)
+ {
+     NVRM *s = (NVRM *)p0;
+@@ -1101,9 +1142,20 @@ void NVRM::autoGo(void *p0, wait_result_t)
+     } else {
+         IOSleep(s->fAutoGoSettleMs);
+     }
+-    s->measureBootRaster();
+-    { thread_t hw = THREAD_NULL; s->retain();
+-      if (kernel_thread_start(&NVRM::headWatch, s, &hw) == KERN_SUCCESS) thread_deallocate(hw); else s->release(); }
++    {
++        char nr[8] = { 0 };
++        const bool noRaster = PE_parse_boot_argn("-nvrmnoraster", nr, sizeof nr);
++        const bool headless = nvrmIsHeadless3D(s->fPCI);
++        if (noRaster || headless) {
++            LOG("boot raster + headwatch: skipped (%s) - no display engine to read",
++                noRaster ? "-nvrmnoraster" : "PCI class 0302 headless 3D controller");
++            s->fPCI->setProperty("nvrm-raster-skipped", noRaster ? "boot-arg" : "headless-0302");
++        } else {
++            s->measureBootRaster();
++            thread_t hw = THREAD_NULL; s->retain();
++            if (kernel_thread_start(&NVRM::headWatch, s, &hw) == KERN_SUCCESS) thread_deallocate(hw); else s->release();
++        }
++    }
+     { uint64_t t; clock_get_uptime(&t); absolutetime_to_nanoseconds(t, &s->fBringUpStartNs); }
+     s->fBringUp = 1;
+     IOReturn r = s->go(2);
+@@ -1877,6 +1929,7 @@ IOReturn NVRM::go(uint32_t pass)
+             }
+         }
+         {
++            nvrmLogPmcRegisters(nv, fPCI);
+             NV_STATUS sup = rm_is_supported_device(NULL, nv);
+             if (sup != NV_OK) {
+                 LOG("rm_is_supported_device -> 0x%x: RM will not drive device 0x%04x - stopping, card untouched",

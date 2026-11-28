@@ -1,5 +1,17 @@
 # CMP 40HX EFI — macOS / OpenCore 适配工程(完整文档)
 
+## ⚠️ 重要:全项目 Bug 审计报告(必读)
+
+**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁 118 项审查(13 处修复)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
+
+**🧪 新版本:EFI v1.1-beta-UNTESTED 已发布(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
+
+**⚠️ IMPORTANT (EN): full bug audit → [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · NEW: EFI v1.1-beta-UNTESTED (v1.0 untouched, for testing only)**
+
+**⚠️ 重要 (繁):全專案 Bug 稽核 → [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · 新版本 EFI v1.1-beta-UNTESTED(僅供測試)**
+
+---
+
 简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省)
 
 > 本 README 即项目完整文档(开发过程 / 规则 / 技术决策 / Bug / 测试 / 隐私审计全部内联)。
@@ -304,6 +316,86 @@ bash mac-99-revert.command
 - [`Docs/research/11-RM-GATE-CORRECTION.md`](Docs/research/11-RM-GATE-CORRECTION.md) — RM 门禁结论纠错(0xF = GPU_IS_LOST)
 - [`Docs/research/12-PROBE-LOAD-10-PLANS.md`](Docs/research/12-PROBE-LOAD-10-PLANS.md) — 探针不加载的 10 方案裁决(10→5→2→1)
 - [`Docs/research/13-PREBOOT-AUDIT.md`](Docs/research/13-PREBOOT-AUDIT.md) — 启动前风险审计(两轮,含 7 个必然失败级缺陷)
+- [`Docs/research/14-RM-PATCH-100-ROUNDS-REVIEW.md`](Docs/research/14-RM-PATCH-100-ROUNDS-REVIEW.md) — RM 补丁 118 项审查(10 维度,13 处修复 + 2 误报纠正)
+- [`Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md`](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) — **全项目 Bug 史汇总 + 二进制层取证(必读)**
+- 专题研究(7 篇):[RM-DEVICE-ADMISSION](Docs/RM-DEVICE-ADMISSION.md) · [GSP-FIRMWARE-LOADING](Docs/GSP-FIRMWARE-LOADING.md) · [GPU-INITIALIZATION](Docs/GPU-INITIALIZATION.md) · [METAL-COMPUTE-SUPPORT](Docs/METAL-COMPUTE-SUPPORT.md) · [VULKAN-COMPUTE-SUPPORT](Docs/VULKAN-COMPUTE-SUPPORT.md) · [OPENCL-COMPUTE-SUPPORT](Docs/OPENCL-COMPUTE-SUPPORT.md) · [GPU-COMPUTE-VALIDATION](Docs/GPU-COMPUTE-VALIDATION.md)(九层验证总表)
+
+## 二十一、NVIDIA Resource Manager（RM）设备准入检查机制研究
+
+> Analysis of NVIDIA Resource Manager Device Admission and GPU Initialization Checks
+> 研究状态:进行中(PMC 探针实机验证阶段)· 更新:2026-11-28 · 结论一律标注证据级 L1–L4
+
+### 21.1 RM 是什么
+
+- **RM(Resource Manager,资源管理器)**是 NVIDIA GPU 驱动栈的核心组件,源代码位于 NVIDIA 开源仓库 open-gpu-kernel-modules。
+- 本项目实机安装的 NullMoth 2.6.5(2026-11-01)对应 NVIDIA 开源栈 615.78.08;NullMoth 当前源码树(87e524ab,3.0 开发版)与正式发布 v3.1(2026-11-24)的内核驱动和 GSP 固件已改基 **r620(620.70.06)**——上游 PROVENANCE.md(P7)明确记载 "615.78.08" 是旧文档的过期表述并已修正。产物即 `NVRM.kext`(配套 NVAccel / NVRMFB / NVRMAGDC 共四件)。
+- `NVRM.kext` 位于 `/Library/Extensions`,经 AuxKC(辅助内核集合)加载——与 OpenCore 注入无关。
+- **OpenCore/EFI 与这套机制无关**:OC 只负责把 kext 送进内核、修改 IORegistry;是否"接纳"这张卡,由 macOS 内核里的 NVIDIA 代码自行决定。
+
+```
+UEFI / OpenCore(引导层)        ← 与准入检查无关;DeviceProperties 注入止步于 IORegistry
+         ↓
+macOS XNU 内核
+   └─ NVRM.kext(RM 所在)      ← 准入检查在这里执行:内核态 CPU 上的软件逻辑
+         ↓  经 BAR0 MMIO 读卡上寄存器
+GPU 硬件(TU106)               ← 检查对象:PMC_BOOT_0 / PMC_BOOT_42 硅片寄存器
+```
+
+### 21.2 实机准入序列(L4,已证实)
+
+首次实机安装 NullMoth 2.6.5(macOS 26.7.2)后的初始化时间线:
+
+```
+rm_init_rm OK                                   ← RM 框架初始化成功
+os_map_kernel_space start=0xf6000000            ← 映射 BAR0(16MB)
+NVRM: GPU 0000:02:00.0 (10de:1f0b) has fallen off the bus
+                                                ← 寄存器读时卡停止应答
+rm_is_supported_device -> 0xf                   ← 准入检查返回 0xF
+auto-go: go(2) -> 0xe00002c7 (fPassDone 0)
+boot hold RELEASED (go(2) failed)               ← 优雅降级:卡保持原样,系统照常启动
+```
+
+结果:NVRM 类实例 = 1(已绑定 PCI 节点)、NVRMFBClaim 抢位成功(ProbeScore 30000 > IONDRVSupport 20000),但 NVAccel = 0,GSP / GPU 初始化 / Metal 全部 NOT REACHED。失败模式安全:无 panic、无系统不稳。
+
+### 21.3 认知演进:两阶段修正
+
+**阶段一假设(已被修正)**:0xF 表示设备 ID 不在 R615 支持表(消费卡子集不含 CMP SKU),按 PCI ID 拒绝。
+
+- 对应实测(L4):DeviceProperties 注入 `device-id = 0x1F02`(RTX 2070)→ IORegistry 层生效(`device-id = <021f0000>`),但 RM 依旧读到 0x1F0B 并拒绝。原因:DeviceProperties 只改 IORegistry 属性,不改 PCI 配置空间,更触达不到卡上的硅片寄存器。
+
+**阶段二修正(源码级,L3,已对照 620.70.06 原文逐行核验)**:
+
+- `nvstatuscodes.h`(620.70.06):`NV_ERR_GPU_IS_LOST` = **0x0000000F**("GPU lost from the bus");`NV_ERR_NOT_SUPPORTED` = `0x00000056`。实测日志的 0xF 是前者。
+- `rm_is_supported_device`(osapi.c:3221,620.70.06)**没有 PCI-ID 表**,判据全部来自硅片寄存器:映射 BAR0 首页 → 读 `PMC_BOOT_0/1/42` → **BOOT_0 与 BOOT_42 均为 0xFFFFFFFF 时,函数自己打印 "fallen off the bus and is not responding to commands" 并返回 NV_ERR_GPU_IS_LOST(0xF)**——L4 时间线中的 "fallen off the bus" 与 "-> 0xf" 出自同一函数同一代码路径,逐行吻合。
+- 门禁后半段:`rm_is_legacy_arch`(旧架构 → 0x56)→ `halmgrGetHalForGpu`(按 PMC 硅片 ARCH/IMPL 选 HAL;无 HAL 才报 "does not include the required GSP")。**TU106 的 HAL 在 620.70.06 中存在:只要卡应答寄存器读,门禁即通过**。
+- 因此日志文案 "RM will not drive device 0x1f0b" 是 NullMoth 包装层(NVRM.cpp:1929)的翻译;底层语义是:**卡不应答寄存器读,RM 视为 GPU 已掉线并放弃**。
+
+### 21.4 两层检查对照
+
+| 层 | 检查内容 | CMP 40HX 结果 | 证据级 |
+|----|----------|---------------|--------|
+| 开源层(osapi.c) | class=0x03、subclass 0x00/0x02、vendor=0x10DE、device≥0x0020 | 全部通过 | L3 |
+| 硅片层(PMC 寄存器) | PMC_BOOT_0 / PMC_BOOT_42 可读且非全 F | 实测失败(0xF) | L4 |
+
+### 21.5 工作假设:显示寄存器读杀卡(L3,未验证)
+
+NullMoth 的 `measureBootRaster()` / `headWatch()` 在准入检查**之前**就读 BAR0 的显示光栅/head 寄存器(0x616330、0x682064、0x688000+0x1000)。CMP 40HX 是 class 0302(3D controller,无显示引擎):若这些读会让卡从总线消失,紧接着的准入检查就会读到全 F,误报 GPU_IS_LOST。该假设与 L4 时间线(先 "fallen off the bus",后准入失败)自洽,待实机检验。
+
+### 21.6 验证路径(进行中)
+
+1. **PMC 探针 kext(自研,ProbeScore 40000 > NVRM 1000)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。(部署二进制 v0.3.1;泛化源码 v0.4.0 已就绪待构建)
+2. **可选显示寄存器测试(`-cmpprobedisp`,默认关闭)**:读显示寄存器 → 等 100ms → 再读 PMC,直接检验 21.5 假设。
+3. **NVRM 源码补丁 `0001-headless-3d-skip-raster`(已写入源码树,未构建)**:headless 3D 卡(class 0302)跳过 boot raster / head watch,并在准入检查前记录 PMC 值(`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`)。**上游 v3.1(2026-11-24)changelog 不含同类修复——单独升级官方版不能解决本卡问题**。
+4. **安装器设备表**:`package/install.sh` SUPPORTED_IDS(251 个 ID,源自 620.70.06)不含 1F0B,但有 `device >= 0x1E00`(Turing+)回退,1F0B 安装不被拦截;RM 运行时门禁与该表无关(见 19.3 硅片判据)。
+5. **构建路径**:补丁基于源码树 87e524ab + open-gpu-kernel-modules 620.70.06 pristine,经 `build/build_nvrm.sh` 在 Mac 上构建(Xcode 16)。
+6. **剩余未知**:即使宿主侧准入通过,GSP 固件(gsp_tu10x.bin,运行于 GPU 内部处理器)是否有自己的设备校验仍未知(官方 GSP 文档未记载);但由于门禁本体已证实为活体检查而非 ID 表、TU106 的 HAL 存在,本路径前景显著好于早期 <30% 的保守评估。
+
+### 21.7 结论边界(防误读)
+
+- 不把"kext 已加载"当成"Metal 可用";不把"PCI 设备识别"当成"GPU 初始化成功"。
+- 所有结论按 L1(静态分析)/ L2(自动化测试)/ L3(源码级,可复现)/ L4(目标机实测)分级;19.5 的假设尚未实机验证。
+- 完整日志:Docs/RESEARCH-LOG-NVRM-GATE.md · Docs/INSTALL-LOG.md。
+
 
 ---
 
@@ -497,7 +589,7 @@ OpenCorePkg (1.0.8) — acidanthera; OpenCore Configuration.pdf; Dortania Instal
 
 ### Research Documents
 
-Docs/research/01 Windows hardware forensics · 02 NullMoth source audit · 03 CMP 40HX adaptation analysis · 04 Metal implementation plan · 09 EFI provenance audit · 10 Picker audit; Docs/BUG-DETECTION-MATRIX.md · BUG-FIX-LOG.md · INSTALL-LOG.md
+Docs/research/01 Windows hardware forensics · 02 NullMoth source audit · 03 CMP 40HX adaptation analysis · 04 Metal implementation plan · 09 EFI provenance audit · 10 Picker audit; Docs/BUG-DETECTION-MATRIX.md · BUG-FIX-LOG.md · INSTALL-LOG.md; topic studies: RM-DEVICE-ADMISSION · GSP-FIRMWARE-LOADING · GPU-INITIALIZATION · METAL-COMPUTE-SUPPORT · VULKAN-COMPUTE-SUPPORT · OPENCL-COMPUTE-SUPPORT · GPU-COMPUTE-VALIDATION · 14-RM-PATCH-100-ROUNDS-REVIEW · **15-BINARY-LEVEL-BUG-AUDIT (must read)**
 
 ### License
 
@@ -506,6 +598,82 @@ Project files: MIT (LICENSE). Bundled kext binaries belong to their upstream aut
 ### Disclaimer
 
 For study and research only. Hackintoshing sits in a gray area of Apple's EULA; use at your own risk. The authors are not responsible for hardware damage, data loss, or EULA violations. Not affiliated with Apple, NVIDIA, or ASUS.
+
+### Analysis of NVIDIA Resource Manager Device Admission and GPU Initialization Checks
+
+> Status: in progress (real-machine PMC probe validation stage) · Updated: 2026-11-28 · Every conclusion graded L1–L4
+
+#### What RM is
+
+- **RM (Resource Manager)** is the core component of the NVIDIA GPU driver stack; its sources live in NVIDIA's open-gpu-kernel-modules repository.
+- The NullMoth 2.6.5 build installed on this machine (2026-11-01) maps to NVIDIA's open stack 615.78.08; NullMoth's current tree (87e524ab, 3.0-dev) and release v3.1 (2026-11-24) base their kernel driver and GSP firmware on **r620 (620.70.06)** — upstream PROVENANCE.md (P7) records the "615.78.08" mentions as stale and corrected. The result is `NVRM.kext` (plus NVAccel / NVRMFB / NVRMAGDC).
+- `NVRM.kext` lives in `/Library/Extensions` and loads via the Auxiliary Kernel Collection — not via OpenCore injection.
+- **OpenCore/EFI has nothing to do with this mechanism**: OC only injects kexts and edits the IORegistry; whether the card is "admitted" is decided by NVIDIA's own code inside the macOS kernel.
+
+```
+UEFI / OpenCore (boot layer)      ← unrelated to the admission check; DeviceProperties stops at the IORegistry
+         ↓
+macOS XNU kernel
+   └─ NVRM.kext (RM lives here)   ← the check runs here: software logic on the CPU, kernel mode
+         ↓  BAR0 MMIO register reads
+GPU hardware (TU106)              ← the checked object: PMC_BOOT_0 / PMC_BOOT_42 silicon registers
+```
+
+#### Measured admission sequence (L4, confirmed)
+
+Timeline of the first real-machine install of NullMoth 2.6.5 (macOS 26.7.2):
+
+```
+rm_init_rm OK                                   ← RM framework init OK
+os_map_kernel_space start=0xf6000000            ← BAR0 (16MB) mapped
+NVRM: GPU 0000:02:00.0 (10de:1f0b) has fallen off the bus
+                                                ← card stops answering register reads
+rm_is_supported_device -> 0xf                   ← admission check returns 0xF
+auto-go: go(2) -> 0xe00002c7 (fPassDone 0)
+boot hold RELEASED (go(2) failed)               ← graceful degradation: card untouched, system boots on
+```
+
+Result: NVRM class instance = 1 (bound to the PCI node), NVRMFBClaim claim succeeded (ProbeScore 30000 > IONDRVSupport 20000), but NVAccel = 0 and GSP / GPU init / Metal were all NOT REACHED. The failure mode is safe: no panic, no instability.
+
+#### Two-stage correction of our understanding
+
+**Stage-one hypothesis (superseded)**: 0xF meant the device ID was not in the R615 support table (consumer subset without CMP SKUs) — rejection by PCI ID.
+
+- Measured (L4): DeviceProperties injection of `device-id = 0x1F02` (RTX 2070) took effect at the IORegistry layer (`device-id = <021f0000>`), yet RM still read 0x1F0B and refused. DeviceProperties only edits IORegistry properties — it cannot touch PCI config space, let alone on-card silicon registers.
+
+**Stage-two correction (source-level, L3, verified line-by-line against the 620.70.06 sources)**:
+
+- `nvstatuscodes.h` (620.70.06): `NV_ERR_GPU_IS_LOST` = **0x0000000F** ("GPU lost from the bus"); `NV_ERR_NOT_SUPPORTED` = `0x00000056`. The measured 0xF is the former.
+- `rm_is_supported_device` (osapi.c:3221, 620.70.06) **has no PCI-ID table**; every check reads silicon registers: map the first BAR0 page → read `PMC_BOOT_0/1/42` → **if BOOT_0 and BOOT_42 are both 0xFFFFFFFF the function itself prints "fallen off the bus and is not responding to commands" and returns NV_ERR_GPU_IS_LOST (0xF)** — in the L4 timeline "fallen off the bus" and "-> 0xf" come from the same function and the same code path, matching line by line.
+- Second half of the gate: `rm_is_legacy_arch` (legacy → 0x56) → `halmgrGetHalForGpu` (selects a HAL from the silicon ARCH/IMPL in the PMC registers; no HAL → "does not include the required GSP"). **TU106 has a HAL in 620.70.06: the gate passes as soon as the card answers register reads**.
+- The log line "RM will not drive device 0x1f0b" is therefore the NullMoth wrapper's wording (NVRM.cpp:1929); the underlying meaning is: **the card does not answer register reads, and RM treats it as a lost GPU and gives up**.
+
+#### Two-layer check table
+
+| Layer | Check | CMP 40HX result | Level |
+|-------|-------|-----------------|-------|
+| Open layer (osapi.c) | class=0x03, subclass 0x00/0x02, vendor=0x10DE, device≥0x0020 | all pass | L3 |
+| Silicon layer (PMC registers) | PMC_BOOT_0 / PMC_BOOT_42 readable and not all-F | measured failure (0xF) | L4 |
+
+#### Working hypothesis: display-register reads kill the card (L3, unverified)
+
+NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head registers (0x616330, 0x682064, 0x688000+0x1000) **before** the admission check. CMP 40HX is class 0302 (3D controller, no display engine): if those reads take the card off the bus, the immediately following check reads all-F and misreports GPU_IS_LOST. Consistent with the L4 timeline ("fallen off the bus" precedes the check); pending real-machine verification.
+
+#### Verification path (in progress)
+
+1. **PMC probe kext (self-built, ProbeScore 40000 > NVRM 1000)**: bypasses RM, reads PMC_BOOT_0/1/42 directly, verdict = GPU_ALIVE / GPU_NOT_RESPONDING — answering "does the card answer register reads under macOS at all". (deployed binary v0.3.1; generalized source v0.4.0 ready to build)
+2. **Optional display-register test (`-cmpprobedisp`, off by default)**: read display registers → wait 100 ms → read PMC again — directly tests the hypothesis above.
+3. **NVRM source patch `0001-headless-3d-skip-raster` (applied to the source tree, not built)**: headless 3D cards (class 0302) skip boot raster / head watch, and PMC values are logged before the admission check (`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`). **Upstream v3.1 (2026-11-24) contains no equivalent fix — upgrading the official build alone does not solve this card's problem**.
+4. **Installer device table**: `package/install.sh` SUPPORTED_IDS (251 IDs from 620.70.06) does not list 1F0B, but a `device >= 0x1E00` (Turing+) fallback accepts it at install time; the RM runtime gate is unrelated to that table (silicon-based, see the correction above).
+5. **Build path**: the patch is based on tree 87e524ab + open-gpu-kernel-modules 620.70.06 pristine, built on the Mac via `build/build_nvrm.sh` (Xcode 16).
+6. **Remaining unknown**: whether the GSP firmware (gsp_tu10x.bin, running on the GPU's internal processor) performs its own device validation is not documented upstream; but since the gate itself is proven to be a liveness check rather than an ID table, and TU106 has a HAL, this path looks considerably better than the early conservative (<30%) estimate.
+
+#### Reading rules (anti-misinterpretation)
+
+- Do not read "kext loaded" as "Metal works"; do not read "PCI device identified" as "GPU initialized".
+- All conclusions graded L1 (static analysis) / L2 (automated tests) / L3 (source-level, reproducible) / L4 (target-machine measurement); the display-register hypothesis is not yet machine-verified.
+- Full logs: Docs/RESEARCH-LOG-NVRM-GATE.md · Docs/INSTALL-LOG.md.
+
 
 ---
 
@@ -739,7 +907,7 @@ For study and research only. Hackintoshing sits in a gray area of Apple's EULA; 
 
 ### 深度研究文件
 
-Docs/research/01 Windows 硬體取證 · 02 NullMoth 原始碼稽核 · 03 CMP 40HX 適配分析 · 04 Metal 實施計畫 · 09 EFI 來源溯源 · 10 Picker 稽核；Docs/BUG-DETECTION-MATRIX.md · BUG-FIX-LOG.md · INSTALL-LOG.md
+Docs/research/01 Windows 硬體取證 · 02 NullMoth 原始碼稽核 · 03 CMP 40HX 適配分析 · 04 Metal 實施計畫 · 09 EFI 來源溯源 · 10 Picker 稽核；Docs/BUG-DETECTION-MATRIX.md · BUG-FIX-LOG.md · INSTALL-LOG.md；專題研究：RM-DEVICE-ADMISSION · GSP-FIRMWARE-LOADING · GPU-INITIALIZATION · METAL-COMPUTE-SUPPORT · VULKAN-COMPUTE-SUPPORT · OPENCL-COMPUTE-SUPPORT · GPU-COMPUTE-VALIDATION · 14-RM-PATCH-100-ROUNDS-REVIEW · **15-BINARY-LEVEL-BUG-AUDIT（全專案 Bug 稽核，必讀）**
 
 ### 授權條款
 
@@ -748,3 +916,82 @@ Docs/research/01 Windows 硬體取證 · 02 NullMoth 原始碼稽核 · 03 CMP 4
 ### 免責聲明
 
 本專案僅供學習研究。Hackintosh 依 Apple EULA 屬灰色地帶，使用風險自負；作者不對任何硬體損壞、資料遺失或違反 EULA 的後果負責。本專案與 Apple、NVIDIA、ASUS 無任何關聯。
+
+---
+
+### NVIDIA Resource Manager（RM）裝置准入檢查機制研究
+
+> Analysis of NVIDIA Resource Manager Device Admission and GPU Initialization Checks
+> 研究狀態：進行中（PMC 探針實機驗證階段）· 更新：2026-11-28 · 結論一律標註證據級 L1–L4
+
+#### RM 是什麼
+
+- **RM（Resource Manager，資源管理器）**是 NVIDIA GPU 驅動堆疊的核心元件，原始碼位於 NVIDIA 開源倉庫 open-gpu-kernel-modules。
+- 本專案實機安裝的 NullMoth 2.6.5（2026-11-01）對應 NVIDIA 開源堆疊 615.78.08；NullMoth 目前原始碼樹（87e524ab，3.0 開發版）與正式發布 v3.1（2026-11-24）的核心驅動和 GSP 韌體已改基 **r620（620.70.06）**——上游 PROVENANCE.md（P7）明確記載「615.78.08」是舊文件的過期表述並已修正。產物即 `NVRM.kext`（配套 NVAccel／NVRMFB／NVRMAGDC 共四件）。
+- `NVRM.kext` 位於 `/Library/Extensions`，經 AuxKC（輔助核心集合）載入——與 OpenCore 注入無關。
+- **OpenCore／EFI 與這套機制無關**：OC 只負責把 kext 送進核心、修改 IORegistry；是否「接納」這張卡，由 macOS 核心裡的 NVIDIA 程式碼自行決定。
+
+```
+UEFI / OpenCore（引導層）        ← 與准入檢查無關；DeviceProperties 注入止步於 IORegistry
+         ↓
+macOS XNU 核心
+   └─ NVRM.kext（RM 所在）      ← 准入檢查在這裡執行：核心態 CPU 上的軟體邏輯
+         ↓  經 BAR0 MMIO 讀卡上暫存器
+GPU 硬體（TU106）               ← 檢查對象：PMC_BOOT_0 / PMC_BOOT_42 矽片暫存器
+```
+
+#### 實機准入序列（L4，已證實）
+
+首次實機安裝 NullMoth 2.6.5（macOS 26.7.2）後的初始化時間線：
+
+```
+rm_init_rm OK                                   ← RM 框架初始化成功
+os_map_kernel_space start=0xf6000000            ← 映射 BAR0（16MB）
+NVRM: GPU 0000:02:00.0 (10de:1f0b) has fallen off the bus
+                                                ← 暫存器讀取時卡停止應答
+rm_is_supported_device -> 0xf                   ← 准入檢查回傳 0xF
+auto-go: go(2) -> 0xe00002c7 (fPassDone 0)
+boot hold RELEASED (go(2) failed)               ← 優雅降級：卡保持原樣，系統照常啟動
+```
+
+結果：NVRM 類別實例 = 1（已綁定 PCI 節點）、NVRMFBClaim 搶位成功（ProbeScore 30000 > IONDRVSupport 20000），但 NVAccel = 0，GSP／GPU 初始化／Metal 全部 NOT REACHED。失敗模式安全：無 panic、無系統不穩。
+
+#### 認知演進：兩階段修正
+
+**階段一假設（已被修正）**：0xF 表示裝置 ID 不在 R615 支援表（消費卡子集不含 CMP SKU），按 PCI ID 拒絕。
+
+- 對應實測（L4）：DeviceProperties 注入 `device-id = 0x1F02`（RTX 2070）→ IORegistry 層生效（`device-id = <021f0000>`），但 RM 依舊讀到 0x1F0B 並拒絕。原因：DeviceProperties 只改 IORegistry 屬性，不改 PCI 配置空間，更觸达不到卡上的矽片暫存器。
+
+**階段二修正（原始碼級，L3，已對照 620.70.06 原文逐行核驗）**：
+
+- `nvstatuscodes.h`（620.70.06）：`NV_ERR_GPU_IS_LOST` = **0x0000000F**（"GPU lost from the bus"）；`NV_ERR_NOT_SUPPORTED` = `0x00000056`。實測日誌的 0xF 是前者。
+- `rm_is_supported_device`（osapi.c:3221，620.70.06）**沒有 PCI-ID 表**，判據全部來自矽片暫存器：映射 BAR0 首頁 → 讀 `PMC_BOOT_0/1/42` → **BOOT_0 與 BOOT_42 均為 0xFFFFFFFF 時，函式自己印出 "fallen off the bus and is not responding to commands" 並回傳 NV_ERR_GPU_IS_LOST（0xF）**——L4 時間線中的 "fallen off the bus" 與 "-> 0xf" 出自同一函式同一程式碼路徑，逐行吻合。
+- 門禁後半段：`rm_is_legacy_arch`（舊架構 → 0x56）→ `halmgrGetHalForGpu`（按 PMC 矽片 ARCH/IMPL 選 HAL；無 HAL 才報 "does not include the required GSP"）。**TU106 的 HAL 在 620.70.06 中存在：只要卡應答暫存器讀取，門禁即通過**。
+- 因此日誌文案 "RM will not drive device 0x1f0b" 是 NullMoth 包裝層（NVRM.cpp:1929）的翻譯；底層語義是：**卡不應答暫存器讀取，RM 視為 GPU 已掉線並放棄**。
+
+#### 兩層檢查對照
+
+| 層 | 檢查內容 | CMP 40HX 結果 | 證據級 |
+|----|----------|---------------|--------|
+| 開源層（osapi.c） | class=0x03、subclass 0x00/0x02、vendor=0x10DE、device≥0x0020 | 全部通過 | L3 |
+| 矽片層（PMC 暫存器） | PMC_BOOT_0／PMC_BOOT_42 可讀且非全 F | 實測失敗（0xF） | L4 |
+
+#### 工作假設：顯示暫存器讀取殺卡（L3，未驗證）
+
+NullMoth 的 `measureBootRaster()`／`headWatch()` 在准入檢查**之前**就讀 BAR0 的顯示光柵/head 暫存器（0x616330、0x682064、0x688000+0x1000）。CMP 40HX 是 class 0302（3D controller，無顯示引擎）：若這些讀會讓卡從匯流排消失，緊接著的准入檢查就會讀到全 F，誤報 GPU_IS_LOST。該假設與 L4 時間線（先 "fallen off the bus"，後准入失敗）自洽，待實機檢驗。
+
+#### 驗證路徑（進行中）
+
+1. **PMC 探針 kext（自研，ProbeScore 40000 > NVRM 1000）**：繞過 RM，直接讀 PMC_BOOT_0/1/42，verdict = GPU_ALIVE／GPU_NOT_RESPONDING——回答「卡在 macOS 下到底響不響應暫存器讀取」。（部署二進位 v0.3.1；泛化原始碼 v0.4.0 已就緒待建置）
+2. **可選顯示暫存器測試（`-cmpprobedisp`，預設關閉）**：讀顯示暫存器 → 等 100ms → 再讀 PMC，直接檢驗前述假設。
+3. **NVRM 原始碼補丁 `0001-headless-3d-skip-raster`（已寫入原始碼樹，未建置）**：headless 3D 卡（class 0302）跳過 boot raster／head watch，並在准入檢查前記錄 PMC 值（`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`）。**上游 v3.1（2026-11-24）changelog 不含同類修復——單獨升級官方版不能解決本卡問題**。
+4. **安裝器裝置表**：`package/install.sh` SUPPORTED_IDS（251 個 ID，源自 620.70.06）不含 1F0B，但有 `device >= 0x1E00`（Turing+）回退，1F0B 安裝不被攔截；RM 執行時門禁與該表無關（見矽片判據）。
+5. **建置路徑**：補丁基於原始碼樹 87e524ab + open-gpu-kernel-modules 620.70.06 pristine，經 `build/build_nvrm.sh` 在 Mac 上建置（Xcode 16）。
+6. **剩餘未知**：即使宿主側准入通過，GSP 韌體（gsp_tu10x.bin，運行於 GPU 內部處理器）是否有自己的裝置校驗仍未知（官方 GSP 文件未記載）；但由於門禁本體已證實為活體檢查而非 ID 表、TU106 的 HAL 存在，本路徑前景顯著好於早期 <30% 的保守評估。
+
+#### 結論邊界（防誤讀）
+
+- 不把「kext 已載入」當成「Metal 可用」；不把「PCI 裝置識別」當成「GPU 初始化成功」。
+- 所有結論按 L1（靜態分析）／L2（自動化測試）／L3（原始碼級，可重現）／L4（目標機實測）分級；顯示暫存器假設尚未實機驗證。
+- 完整日誌：Docs/RESEARCH-LOG-NVRM-GATE.md · Docs/INSTALL-LOG.md。
+
