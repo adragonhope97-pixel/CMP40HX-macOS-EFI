@@ -67,13 +67,11 @@ if [ "${1:-}" = "copy" ] && [ -n "${2:-}" ]; then
   echo
   echo "--- 挂载 $2 并复制 ---"
   sudo diskutil mount "$2" || { echo "挂载失败, 检查 diskutil list 的标识符"; exit 1; }
-  if [ ! -d /Volumes/EFI/OC/Kexts ]; then
-    echo "ERROR: /Volumes/EFI/OC/Kexts 不存在 — 这个分区可能不是 OpenCore 的 ESP"
-    exit 1
-  fi
-  cp -R "build/CMP40HXAccelerator.kext" /Volumes/EFI/OC/Kexts/
-  ls -la /Volumes/EFI/OC/Kexts/ | tail -5
-  echo "已复制。现在可以回 Windows 侧改 config.plist(会先备份),或在此手动加 Kernel>Add 条目。"
+  MP=$(diskutil info "$2" 2>/dev/null | awk -F: '/Mount Point/{gsub(/^ +/,"",$2); print $2}')
+  [ -d "$MP/OC/Kexts" ] || { echo "ERROR: $MP/OC/Kexts 不存在 — 这个分区可能不是 OpenCore 的 ESP"; exit 1; }
+  cp -R "build/CMP40HXAccelerator.kext" "$MP/OC/Kexts/"
+  ls -la "$MP/OC/Kexts/" | tail -5
+  echo "已复制到 $MP。注意: 机器有双 ESP 时, 另一个 ESP 也要同步(参见 mac-99 的 6.5 步)。"
 fi
 
 read -r -p "按 Enter 退出..."

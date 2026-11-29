@@ -190,6 +190,34 @@
 第二轮合计:**7 项修复(103/105-109/112-113/115/118)、10 项 PASS、1 项 NOTE**。
 工具教训:本会话的 Bash 工具层会把命令文本中的 `\\` 折叠一层,含反斜杠续行的 needle 匹配必须改用索引切割(build.sh 修复采用)。
 
+## 增补审查(第三轮,2026-11-28):探针 v0.4.x 终审 + 远端已发布脚本 + 溯源补完
+
+| ID | 检查内容 | 结果 | 证据 |
+|----|----------|------|------|
+| 119 | 探针 v0.4.0 全文重审:身份泛化(任意 10DE + class 0x03)与 personality 自洽 | PASS | — |
+| 120 | subsystem 属性:int 提升移位隐患(vendor ≥ 0x8000 时 UB) | **FIXED** | v0.4.1 显式加宽后再移位 |
+| 121 | 探针源码三副本(F: 工程 / G: U 盘 / repo Tools)一致性 | PASS | 逐字节 diff |
+| 122 | 版本四处同步(kmod_info/Info.plist/probe-version/头注释) | **FIXED** | 0.4.1 |
+| 123 | efi-switch.sh:switch 只写单 config → 双 ESP 漂移(F8 教训) | **FIXED** | 新增 EFI_CFG2 可选同步 + 提示 |
+| 124 | efi-switch.sh 快照/回滚/不覆盖唯一备份 | PASS | — |
+| 125 | efi-switch.sh validate 回退链(ocvalidate→plutil→python3) | PASS | — |
+| 126 | efi-switch.sh Windows 默认路径 /g/ | NOTE | 文档已说明,可用 env 覆盖 |
+| 127 | efi-switch.sh 方案文件含真实 SMBIOS | NOTE | 本地工具,不出仓;发布版无方案文件 |
+| 128 | mac-01 copy 分支写死 /Volumes/EFI(双 ESP 下可能写错卷) | **FIXED** | 改读 diskutil Mount Point |
+| 129 | mac-01 build RC 透传 + 失败中止 | PASS | — |
+| 130 | verify-skeleton.sh:内核日志窗 40 分钟偏窄 → 11-28 误读根源 | **FIXED** | 弃用横幅,改指 mac-98 |
+| 131 | verify-skeleton.sh:Extensions 过滤关键词错误('nullmoth') | **FIXED** | 同上 |
+| 132 | verify-skeleton.sh:缺 NullMoth 加载状态检查 | **FIXED** | 同上 |
+| 133 | 溯源补完:NVRMFB/NVAccel SHA 与 BASELINE-IDENTITY 一致 | PASS | **4/4 全对上**(83390f17/2926f8aa) |
+| 134 | ESP 部署探针 SHA = 构建产物 | PASS | 451c55e9 |
+| 135 | 嵌入 __info_plist 与磁盘 Info.plist 逐字节相等 | PASS | 1560B;二进制无缺陷 |
+| 136 | __kmod_info 结构体实读:info_version=1/name/version=0.3.1 | PASS | 正确偏移(size@+40) |
+| 137 | 审计工具自身缺陷:section size 两度误取(+52/addr 字段) | NOTE | meta——工具史入档 |
+
+第三轮合计:**6 项修复**(探针移位 UB + 版本同步 ×3 副本、mac-01 挂载点、efi-switch 双 ESP、verify-skeleton 弃用 ×2)、**8 项 PASS**、**3 项 NOTE**。
+溯源状态:NullMoth 官方四件套 SHA **4/4** 与 BASELINE-IDENTITY.json 对账一致。
+总计:**137 项检查,19 处修复,3 项误报纠正。
+
 ## 遗留 OPEN 项(无法在 Windows 定案,待实机)
 
 | 项 | 依赖 |

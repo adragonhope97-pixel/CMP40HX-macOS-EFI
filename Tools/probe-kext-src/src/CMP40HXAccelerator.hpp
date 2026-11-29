@@ -1,4 +1,4 @@
-// CMP40HXAccelerator.hpp  v0.4.0
+// CMP40HXAccelerator.hpp  v0.4.1
 // 目的: 判定 CMP 40HX 在 macOS 下是否响应 PMC 寄存器读 —— 这是 RM 报 0xF
 // (NV_ERR_GPU_IS_LOST) 的直接验证手段, 也是"1F0B 不在支持表"这一历史误判的证伪实验。
 //

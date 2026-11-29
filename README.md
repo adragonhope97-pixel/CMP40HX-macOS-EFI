@@ -383,7 +383,7 @@ NullMoth 的 `measureBootRaster()` / `headWatch()` 在准入检查**之前**就�
 
 ### 21.6 验证路径(进行中)
 
-1. **PMC 探针 kext(自研,ProbeScore 40000 > NVRM 1000)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。(部署二进制 v0.3.1;泛化源码 v0.4.0 已就绪待构建)
+1. **PMC 探针 kext(自研,ProbeScore 40000 > NVRM 1000)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。(部署二进制 v0.3.1;泛化源码 v0.4.1 已就绪待构建)
 2. **可选显示寄存器测试(`-cmpprobedisp`,默认关闭)**:读显示寄存器 → 等 100ms → 再读 PMC,直接检验 21.5 假设。
 3. **NVRM 源码补丁 `0001-headless-3d-skip-raster`(已写入源码树,未构建)**:headless 3D 卡(class 0302)跳过 boot raster / head watch,并在准入检查前记录 PMC 值(`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`)。**上游 v3.1(2026-11-24)changelog 不含同类修复——单独升级官方版不能解决本卡问题**。
 4. **安装器设备表**:`package/install.sh` SUPPORTED_IDS(251 个 ID,源自 620.70.06)不含 1F0B,但有 `device >= 0x1E00`(Turing+)回退,1F0B 安装不被拦截;RM 运行时门禁与该表无关(见 19.3 硅片判据)。
@@ -661,7 +661,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 #### Verification path (in progress)
 
-1. **PMC probe kext (self-built, ProbeScore 40000 > NVRM 1000)**: bypasses RM, reads PMC_BOOT_0/1/42 directly, verdict = GPU_ALIVE / GPU_NOT_RESPONDING — answering "does the card answer register reads under macOS at all". (deployed binary v0.3.1; generalized source v0.4.0 ready to build)
+1. **PMC probe kext (self-built, ProbeScore 40000 > NVRM 1000)**: bypasses RM, reads PMC_BOOT_0/1/42 directly, verdict = GPU_ALIVE / GPU_NOT_RESPONDING — answering "does the card answer register reads under macOS at all". (deployed binary v0.3.1; generalized source v0.4.1 ready to build)
 2. **Optional display-register test (`-cmpprobedisp`, off by default)**: read display registers → wait 100 ms → read PMC again — directly tests the hypothesis above.
 3. **NVRM source patch `0001-headless-3d-skip-raster` (applied to the source tree, not built)**: headless 3D cards (class 0302) skip boot raster / head watch, and PMC values are logged before the admission check (`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`). **Upstream v3.1 (2026-11-24) contains no equivalent fix — upgrading the official build alone does not solve this card's problem**.
 4. **Installer device table**: `package/install.sh` SUPPORTED_IDS (251 IDs from 620.70.06) does not list 1F0B, but a `device >= 0x1E00` (Turing+) fallback accepts it at install time; the RM runtime gate is unrelated to that table (silicon-based, see the correction above).
@@ -982,7 +982,7 @@ NullMoth 的 `measureBootRaster()`／`headWatch()` 在准入檢查**之前**就�
 
 #### 驗證路徑（進行中）
 
-1. **PMC 探針 kext（自研，ProbeScore 40000 > NVRM 1000）**：繞過 RM，直接讀 PMC_BOOT_0/1/42，verdict = GPU_ALIVE／GPU_NOT_RESPONDING——回答「卡在 macOS 下到底響不響應暫存器讀取」。（部署二進位 v0.3.1；泛化原始碼 v0.4.0 已就緒待建置）
+1. **PMC 探針 kext（自研，ProbeScore 40000 > NVRM 1000）**：繞過 RM，直接讀 PMC_BOOT_0/1/42，verdict = GPU_ALIVE／GPU_NOT_RESPONDING——回答「卡在 macOS 下到底響不響應暫存器讀取」。（部署二進位 v0.3.1；泛化原始碼 v0.4.1 已就緒待建置）
 2. **可選顯示暫存器測試（`-cmpprobedisp`，預設關閉）**：讀顯示暫存器 → 等 100ms → 再讀 PMC，直接檢驗前述假設。
 3. **NVRM 原始碼補丁 `0001-headless-3d-skip-raster`（已寫入原始碼樹，未建置）**：headless 3D 卡（class 0302）跳過 boot raster／head watch，並在准入檢查前記錄 PMC 值（`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`）。**上游 v3.1（2026-11-24）changelog 不含同類修復——單獨升級官方版不能解決本卡問題**。
 4. **安裝器裝置表**：`package/install.sh` SUPPORTED_IDS（251 個 ID，源自 620.70.06）不含 1F0B，但有 `device >= 0x1E00`（Turing+）回退，1F0B 安裝不被攔截；RM 執行時門禁與該表無關（見矽片判據）。

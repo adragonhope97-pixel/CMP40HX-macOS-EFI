@@ -1,4 +1,4 @@
-// CMP40HXAccelerator.cpp  v0.4.0 (新卡泛化: 接受任意 NVIDIA 显示类设备, 不再限定 1F0B)
+// CMP40HXAccelerator.cpp  v0.4.1 (v0.4.0 + subsystem 移位前显式加宽, 消除 int 提升溢出隐患)
 //
 // 这一版只做一件事: 用我们自己的代码回答"显卡在 macOS 下到底活不活"。
 //   - 读 PMC_BOOT_0/1/42, 轮询 ~12 秒(NVRM 源码注释: Turing 在 BAR 移动后需要约 10 秒稳定)
@@ -34,7 +34,7 @@ extern "C" {
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.skeleton.accelerator",
-        /* version         */ "0.4.0",
+        /* version         */ "0.4.1",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
@@ -88,10 +88,10 @@ bool CMP40HXAccelerator::start(IOService *provider)
     fAlive = pollPMC();  // 核心判定
     displayReadTest();   // 可选: 只有带 -cmpprobedisp 启动参数时才执行
 
-    setProperty("CMP40HX,probe-version", "0.4.0");
+    setProperty("CMP40HX,probe-version", "0.4.1");
     setProperty("CMP40HX,bypasses-RM", true);
     setProperty("CMP40HX,device-id", fDeviceID, 32);
-    setProperty("CMP40HX,subsystem", (UInt32)((fSubSysVendor << 16) | fSubSysDevice), 32);
+    setProperty("CMP40HX,subsystem", ((UInt32)fSubSysVendor << 16) | (UInt32)fSubSysDevice, 32);
     setProperty("CMP40HX,pmc-boot0", fBoot0, 32);
     setProperty("CMP40HX,pmc-boot1", fBoot1, 32);
     setProperty("CMP40HX,pmc-boot42", fBoot42, 32);

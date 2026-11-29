@@ -96,6 +96,15 @@ cmd_switch() {
   echo "== [3/4] 部署 =="
   cp "$target" "$EFI_CFG" || die "写入失败"
 
+  # 双 ESP 机器: 只写一个 config 会让另一块盘漂移(实测两块盘都当过引导盘)
+  if [ -n "${EFI_CFG2:-}" ] && [ -f "$EFI_CFG2" ]; then
+    cp "$EFI_CFG2" "$BK/config-backup-$TS-esp2.plist" 2>/dev/null
+    cp "$target" "$EFI_CFG2" || die "第二 config 写入失败: $EFI_CFG2"
+    echo "  已同步第二 config: $EFI_CFG2"
+  else
+    echo "  提示: 未设置 EFI_CFG2 —— 若机器存在第二块 ESP, 请手动同步(见 mac-99 的 6.5 步)"
+  fi
+
   echo "== [4/4] 复核 =="
   cmd_status
 }

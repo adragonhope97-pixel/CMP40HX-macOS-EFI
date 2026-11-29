@@ -1,4 +1,10 @@
 #!/bin/bash
+# [2026-11-28 弃用] 本脚本已被 Tools/mac-98-verify-all.command 取代:
+#   - 内核日志窗口过窄(40 分钟)导致 11-28 误读"探针未加载"
+#   - 未含 NullMoth 加载状态检查
+#   - /Library/Extensions 按错误关键词(nullmoth)过滤, 永远为空
+# 保留仅作历史对照; 新取证一律用 mac-98。
+
 # verify-skeleton.sh v2 —— Mac 端骨架加载结果取证(只读)
 # v2 修正: 日志过滤词改为 CMP40HX(实际 tag 是 CMP40HX-Probe); 增加 kmutil 加载检查
 set +e
