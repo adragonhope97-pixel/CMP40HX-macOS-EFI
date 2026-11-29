@@ -129,3 +129,13 @@ bash mac-99-revert.command
 - 修改 config 前必先备份，且备份失败即中止
 - 探针 kext 在 `probe` 阶段只读寄存器，显式关闭 Bus Master（不发起 DMA）
 - `IOProbeScore = 40000` 会压过 NullMoth 的 NVRM(1000)，**测 NullMoth 前必须先移除探针**
+
+---
+
+### mac-98-verify-all.command(2026-11-28 新增,取代 verify-skeleton.sh)
+
+一键取证:kmutil 加载状态 / 探针 IORegistry verdict / NullMoth 下落(按真实文件名) /
+bootguard.log / 内核日志链接失败搜索 / kernelmanagerd 历史签名拒绝记录 /
+dmesg 环形缓冲(需密码) / 最新 OC 日志注入证据。报告自动双写(桌面 + EFI 卷)。
+
+**verify-skeleton.sh 已弃用**(日志窗过窄、过滤词错误、缺 NullMoth 检查),仅作历史对照。

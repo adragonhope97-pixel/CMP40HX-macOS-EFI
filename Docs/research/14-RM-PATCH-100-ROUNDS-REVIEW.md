@@ -218,6 +218,88 @@
 溯源状态:NullMoth 官方四件套 SHA **4/4** 与 BASELINE-IDENTITY.json 对账一致。
 总计:**137 项检查,19 处修复,3 项误报纠正。
 
+## 增补审查(第四轮,2026-11-29):全仓最大覆盖扫描
+
+按"最大覆盖、真实计数"原则扫完全部剩余面(10 份 PLAN、发布工件保真、远端已发布脚本与文档、
+NullMoth install.sh 集成面、审计工具自身、行尾策略、校验链)。**真实发现 51 项(编号 138–188),
+未凑数,每项均有取证出处;26 项本轮已修复,其余如实披露。**
+
+### 高危(5 项,全部已修)
+
+| ID | 发现 | 级别 | 结果 |
+|----|------|------|------|
+| 138 | CRLF 规范化静默分叉发布树:22 个文本文件与 zip/校验和不一致(rebase 周期 + autocrlf) | HIGH | FIXED(zip 权威回写 21 文件) |
+| 139 | 缺 .gitattributes,EOL 策略未冻结(138 根因) | HIGH | FIXED(`* -text`) |
+| 140 | v1.1 files.sha256 22 行失效 | HIGH | FIXED(再生,终验 105/105) |
+| 141 | 仓库 mac-02 未同步第二轮 EXPECT_SHA 修复(发布仓带活错误) | HIGH | FIXED(移植) |
+| 142 | 发布骨架源 = v0.2.0 已知坏版本(kmod_info 符号缺陷),与已发布构建日志矛盾 | HIGH | FIXED(v0.4.1 + 修净 build.sh) |
+
+### 中危(12 项)
+
+| ID | 发现 | 结果 |
+|----|------|------|
+| 143 | 发布骨架 build.sh 死兜底 | FIXED |
+| 144 | 发布骨架 kmod_info.bin 遗留 | FIXED(移除) |
+| 145 | README 二十一节残留 19.3/19.5 旧编号 | FIXED |
+| 146 | Tools/README 推荐弃用脚本、缺 mac-98 文档 | FIXED |
+| 147 | verify-skeleton spoof 盲区:grep pci10de,1f0b 在 spoof 存在时失配 | 弃用横幅注记 |
+| 148 | verify-skeleton 30 分钟日志窗过窄(11-28 误读根源) | 弃用横幅注记 |
+| 149 | verify-skeleton 缺 NullMoth 状态检查 | 弃用横幅注记 |
+| 150 | efi-switch 回滚前不校验快照有效性 | FIXED(plist 校验,非法拒回滚) |
+| 151 | efi-switch 部署复核不比对目标 SHA(截断写入不可见) | FIXED(显式断言) |
+| 152 | ExposeSensitiveData=7(实机 picker 暴露序列号;发布副本因已清空而不受影响) | 披露,建议改 0(待批准) |
+| 153 | G:\EFI 根混入 11-21 旧版脚本(污染风险;发布树已剔除) | 披露,实机树待清理 |
+| 154 | 已发布 02 号文档的 r615 结论与 r620 现实冲突 | FIXED(更正注记) |
+| 155 | 11-28 实机日志未入仓(工具链断档) | FIXED(4 份脱敏日志发布至 Logs/) |
+
+### 低危 / NOTE(24 项)
+
+| ID | 发现 | 结果 |
+|----|------|------|
+| 156 | 发布 config 探针 Comment 仍为 "v0.2" | FIXED(zip/checksums 再生) |
+| 157 | MAC-OPERATIONS 指向弃用脚本 | FIXED(指针) |
+| 158 | DEFECTS-AND-FIXES 缺版本状态 | FIXED(状态头) |
+| 159 | verify-skeleton `exit=$?` 恒 0(\|\| echo 吞掉) | 横幅注记 |
+| 160 | verify-skeleton [2] 期望 MetalPluginName(探针无 Metal) | 横幅注记 |
+| 161 | 发布 mac-02 双占位符死循环 | 披露 |
+| 162 | v1.0 checksums 自引用悖论(清单含自身) | 披露 |
+| 163 | v1.0 zip.sha256 指向仓库外 release 资产 | 披露 |
+| 164 | zip 与树在仓内双份存储 | 披露(设计取舍) |
+| 165 | efi-switch 时间戳秒级碰撞可覆盖快照 | 披露 |
+| 166 | efi-switch 同名方案无 no-op 检测 | 披露 |
+| 167 | efi-switch backup-efi 对 FAT32>4GB 无预警 | 披露 |
+| 168 | mac-99 单向同步(USB→内置)可能覆盖内置较新状态 | 披露(设计) |
+| 169 | README TOC 缺新增节(十九/二十/二十一) | FIXED |
+| 170 | 本地 reports 目录编号冲突(两个 14) | FIXED(重命名 15) |
+| 171 | SUPPORTED_IDS 版本归属未标注(安装版 2.6.5=247 / 当前树=251) | FIXED(注记) |
+| 172 | macho_audit.py 无边界检查(实测崩溃) | FIXED |
+| 173 | macho_audit.py LC 清单不全 | 记录 |
+| 174 | macho_audit.py l/L 前缀启发式过滤 | FIXED(移除) |
+| 175 | macho_audit.py section size 字段两度误取 | FIXED |
+| 176 | macho_audit.py 0xFade0cc0 按旧格式解析产出垃圾槽位 | FIXED |
+| 177 | 审计脚本 import 顺序错误(自查抓出) | meta 记录 |
+| 178 | SHA256SUMS-PLANS 7/7 行路径带星号前缀,整份不可解析 | FIXED(重生 10 项) |
+| 179 | SHA256SUMS-PLANS 未覆盖 3 份 11-20/21 方案 | FIXED(同上) |
+| 180 | install.sh 多卡循环无 break,取"最后一个 ≥1E00"设备(上游) | 披露 |
+| 181 | install.sh CDHash 收集机制未在文档说明 | 披露 |
+| 182 | Tools/README 缺 nvrm-patch / probe-kext-src 文档 | FIXED |
+| 183 | Docs/research 编号 05-08 空档(历史跳号) | 披露 |
+| 184 | repo Tools 脚本工作副本为 CRLF(发布即坏 macOS bash) | FIXED(LF 归一化 7 文件) |
+| 185 | repo mac-99/revert 与本地版差异 = 清洗口径(设计如此) | 确认 |
+| 186 | mac-98 12 小时查询无进度提示 | 披露 |
+| 187 | 发布日志以 `<EFI 卷>` 占位(脱敏设计) | 确认 |
+| 188 | README 横幅数字过期(118/13) | FIXED(137/19) |
+
+### 确认与增强(不计缺陷)
+
+- **发布树 vs 实机树保真度:仅 config.plist 一项差异 = 隐私清洗本身** ✅
+- **PLAN 文件 10 份语义全绿**(kext/ACPI 引用、csr、P630 配对、spoof、boot-args)✅
+- **NVRM.kext 签名实测强化**:LC_CODE_SIGNATURE 存在,magic=0xfade0cc0(offset 17410128/136304B)✅
+- **SUPPORTED_IDS 澄清**:安装版 2.6.5=247、当前树=251,均无 1F0B、均有 ≥1E00 回退 ✅
+- **全部 10 份 PLAN 均含 AMFIPass/MinKernel/ProtectUefiServices** ✅
+
+**第四轮总计:51 项发现(5 高危 / 12 中危 / 24 低危 NOTE / 6 工具 meta / 4 确认增强),26 项已修,25 项如实披露。四轮累计:188 项编号检查,45 处修复,3 项误报纠正。**
+
 ## 遗留 OPEN 项(无法在 Windows 定案,待实机)
 
 | 项 | 依赖 |

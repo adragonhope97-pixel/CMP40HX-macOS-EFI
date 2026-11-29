@@ -1,0 +1,200 @@
+===== CMP40HX 一键取证 v1.1  20261128-095820 =====
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		26.7.2
+BuildVersion:		25G332
+$ uptime; sysctl -n kern.boottime
+ 9:58  up 5 mins, 2 users, load averages: 73.58 25.96 10.22
+{ sec = 1795830776, usec = 402951 } Sat Nov 28 09:52:56 2026
+
+--- A. kext 加载状态(kmutil, 权威) ---
+$ kmutil showloaded --list-only 2>/dev/null | grep -iE 'cmp40|nvrm|nvaccel|nullmoth' | head -20; echo '(以上为空 = 相关 kext 都没加载)'
+  152    0 0xffffff7f97d4a000 0x2edf     0x2edf     com.nullmoth.NVRMAGDC (2.6.5) 4DBD6B43-FC93-3573-8CBB-4CEFD621364C <115 7 6 3 1>
+(以上为空 = 相关 kext 都没加载)
+
+--- B. 探针 IORegistry 证据 ---
+$ ioreg -r -n CMP40HXAccelerator 2>/dev/null | grep -E '"CMP40HX,' || echo '(无 CMP40HXAccelerator 节点)'
+(无 CMP40HXAccelerator 节点)
+
+--- C. /Library/Extensions 真实内容(按 kext 文件名, v1.0 这里查错了) ---
+$ ls -la /Library/Extensions 2>/dev/null | grep -iE 'NVRM|NVAccel|CMP40|NullMoth|Lilu' ; echo '(以上为空 = 目录里没有这些 kext)'
+drwxr-xr-x   3 root  wheel    96 11月  1 10:40 NVAccel.kext
+drwxr-xr-x   3 root  wheel    96 11月  1 10:40 NVRM.kext
+drwxr-xr-x   3 root  wheel    96 11月  1 10:40 NVRMAGDC.kext
+drwxr-xr-x   3 root  wheel    96 11月  1 10:40 NVRMFB.kext
+(以上为空 = 目录里没有这些 kext)
+$ ls /Library/Extensions 2>/dev/null | wc -l; echo '(Extensions 里 kext 总数)'
+       6
+(Extensions 里 kext 总数)
+
+--- D. /Library/NullMoth 内部状态 ---
+$ cat /Library/NullMoth/driver-version 2>/dev/null; echo '(driver-version 结束)'
+2.6.5
+(driver-version 结束)
+$ ls -la /Library/NullMoth/kexts 2>/dev/null | head -10
+total 0
+drwxr-xr-x   4 root  wheel  128 11月  1 10:40 .
+drwxr-xr-x  10 root  wheel  320 11月  1 10:50 ..
+drwxr-xr-x   4 root  wheel  128 11月  1 10:40 15
+drwxr-xr-x   4 root  wheel  128 11月  1 10:40 26
+$ ls /Library/NullMoth/nvfw/nvidia 2>/dev/null; echo '(GSP 固件目录)'
+615.78.08
+(GSP 固件目录)
+$ tail -50 /Library/NullMoth/bootguard.log 2>/dev/null; echo '(bootguard.log 结束)'
+Sun Nov  1 10:50:32 CST 2026 the desktop came up and stayed up; this start counts as good
+Sun Nov  1 12:01:34 CST 2026 the desktop came up and stayed up; this start counts as good
+Sun Nov  1 12:56:23 CST 2026 the desktop came up and stayed up; this start counts as good
+Sun Nov  1 14:45:51 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 16:55:41 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 17:24:27 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 17:53:38 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 20:35:53 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 22:12:50 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 22:53:02 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 23:06:24 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov  6 23:27:03 CST 2026 the desktop came up and stayed up; this start counts as good
+Fri Nov 13 19:49:27 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 07:33:29 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 08:32:01 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 08:52:43 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 09:35:26 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 10:12:28 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 21 11:07:33 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 28 08:14:16 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 28 09:11:08 CST 2026 the desktop came up and stayed up; this start counts as good
+Sat Nov 28 09:54:09 CST 2026 the desktop came up and stayed up; this start counts as good
+(bootguard.log 结束)
+
+--- E. 内核日志: 探针与链接失败(最近 6 小时, 约 30-60 秒) ---
+$ log show --last 6h --predicate 'process == "kernel"' 2>/dev/null | grep -iE 'cmp40hx|skeleton|link fail|cannot link|invalid kext|kext .* rejected|authentication' | head -40; echo '(内核日志节结束)'
+2026-11-28 08:13:05.252618+0800 0x3a0      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: disk5s4 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:05.268410+0800 0x3a0      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: disk5s4 Root Volume, root hash authentication is required
+2026-11-28 08:13:05.853384+0800 0x40e      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: os.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:05.853387+0800 0x40e      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: os.dmgs1 RSR Graft, root hash authentication is required
+2026-11-28 08:13:05.973864+0800 0x31c      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: app.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:05.973866+0800 0x31c      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: app.dmgs1 RSR Graft, root hash authentication is required
+2026-11-28 08:13:06.085288+0800 0x7b       Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: os.clone.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:06.085290+0800 0x7b       Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: os.clone.dmgs1 RSR Graft, root hash authentication is required
+2026-11-28 08:13:12.080348+0800 0x1fe      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: disk7s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:12.080351+0800 0x1fe      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: disk7s1 Generic, root hash authentication is required
+2026-11-28 08:13:12.080355+0800 0x1fe      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required_osx:444: disk7s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-11-28 08:13:12.080357+0800 0x1fe      Default     0x0                  0      0    kernel: (apfs) is_root_hash_authentication_required:614: disk7s1 Generic, root hash authentication is required
+2026-11-28 08:14:52.311077+0800 0x1511     Error       0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] Sandbox: duetexpertd(651) deny(1) file-read-xattr /Users/<用户>/Desktop/40hx_driver/实验/CMP40HX-ALLINONE-20261121-101626.txt
+2026-11-28 08:14:52.319471+0800 0x1511     Error       0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] Sandbox: duetexpertd(651) deny(1) file-read-xattr /Users/<用户>/Desktop/40hx_driver/CMP40HX-BUILD-20261121-075455.txt
+2026-11-28 08:18:13.415433+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework
+2026-11-28 08:18:13.415652+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework
+2026-11-28 08:18:13.415881+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions
+2026-11-28 08:18:13.416064+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions
+2026-11-28 08:18:13.416309+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A
+2026-11-28 08:18:13.416418+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A
+2026-11-28 08:18:13.416513+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources
+2026-11-28 08:18:13.416777+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources
+2026-11-28 08:18:13.417260+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.417560+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-mode /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.417758+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.417846+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-mode /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/iOSSupport/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.905484+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework
+2026-11-28 08:18:13.905709+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework
+2026-11-28 08:18:13.906060+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions
+2026-11-28 08:18:13.906187+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions
+2026-11-28 08:18:13.906415+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A
+2026-11-28 08:18:13.906678+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A
+2026-11-28 08:18:13.906884+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources
+2026-11-28 08:18:13.907135+0800 0x2bd2     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources
+2026-11-28 08:18:13.907659+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.907918+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-mode /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.908021+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-times /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.908109+0800 0x2d6c     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-mode /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/Versions/A/Resources/Localizable-Catalogue.loctable
+2026-11-28 08:18:13.984734+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-create /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/ConsoleKit.framework/Versions/A/Resources/CSKAuthenticationController.loctable
+2026-11-28 08:18:13.985000+0800 0x2bd1     Default     0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] System Policy: com.apple.StreamingUnzipService.(778) allow file-write-mode /System/Library/AssetsV2/downloadDir/com_apple_MobileAsset_MacSoftwareUpdate.50923ba6c3aed4956429f69924250645922a5c21/AssetData/payloadv2/patches/System/Library/PrivateFrameworks/ConsoleKit.framework/Versions/A/Resources/CSKAuthenticationController.loctable
+(内核日志节结束)
+
+--- F. kernelmanagerd: NullMoth / AuxKC 重建历史(最近 12 小时, 约 30-60 秒) ---
+$ log show --last 12h --predicate 'process == "kernelmanagerd"' 2>/dev/null | grep -iE 'nullmoth|nvrm|nvaccel|cmp40|aux|rebuild|staging' | head -40; echo '(kernelmanagerd 节结束)'
+	/System/AppleInternal/Library/AuxiliaryExtensions
+	/System/AppleInternal/Diagnostics/AuxiliaryExtensions
+	/System/Library/AuxiliaryExtensions
+2026-11-28 08:13:26.032118+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: performing auxiliary activation for the first time this boot
+2026-11-28 08:13:26.034580+0800 0x2d6      Error       0x0                  124    0    kernelmanagerd: No fileset UUID for auxKC, error: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"
+2026-11-28 08:13:26.052847+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: loaded collection: auxiliary kext collection at /Library/KernelCollections/AuxiliaryKernelExtensions.kc
+2026-11-28 08:13:26.367268+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Checking boot kernel collection kcid 4BF8CD70-1D60-637F-DD1A-CA7BE2D3D846 at /System/Library/KernelCollections/BootKernelExtensions.kc against auxkc linked kcid 4BF8CD70-1D60-637F-DD1A-CA7BE2D3D846
+2026-11-28 08:13:28.093879+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Checking system kext collection kcid 7366BF01-28B3-1BBD-495F-33D4C1561F6F at /System/Library/KernelCollections/SystemKernelExtensions.kc against auxkc linked kcid 7366BF01-28B3-1BBD-495F-33D4C1561F6F
+2026-11-28 08:13:28.322482+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/NVRMFB.kext in auxKC: approved
+2026-11-28 08:13:28.322489+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/NVAccel.kext in auxKC: approved
+2026-11-28 08:13:28.322495+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/HighPointRR.kext in auxKC: approved
+2026-11-28 08:13:28.322499+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/HighPointIOP.kext in auxKC: approved
+2026-11-28 08:13:28.322502+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/NVRM.kext in auxKC: approved
+2026-11-28 08:13:28.322506+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/NVRMAGDC.kext in auxKC: approved
+2026-11-28 08:13:28.322615+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: installation check: bundle for com.nullmoth.NVRMFB is at /Library/Extensions/NVRMFB.kext
+2026-11-28 08:13:28.322627+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: installation check: bundle for com.nullmoth.NVAccel is at /Library/Extensions/NVAccel.kext
+2026-11-28 08:13:28.322676+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: installation check: bundle for com.nullmoth.NVRM is at /Library/Extensions/NVRM.kext
+2026-11-28 08:13:28.322686+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: installation check: bundle for com.nullmoth.NVRMAGDC is at /Library/Extensions/NVRMAGDC.kext
+2026-11-28 08:13:28.328918+0800 0x2d6      Error       0x0                  124    0    kernelmanagerd: error: tried to insert an invalid codeful kernel extension in the restricted lookup table: Kext com.nullmoth.NVRMFB v2.6.5 in executable kext bundle com.nullmoth.NVRMFB at /Library/Extensions/NVRMFB.kext
+2026-11-28 08:13:28.334101+0800 0x2d6      Error       0x0                  124    0    kernelmanagerd: error: tried to insert an invalid codeful kernel extension in the restricted lookup table: Kext com.nullmoth.NVAccel v2.6.5 in executable kext bundle com.nullmoth.NVAccel at /Library/Extensions/NVAccel.kext
+2026-11-28 08:13:29.072382+0800 0x2d6      Error       0x0                  124    0    kernelmanagerd: error: tried to insert an invalid codeful kernel extension in the restricted lookup table: Kext com.nullmoth.NVRM v2.6.5 in executable kext bundle com.nullmoth.NVRM at /Library/Extensions/NVRM.kext
+2026-11-28 08:13:29.076862+0800 0x2d6      Error       0x0                  124    0    kernelmanagerd: error: tried to insert an invalid codeful kernel extension in the restricted lookup table: Kext com.nullmoth.NVRMAGDC v2.6.5 in executable kext bundle com.nullmoth.NVRMAGDC at /Library/Extensions/NVRMAGDC.kext
+2026-11-28 08:13:29.090346+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: removing outdated preboot auxiliary collections
+2026-11-28 08:13:29.090397+0800 0x2d6      Default     0x0                  124    0    kernelmanagerd: bless2 is not available, no preboot auxiliary collections to clean up
+	auxiliary kext collection: /Library/KernelCollections/AuxiliaryKernelExtensions.kc
+2026-11-28 08:13:31.276107+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.nullmoth.NVRMAGDC
+2026-11-28 08:13:33.560423+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Handling loadOrRebuildRequest: <private>{public}s
+2026-11-28 08:13:55.716944+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Handling loadOrRebuildRequest: <private>{public}s
+2026-11-28 08:14:03.742097+0800 0x38f      Error       0x0                  124    0    kernelmanagerd: failed to load/rebuild extensions: Could not find: Extension with identifier 'com.apple.driver.kis.AppleKIS' not found
+2026-11-28 08:14:03.742563+0800 0xa3a      Default     0x0                  124    0    kernelmanagerd: Handling loadOrRebuildRequest: <private>{public}s
+2026-11-28 08:14:07.845645+0800 0xa3a      Error       0x0                  124    0    kernelmanagerd: failed to load/rebuild extensions: Could not find: Extension with identifier 'com.apple.driver.AppleKIS' not found
+	/System/AppleInternal/Library/AuxiliaryExtensions
+	/System/AppleInternal/Diagnostics/AuxiliaryExtensions
+	/System/Library/AuxiliaryExtensions
+2026-11-28 17:10:19.237784+0800 0x2d3      Default     0x0                  124    0    kernelmanagerd: performing auxiliary activation for the first time this boot
+2026-11-28 17:10:19.240009+0800 0x2d3      Error       0x0                  124    0    kernelmanagerd: No fileset UUID for auxKC, error: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"
+2026-11-28 17:10:19.257077+0800 0x2d3      Default     0x0                  124    0    kernelmanagerd: loaded collection: auxiliary kext collection at /Library/KernelCollections/AuxiliaryKernelExtensions.kc
+2026-11-28 17:10:19.570209+0800 0x2d3      Default     0x0                  124    0    kernelmanagerd: Checking boot kernel collection kcid 4BF8CD70-1D60-637F-DD1A-CA7BE2D3D846 at /System/Library/KernelCollections/BootKernelExtensions.kc against auxkc linked kcid 4BF8CD70-1D60-637F-DD1A-CA7BE2D3D846
+2026-11-28 17:10:21.309360+0800 0x2d3      Default     0x0                  124    0    kernelmanagerd: Checking system kext collection kcid 7366BF01-28B3-1BBD-495F-33D4C1561F6F at /System/Library/KernelCollections/SystemKernelExtensions.kc against auxkc linked kcid 7366BF01-28B3-1BBD-495F-33D4C1561F6F
+2026-11-28 17:10:21.581306+0800 0x2d3      Default     0x0                  124    0    kernelmanagerd: Validate approval for /Library/Extensions/HighPointIOP.kext in auxKC: approved
+(kernelmanagerd 节结束)
+
+--- G. OpenCore 注入证据(最新 OC 日志, 应为 13/13 Success) ---
+最新 OC 日志: /Volumes/<EFI 卷>/opencore-2026-11-28-094023.txt
+$ grep -a -n -iE 'Prelinked injection|Invalid Parameter|XNU hook|Should boot from|got err' "/Volumes/<EFI 卷>/opencore-2026-11-28-094023.txt" | head -50
+94:34:594 00:488 OCPE: PeCoff has no SecDir - Invalid Parameter
+104:39:480 00:488 OCPE: PeCoff has no SecDir - Invalid Parameter
+114:44:415 00:520 OCPE: PeCoff has no SecDir - Invalid Parameter
+125:49:799 00:487 OCPE: PeCoff has no SecDir - Invalid Parameter
+305:138:544 00:488 OC: Hibernation activation - Invalid Parameter, hibernation wake - no
+569:650:564 00:488 OCB: Should boot from 4. MacOS (T:2|F:0|G:0|E:1|DEF:0)
+686:708:706 00:493 OC: Trying 64-bit XNU hook on boot\System\Library\KernelCollections\BootKernelExtensions.kc
+687:709:503 00:797 OC: Result of 64-bit XNU hook on boot\System\Library\KernelCollections\BootKernelExtensions.kc (00000000) is Success
+704:717:944 00:491 OC: Prelinked injection Lilu.kext () - Success
+705:718:431 00:487 OC: Prelinked injection Lilu.kext v1.7.3
+709:720:418 00:499 OC: Prelinked injection CtlnaAHCIPort.kext () - Success
+710:720:905 00:487 OC: Prelinked injection CtlnaAHCIPort.kext v341.0.2
+713:722:386 00:489 OC: Prelinked injection IntelMausiEthernet.kext () - Success
+714:722:880 00:493 OC: Prelinked injection IntelMausiEthernet.kext v3.0.3
+716:723:902 00:527 OC: Prelinked injection AMFIPass.kext (NullMoth requirement (AMFI bypass)) - Success
+717:724:391 00:488 OC: Prelinked injection AMFIPass.kext v1.4.1
+719:725:374 00:490 OC: Prelinked injection RestrictEvents.kext () - Success
+720:725:861 00:487 OC: Prelinked injection RestrictEvents.kext v1.1.7
+723:727:369 00:520 OC: Prelinked injection VirtualSMC.kext () - Success
+724:727:859 00:489 OC: Prelinked injection VirtualSMC.kext v1.3.9
+726:728:841 00:488 OC: Prelinked injection SMCProcessor.kext () - Success
+727:729:330 00:488 OC: Prelinked injection SMCProcessor.kext v1.3.9
+729:730:328 00:505 OC: Prelinked injection SMCSuperIO.kext () - Success
+730:730:815 00:487 OC: Prelinked injection SMCSuperIO.kext v1.3.9
+733:732:287 00:487 OC: Prelinked injection USBToolBox.kext () - Success
+734:732:776 00:489 OC: Prelinked injection USBToolBox.kext v1.2.0
+735:733:263 00:487 OC: Prelinked injection UTBDefault.kext () - Success
+736:733:752 00:488 OC: Prelinked injection UTBDefault.kext v1.0
+738:734:741 00:492 OC: Prelinked injection WhateverGreen.kext () - Success
+739:735:230 00:489 OC: Prelinked injection WhateverGreen.kext v1.7.2
+740:735:717 00:487 OC: Prelinked injection XHCI-unsupported.kext () - Success
+741:736:206 00:488 OC: Prelinked injection XHCI-unsupported.kext v0.9.2
+743:737:195 00:495 OC: Prelinked injection CMP40HXAccelerator.kext (PMC probe v0.2 (CMP 40HX)) - Success
+744:737:716 00:520 OC: Prelinked injection CMP40HXAccelerator.kext v0.3.1
+
+--- H. 系统盘 SMART 概览 ---
+$ diskutil info / 2>/dev/null | grep -iE 'Device / Media Name|SMART|Disk Size'
+   SMART Status:              Not Supported
+   Disk Size:                 119.8 GB (119824367616 Bytes) (exactly 234031968 512-Byte-Units)
+
+===== 自动判读 =====
+★ 探针仍未加载 —— 重点看 E 节(内核链接失败原因)与 C 节(kext 是否还在 Extensions)。

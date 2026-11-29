@@ -9,8 +9,6 @@
 #   - 找不到时打印诊断信息, 不静默失败
 #   - 只复制文件, 不修改 config.plist
 set +e
-EXPECT_SHA="a3f61d6b195dfc80ef7bd58e3bf7077605ab04ae35f8a0461d8a8f45f1252fb4"
-
 echo "===== CMP40HX KEXT INSTALL (v3) ====="
 echo "时间: $(date)"
 echo "用户: $(whoami)"
@@ -72,10 +70,11 @@ echo "[3] 已复制到 $DST_DIR"
 # ---------- 4. 校验 ----------
 ACTUAL=$(shasum -a 256 "$DST_DIR/CMP40HXAccelerator.kext/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | awk '{print $1}')
 echo "[4] 目标 SHA256: ${ACTUAL:-<读取失败>}"
-if [ "$ACTUAL" = "$EXPECT_SHA" ]; then
-  echo "    OK: 与 Mac 构建产物一致"
+SRC_SHA=$(shasum -a 256 "$SRC/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | awk '{print $1}')
+if [ -n "$SRC_SHA" ] && [ "$ACTUAL" = "$SRC_SHA" ]; then
+  echo "    OK: 与源产物一致"
 else
-  echo "    WARN: 与预期不一致 (预期 $EXPECT_SHA)"
+  echo "    WARN: 复制后 SHA 与源不一致 (源: ${SRC_SHA:-读取失败})"
   echo "    可能是 U 盘写入异常 —— 建议重插 U 盘后重跑"
 fi
 

@@ -1,3 +1,5 @@
+# > **[2026-11-28 更正]** 本文的 "615.78.08 为准" 结论已被上游 PROVENANCE.md(P7)推翻:当前树(v3.1/87e524ab)内核驱动与 GSP 固件均基于 **r620(620.70.06)**。实测见 [15 号审计](15-BINARY-LEVEL-BUG-AUDIT.md)。下文保留原文作历史记录。
+
 # 02-NULLMOTH-SOURCE-AUDIT(v1.0,2026-11-01)
 
 > 对象:nullmoth/nvidia-macos-driver @ **ceba63c15ba9d81deea7cd1c5dcc4c79497bea8f**(2.6.5)+ nullmoth/1401(★1065,"Install macOS on your PC from Windows")。

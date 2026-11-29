@@ -1,3 +1,5 @@
+# > [2026-11-28] 文中 verify-skeleton.sh 已被 mac-98-verify-all.command 取代。
+
 # macOS 端操作手册（通用版）
 
 目标：编译自研探针 kext → 放入 ESP → 启用 → 取证。

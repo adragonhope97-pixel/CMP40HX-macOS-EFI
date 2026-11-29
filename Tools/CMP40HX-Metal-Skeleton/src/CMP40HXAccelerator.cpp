@@ -1,4 +1,4 @@
-// CMP40HXAccelerator.cpp  v0.2
+// CMP40HXAccelerator.cpp  v0.4.1 (v0.4.0 + subsystem 移位前显式加宽, 消除 int 提升溢出隐患)
 //
 // 这一版只做一件事: 用我们自己的代码回答"显卡在 macOS 下到底活不活"。
 //   - 读 PMC_BOOT_0/1/42, 轮询 ~12 秒(NVRM 源码注释: Turing 在 BAR 移动后需要约 10 秒稳定)
@@ -12,6 +12,8 @@
 #include <IOKit/IOMemoryDescriptor.h>
 #include <mach/kmod.h>
 
+extern "C" boolean_t PE_parse_boot_argn(const char *arg_string, void *arg_ptr, int max_len);
+
 #define super IOService
 OSDefineMetaClassAndStructors(CMP40HXAccelerator, IOService)
 
@@ -22,13 +24,17 @@ OSDefineMetaClassAndStructors(CMP40HXAccelerator, IOService)
 //       因此改为显式声明结构体并强制放进 __DATA,__kmod_info(used 防优化)。
 // ---------------------------------------------------------------------------
 extern "C" {
+    // 符号名必须是 kmod_info: OpenCore 的 KextFindKmodAddress() 在符号表里按
+    // 名字 "_kmod_info" 查找, 找不到就返回 EFI_INVALID_PARAMETER, 注入直接失败
+    // (2026-11-21 实测: OC 日志 "Prelinked injection ... - Invalid Parameter")。
+    // 只声明段、但符号叫别的名字(如 gCMP40HXKmodInfo)同样会失败。
     __attribute__((used, section("__DATA,__kmod_info")))
-    static kmod_info_t gCMP40HXKmodInfo = {
+    kmod_info_t kmod_info = {
         /* next            */ 0,
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.skeleton.accelerator",
-        /* version         */ "0.2.0",
+        /* version         */ "0.4.1",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
@@ -80,10 +86,12 @@ bool CMP40HXAccelerator::start(IOService *provider)
     mapBAR0();
 
     fAlive = pollPMC();  // 核心判定
+    displayReadTest();   // 可选: 只有带 -cmpprobedisp 启动参数时才执行
 
-    setProperty("CMP40HX,probe-version", "0.2.0");
+    setProperty("CMP40HX,probe-version", "0.4.1");
     setProperty("CMP40HX,bypasses-RM", true);
     setProperty("CMP40HX,device-id", fDeviceID, 32);
+    setProperty("CMP40HX,subsystem", ((UInt32)fSubSysVendor << 16) | (UInt32)fSubSysDevice, 32);
     setProperty("CMP40HX,pmc-boot0", fBoot0, 32);
     setProperty("CMP40HX,pmc-boot1", fBoot1, 32);
     setProperty("CMP40HX,pmc-boot42", fBoot42, 32);
@@ -133,7 +141,10 @@ bool CMP40HXAccelerator::readIdentity()
     IOLog("%s: %04X:%04X rev %02X subsys %04X:%04X\n",
           kTag, fVendorID, fDeviceID, fRevision, fSubSysVendor, fSubSysDevice);
 
-    return (fVendorID == 0x10DE && fDeviceID == 0x1F0B);
+    // v0.4.0 新卡泛化: class 0x03 已由 personality 的 IOPCIClassMatch 限定,
+    // 这里只要求 vendor 是 NVIDIA, 接受任意 device ID(新卡不一定是 CMP 40HX)。
+    // 真实硬件身份只记录, 不做白名单 —— verdict 的判定依据是寄存器应答, 不是 ID。
+    return (fVendorID == 0x10DE);
 }
 
 bool CMP40HXAccelerator::logPCIState()
@@ -244,6 +255,54 @@ bool CMP40HXAccelerator::pollPMC()
     fBoot0  = last0;
     fBoot42 = last42;
     return fAliveSamples > 0;
+}
+
+// ---------------------------------------------------------------------------
+// displayReadTest —— 验证"读显示寄存器是否把卡打掉线"
+//
+// 背景: NullMoth 的 measureBootRaster()/headWatch() 在 RM 门禁之前就读
+// BAR0 的显示光栅/head 寄存器(0x616330 / 0x688000+0x1000)。CMP 40HX 是
+// class 0302 的 3D controller, 没有显示引擎; 若这些读会让卡从总线掉线,
+// 紧接着的门禁就会读到 0xFFFFFFFF 并报 NV_ERR_GPU_IS_LOST(0xF)。
+//
+// 本测试: PMC -> 读显示寄存器 -> 100ms -> 再读 PMC。
+// 若第二次 PMC 变成 0xFFFFFFFF, 假设成立。
+//
+// 风险: 读不存在的寄存器理论上可能触发总线错误/panic。默认关闭,
+//       只有显式传入 -cmpprobedisp 才执行。
+// ---------------------------------------------------------------------------
+void CMP40HXAccelerator::displayReadTest()
+{
+    char flag[8] = { 0 };
+    if (!PE_parse_boot_argn("-cmpprobedisp", flag, sizeof flag)) {
+        return;
+    }
+    if (!fBAR0Map || fBAR0Map->getLength() < 0x688000 + 0x2000 + 4) {
+        setProperty("CMP40HX,disp-test", "skipped (BAR0 too small)");
+        return;
+    }
+    volatile UInt32 *b = (volatile UInt32 *)fBAR0Map->getVirtualAddress();
+    if (!b) {
+        setProperty("CMP40HX,disp-test", "skipped (no mapping)");
+        return;
+    }
+
+    fPmcBefore = b[CMP_PMC_BOOT_0 / 4];
+    fDispValue = b[0x616330 / 4];                 // NV_PDISP vline (head 0)
+    IOSleep(100);
+    fPmcAfter = b[CMP_PMC_BOOT_0 / 4];
+    fDispTested = true;
+
+    const bool killed = (fPmcBefore != 0xFFFFFFFFu) && (fPmcAfter == 0xFFFFFFFFu);
+    setProperty("CMP40HX,disp-test", "ran (-cmpprobedisp)");
+    setProperty("CMP40HX,disp-reg-value", fDispValue, 32);
+    setProperty("CMP40HX,pmc-before-disp", fPmcBefore, 32);
+    setProperty("CMP40HX,pmc-after-disp", fPmcAfter, 32);
+    setProperty("CMP40HX,disp-read-kills-card", killed);
+
+    IOLog("%s: disp-test pmc_before=0x%08X disp=0x%08X pmc_after=0x%08X -> %s\n",
+          kTag, fPmcBefore, fDispValue, fPmcAfter,
+          killed ? "CARD KILLED BY DISPLAY READ" : "survived");
 }
 
 void CMP40HXAccelerator::publishStatus(const char *stage, IOReturn result)

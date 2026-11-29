@@ -1,4 +1,4 @@
-// CMP40HXAccelerator.hpp  v0.2
+// CMP40HXAccelerator.hpp  v0.4.1
 // 目的: 判定 CMP 40HX 在 macOS 下是否响应 PMC 寄存器读 —— 这是 RM 报 0xF
 // (NV_ERR_GPU_IS_LOST) 的直接验证手段, 也是"1F0B 不在支持表"这一历史误判的证伪实验。
 //
@@ -42,6 +42,7 @@ private:
     bool  ensureD0();
     bool  mapBAR0();
     bool  pollPMC();                  // 轮询 PMC_BOOT_0/1/42, 判定"活着/掉线"
+    void  displayReadTest();          // 可选: 读显示寄存器, 看是否把卡打掉线(-cmpprobedisp)
     void  publishStatus(const char *stage, IOReturn result);
     void  unmapAll();
 
@@ -54,6 +55,8 @@ private:
 
     UInt32 fBoot0 = 0, fBoot1 = 0, fBoot42 = 0;
     UInt32 fSamples = 0, fAliveSamples = 0;
+    UInt32 fPmcBefore = 0, fPmcAfter = 0, fDispValue = 0;
+    bool   fDispTested = false;
     bool   fAlive = false;
     bool   fBAR0OK = false;
 };

@@ -106,6 +106,8 @@ cmd_switch() {
   fi
 
   echo "== [4/4] 复核 =="
+  if [ "$(sha "$EFI_CFG")" != "$(sha "$target")" ]; then die "部署复核失败: ESP 与方案 SHA 不一致"; fi
+  echo "  部署 SHA 与方案一致"
   cmd_status
 }
 
@@ -114,6 +116,7 @@ cmd_rollback() {
   local latest; latest="$(ls -1t "$BK"/config-backup-*.plist 2>/dev/null | head -1)"
   [ -n "$latest" ] || die "没有可用快照（$BK/config-backup-*.plist）"
   echo "使用快照: $latest"
+  python3 -c "import plistlib,sys; plistlib.load(open(sys.argv[1],'rb')); print('快照 plist OK')" "$latest" || die "快照不是合法 plist, 拒绝回滚: $latest"
   cp "$EFI_CFG" "$BK/config-before-rollback-$TS.plist" 2>/dev/null || true
   cp "$latest" "$EFI_CFG" || die "回滚写入失败"
   cmd_validate

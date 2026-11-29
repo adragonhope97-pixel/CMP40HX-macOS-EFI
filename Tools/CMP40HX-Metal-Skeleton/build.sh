@@ -36,16 +36,9 @@ clang++ -arch x86_64 -mkernel -nostdlib -r -Wl,-kext \
 
 cp "$SRC_DIR/src/Info.plist" "$BUILD/$KEXT_NAME/Contents/Info.plist"
 
-# 兜底: 若编译器没有把 __kmod_info 段带出来, 用 -sectcreate 强制注入(200 字节 kmod_info)
-if ! otool -l "$BUILD/$KEXT_NAME/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | grep -q "__kmod_info"; then
-  if [ -f "$SRC_DIR/src/kmod_info.bin" ]; then
-    echo "-- fallback: 用 -sectcreate 注入 __kmod_info --"
-    clang++ -arch x86_64 -mkernel -nostdlib -r -Wl,-kext \
-      -Wl,-sectcreate,__DATA,__kmod_info,"$SRC_DIR/src/kmod_info.bin" \
-      "$BUILD/CMP40HXAccelerator.o" \
-      -o "$BUILD/$KEXT_NAME/Contents/MacOS/CMP40HXAccelerator"
-  fi
-fi
+# 注: __kmod_info 段与 _kmod_info 符号由源码显式提供(src/CMP40HXAccelerator.cpp)。
+# 2026-11-28 审查移除了旧的 kmod_info.bin -sectcreate 兜底: -sectcreate 注入的段
+# 不带符号, 永远过不了下方的符号断言, 属于永远不会成功的死路径。
 
 echo "-- ad-hoc sign --"
 codesign -f -s - --deep "$BUILD/$KEXT_NAME" 2>/dev/null || \
@@ -61,6 +54,13 @@ if otool -l "$BUILD/$KEXT_NAME/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | 
 else
   echo "FAIL: 缺 __kmod_info 段 (内核不会加载该 kext)"
   exit 4
+fi
+# OpenCore 按符号名 "_kmod_info" 查找, 找不到会以 Invalid Parameter 拒绝注入
+if nm "$BUILD/$KEXT_NAME/Contents/MacOS/CMP40HXAccelerator" 2>/dev/null | grep -qE '[[:space:]]_kmod_info$'; then
+  echo "OK: _kmod_info 符号存在"
+else
+  echo "FAIL: 缺 _kmod_info 符号 (OpenCore 会以 'Invalid Parameter' 拒绝注入)"
+  exit 5
 fi
 echo
 echo "构建完成: $BUILD/$KEXT_NAME"

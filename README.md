@@ -2,7 +2,7 @@
 
 ## ⚠️ 重要:全项目 Bug 审计报告(必读)
 
-**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁 118 项审查(13 处修复)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
+**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁 137 项审查(19 处修复)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
 
 **🧪 新版本:EFI v1.1-beta-UNTESTED 已发布(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
 
@@ -12,7 +12,7 @@
 
 ---
 
-简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省)
+简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究
 
 > 本 README 即项目完整文档(开发过程 / 规则 / 技术决策 / Bug / 测试 / 隐私审计全部内联)。
 > 硬件明细单独成页:[HARDWARE.md](HARDWARE.md)。PCI 路径复核方法:[Docs/pci-path-verification.md](Docs/pci-path-verification.md)。
@@ -386,14 +386,14 @@ NullMoth 的 `measureBootRaster()` / `headWatch()` 在准入检查**之前**就�
 1. **PMC 探针 kext(自研,ProbeScore 40000 > NVRM 1000)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。(部署二进制 v0.3.1;泛化源码 v0.4.1 已就绪待构建)
 2. **可选显示寄存器测试(`-cmpprobedisp`,默认关闭)**:读显示寄存器 → 等 100ms → 再读 PMC,直接检验 21.5 假设。
 3. **NVRM 源码补丁 `0001-headless-3d-skip-raster`(已写入源码树,未构建)**:headless 3D 卡(class 0302)跳过 boot raster / head watch,并在准入检查前记录 PMC 值(`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`)。**上游 v3.1(2026-11-24)changelog 不含同类修复——单独升级官方版不能解决本卡问题**。
-4. **安装器设备表**:`package/install.sh` SUPPORTED_IDS(251 个 ID,源自 620.70.06)不含 1F0B,但有 `device >= 0x1E00`(Turing+)回退,1F0B 安装不被拦截;RM 运行时门禁与该表无关(见 19.3 硅片判据)。
+4. **安装器设备表**:`package/install.sh` SUPPORTED_IDS(251 个 ID,源自 620.70.06)不含 1F0B,但有 `device >= 0x1E00`(Turing+)回退,1F0B 安装不被拦截;RM 运行时门禁与该表无关(见 21.3 硅片判据)。
 5. **构建路径**:补丁基于源码树 87e524ab + open-gpu-kernel-modules 620.70.06 pristine,经 `build/build_nvrm.sh` 在 Mac 上构建(Xcode 16)。
 6. **剩余未知**:即使宿主侧准入通过,GSP 固件(gsp_tu10x.bin,运行于 GPU 内部处理器)是否有自己的设备校验仍未知(官方 GSP 文档未记载);但由于门禁本体已证实为活体检查而非 ID 表、TU106 的 HAL 存在,本路径前景显著好于早期 <30% 的保守评估。
 
 ### 21.7 结论边界(防误读)
 
 - 不把"kext 已加载"当成"Metal 可用";不把"PCI 设备识别"当成"GPU 初始化成功"。
-- 所有结论按 L1(静态分析)/ L2(自动化测试)/ L3(源码级,可复现)/ L4(目标机实测)分级;19.5 的假设尚未实机验证。
+- 所有结论按 L1(静态分析)/ L2(自动化测试)/ L3(源码级,可复现)/ L4(目标机实测)分级;21.5 的假设尚未实机验证。
 - 完整日志:Docs/RESEARCH-LOG-NVRM-GATE.md · Docs/INSTALL-LOG.md。
 
 

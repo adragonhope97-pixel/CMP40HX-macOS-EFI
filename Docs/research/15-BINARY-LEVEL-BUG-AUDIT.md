@@ -14,7 +14,7 @@
 | 探针 v0.3.1 | `451c55e96b6a3289…` | —(自产,构建日志一致) | ✅ |
 
 ### A2. NullMoth 签名模型全貌(对 "invalid codeful" 之谜的定性)
-1. **包内状态**(tarball 实测):NVRM.kext 带 LC_CODE_SIGNATURE(现代 CSMAGIC set 格式);**NVRMAGDC.kext 完全无签名**(无 LC_CODE_SIGNATURE)。install.sh:416 注释原文:"only NVRM is signed in the package; macOS records the unsigned ones' hashes itself"——NullMoth 机制**依赖 macOS 宽松政策记录未签名 kext 的哈希**。
+1. **包内状态**(tarball 实测):NVRM.kext 带 LC_CODE_SIGNATURE(实测 magic=0xfade0cc0,现代 CODESIGNING_SET 格式,偏移 17410128/136304B);**NVRMAGDC.kext 完全无签名**(无 LC_CODE_SIGNATURE)。install.sh:416 注释原文:"only NVRM is signed in the package; macOS records the unsigned ones' hashes itself"——NullMoth 机制**依赖 macOS 宽松政策记录未签名 kext 的哈希**。
 2. **安装时状态**:install.sh:256 对每个 bundle 执行 `codesign --force --sign -`(ad-hoc)→ 磁盘上的四件套全部为 ad-hoc 签名。
 3. **L4 事实**(11-28):kernelmanagerd 把全部四件以 "invalid codeful kernel extension" 拒入 restricted lookup table → 与"ad-hoc 签名 + 政策收紧"完全自洽。
 4. **结论(L3,源码+二进制)**:NullMoth 2.6.5 的签名模型在 macOS 政策收紧后结构性失效。**这不是我们的配置问题,也不是 40HX 的问题**——任何 ad-hoc 签名的 codeful kext 都会被同一政策拦截。触发点(11-21→11-28 之间系统侧的变化)仍需 mac-98 v1.2 的 H 节(对已安装副本 `codesign -dv`)最终定案。
@@ -30,6 +30,8 @@
 - `_kmod_info` **符号**存在于 NVRM/NVRMAGDC(所以 kmutil/AuxKC 路径能加载)——但无 `__kmod_info` **段**:该段只有 OC 注入路径才需要,两者路径不同,不矛盾(修正了此前"段必须存在"的过度推广)
 - NVRM 未定义符号 478 个(IOKit/KPI 全标准);NVRMAGDC 340 个
 - NVRM 依赖 7 个 KPI(含 `com.apple.kpi.unsupported`);Info.plist 无 OSMinimumRequiredOSVersion——运行时 minOS 预检(15.5)来自 BASELINE-IDENTITY.json,而非二进制记录
+
+> **版本归属注记(2026-11-29)**:`SUPPORTED_IDS` 按版本而异 —— **已安装的 2.6.5 = 247 项**(615 代表),**当前树 87e524ab(3.0-dev)/v3.1 = 251 项**(r620 表,+2BBD/2E13/A40/26B5 等)。两者均不含 1F0B,且均有 `>=0x1E00` 回退。
 
 ## B. 探针 kext 八缺陷史(v0.1→v0.3.1,2026-11-20/21/28)
 

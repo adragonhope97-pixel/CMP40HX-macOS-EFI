@@ -1,0 +1,99 @@
+===== CMP40HX 一键取证 v1.0  20261128-091246 =====
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		26.7.2
+BuildVersion:		25G332
+$ uptime; sysctl -n kern.boottime
+ 9:12  up 3 mins, 2 users, load averages: 98.61 28.14 10.56
+{ sec = 1795828196, usec = 228716 } Sat Nov 28 09:09:56 2026
+$ nvram -p 2>/dev/null | grep -i 'boot-args' || echo '(boot-args 不可读,跳过)'
+boot-args	-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm
+
+--- A. kext 加载状态(探针 + NullMoth) ---
+$ kmutil showloaded --list-only 2>/dev/null | grep -iE 'cmp40|nvrm|nullmoth' | head -20; echo '(以上为空 = 都没加载)'
+  151    0 0xffffff7f97d4a000 0x2edf     0x2edf     com.nullmoth.NVRMAGDC (2.6.5) 4DBD6B43-FC93-3573-8CBB-4CEFD621364C <123 7 6 3 1>
+(以上为空 = 都没加载)
+
+--- B. 探针 IORegistry 证据(verdict 在这里) ---
+$ ioreg -r -n CMP40HXAccelerator 2>/dev/null | grep -E '"CMP40HX,' || echo '(无 CMP40HXAccelerator 节点 —— 探针未加载或未匹配)'
+(无 CMP40HXAccelerator 节点 —— 探针未加载或未匹配)
+
+--- C. NullMoth 下落 ---
+$ ioreg -l 2>/dev/null | grep -c NVRMFBClaim
+0
+$ ioreg -l 2>/dev/null | grep '"IOClass" = "NVRM"' | head -3; echo '(空 = NVRM 未绑定)'
+(空 = NVRM 未绑定)
+$ ls -la /Library/Extensions 2>/dev/null | grep -i nullmoth; echo '(空 = Extensions 里没有 NullMoth kext)'
+(空 = Extensions 里没有 NullMoth kext)
+$ ls /Library/NullMoth 2>/dev/null | head -10; echo '(空 = /Library/NullMoth 不存在)'
+backup-20261101-104029.HWT6x2
+bootguard.log
+bootguard.sh
+driver-version
+kexts
+licenses
+nvfw
+os-major
+(空 = /Library/NullMoth 不存在)
+
+--- D. 内核日志(CMP40HX / NVRM, 最近 40 分钟, 约 10-30 秒) ---
+$ log show --last 40m --predicate 'process == "kernel"' 2>/dev/null | grep -iE 'CMP40HX-Probe|NVRM' | head -40; echo '(内核日志节结束)'
+2026-11-28 17:10:22.711506+0800 0x6ca      Default     0x0                  0      0    kernel: (NVRMAGDC) NVRM-agdc: loaded; idle until `sysctl debug.nvrmfb_agdc=1`
+(内核日志节结束)
+
+--- E. OpenCore 注入证据(最新 OC 日志) ---
+最新 OC 日志: /Volumes/<EFI 卷>/opencore-2026-11-28-090331.txt
+$ grep -a -n -iE 'Prelinked injection|Invalid Parameter|XNU hook|OCAK|Should boot from|got err' "/Volumes/<EFI 卷>/opencore-2026-11-28-090331.txt" | head -40
+94:35:299 00:499 OCPE: PeCoff has no SecDir - Invalid Parameter
+104:40:363 00:533 OCPE: PeCoff has no SecDir - Invalid Parameter
+114:45:406 00:499 OCPE: PeCoff has no SecDir - Invalid Parameter
+125:50:946 00:498 OCPE: PeCoff has no SecDir - Invalid Parameter
+305:141:995 00:498 OC: Hibernation activation - Invalid Parameter, hibernation wake - no
+569:277:877 00:498 OCB: Should boot from 4. MacOS (T:2|F:0|G:0|E:1|DEF:0)
+686:336:912 00:502 OC: Trying 64-bit XNU hook on boot\System\Library\KernelCollections\BootKernelExtensions.kc
+687:337:719 00:806 OC: Result of 64-bit XNU hook on boot\System\Library\KernelCollections\BootKernelExtensions.kc (00000000) is Success
+688:338:262 00:542 OCAK: Read kernel version 25.6.0 (250600)
+689:338:762 00:500 OCAK: Zeroing _xcpm_core_scope_msrs 0xE2 applicable CPUs (76)
+690:339:260 00:498 OCAK: Zeroing _xcpm_core_scope_msrs 0xE2 applicable CPUs (406416)
+691:339:759 00:498 OCAK: Zeroing _xcpm_core_scope_msrs 0xE2 applicable CPUs (16384)
+692:340:258 00:499 OCAK: 64-bit XcpmCfgLockRel replace count - 2
+693:340:756 00:498 OCAK: [OK] Success XcpmCfgLock patch
+694:341:282 00:526 OCAK: 64-bit PanicKextDump replace count - 1
+695:341:780 00:497 OCAK: [OK] Patch success kext dump
+696:342:313 00:532 OCAK: 64-bit PowerStateTimeout replace count - 0
+697:342:810 00:497 OCAK: No inline power state patch - Not Found, trying fallback
+698:343:321 00:510 OCAK: 64-bit PowerStateTimeout replace count - 1
+699:343:820 00:498 OCAK: [OK] Patch success power state
+700:344:319 00:499 OCAK: [OK] Found jettisoning fileset
+701:344:853 00:533 OCAK: com.apple.iokit.IONDRVSupport not in Boot KC, using kernel stub for symbol-only deps
+703:345:874 00:522 OCAK: Local relocs 689 on FFFFFF8004179000
+704:346:407 00:533 OC: Prelinked injection Lilu.kext () - Success
+705:346:906 00:498 OC: Prelinked injection Lilu.kext v1.7.3
+706:347:406 00:500 OCAK: Patching invalid size F3C0 with 1CCF000 for com.apple.iokit.IOAHCIFamily
+707:347:907 00:500 OCAK: Patching invalid size 53180 with 178F000 for com.apple.iokit.IOPCIFamily
+708:348:425 00:517 OCAK: Local relocs 2526 on FFFFFF80041A9000
+709:348:933 00:507 OC: Prelinked injection CtlnaAHCIPort.kext () - Success
+710:349:430 00:497 OC: Prelinked injection CtlnaAHCIPort.kext v341.0.2
+711:349:931 00:500 OCAK: Patching invalid size 154D4 with 1A89000 for com.apple.iokit.IONetworkingFamily
+712:350:475 00:544 OCAK: Local relocs 735 on FFFFFF80041D1000
+713:350:976 00:500 OC: Prelinked injection IntelMausiEthernet.kext () - Success
+714:351:474 00:498 OC: Prelinked injection IntelMausiEthernet.kext v3.0.3
+715:351:980 00:506 OCAK: Local relocs 8376 on FFFFFF8004206000
+716:352:518 00:538 OC: Prelinked injection AMFIPass.kext (NullMoth requirement (AMFI bypass)) - Success
+717:353:016 00:497 OC: Prelinked injection AMFIPass.kext v1.4.1
+718:353:520 00:504 OCAK: Local relocs 315 on FFFFFF80042D5000
+719:354:022 00:501 OC: Prelinked injection RestrictEvents.kext () - Success
+720:354:554 00:531 OC: Prelinked injection RestrictEvents.kext v1.1.7
+
+--- F. 系统盘(KingFast) SMART 概览 ---
+$ diskutil info / 2>/dev/null | grep -iE 'Device / Media Name|SMART|Disk Size'
+   SMART Status:              Not Supported
+   Disk Size:                 119.8 GB (119824367616 Bytes) (exactly 234031968 512-Byte-Units)
+
+--- G. GPU 枚举 ---
+$ system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Chipset Model|PCIe' | head -8
+      Chipset Model: Intel UHD Graphics P630
+
+===== 自动判读 =====
+★ 未发现探针 verdict。看 A 节(kext 是否加载)与 E 节(OC 注入 Success 还是 Invalid Parameter)。
+★ NVRMFBClaim = 0 —— NullMoth 本轮未加载。看 C 节确认 /Library/Extensions 与 /Library/NullMoth 是否还在。

@@ -1,0 +1,58 @@
+===== CMP40HX SKELETON VERIFY v2 20261128-082018 =====
+macOS: 26.7.2 build 25G332
+
+--- [0] kext 是否被内核加载(最关键) ---
+(未在已加载列表中找到 —— kext 未被加载)
+exit=0
+
+--- [1] 类实例是否存在 ---
+exit=0
+
+--- [2] 关键属性 ---
+exit=1
+
+--- [2b] 显示寄存器测试(-cmpprobedisp) ---
+exit=1
+  判读: disp-read-kills-card=Yes → 读显示寄存器导致 GPU 掉线(假设成立)
+
+--- [3] PCI 节点归属(谁在驱动 1f0b) ---
+exit=1
+
+--- [3b] 该节点的 IOClass / 驱动类 ---
+exit=1
+
+--- [4] 内核日志(CMP40HX 相关, 本次启动 15 分钟) ---
+Timestamp                       Thread     Type        Activity             PID    TTL  
+2026-11-28 08:14:52.311077+0800 0x1511     Error       0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] Sandbox: duetexpertd(651) deny(1) file-read-xattr /Users/<用户>/Desktop/40hx_driver/实验/CMP40HX-ALLINONE-20261121-101626.txt
+2026-11-28 08:14:52.319471+0800 0x1511     Error       0x0                  0      0    kernel: (Sandbox) [com.apple.sandbox.reporting:violation] Sandbox: duetexpertd(651) deny(1) file-read-xattr /Users/<用户>/Desktop/40hx_driver/CMP40HX-BUILD-20261121-075455.txt
+exit=0
+
+--- [4b] 内核日志(kext 加载失败类消息) ---
+2026-11-28 08:13:31.280681+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleUpstreamUserClient
+2026-11-28 08:13:31.280686+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.AGDCPluginDisplayMetrics
+2026-11-28 08:13:31.280690+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleGraphicsControl
+2026-11-28 08:13:31.280695+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleGraphicsDevicePolicy
+2026-11-28 08:13:31.280699+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleFIVRDriver
+2026-11-28 08:13:31.280704+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleSMBusPCI
+2026-11-28 08:13:31.280708+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleAudioClockLibs
+2026-11-28 08:13:31.280713+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.iokit.IOAudioFamily
+2026-11-28 08:13:31.280717+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AppleUSBAudio
+2026-11-28 08:13:31.280722+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.X86PlatformPlugin
+2026-11-28 08:13:31.280726+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.IOPlatformPluginLegacy
+2026-11-28 08:13:31.280731+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.ACPI_SMC_PlatformPlugin
+2026-11-28 08:13:33.565691+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.AGPM
+2026-11-28 08:13:33.565701+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.ApplePlatformEnabler
+2026-11-28 08:13:33.565707+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.driver.X86PlatformShim
+2026-11-28 08:13:33.565719+0800 0x38f      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.filesystems.autofs
+2026-11-28 08:13:34.191450+0800 0x3ce      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.AppleUserHIDDrivers
+2026-11-28 08:13:34.201089+0800 0x3ce      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.AppleUserHIDDrivers
+2026-11-28 08:13:34.209725+0800 0x3ce      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.AppleUserHIDDrivers
+2026-11-28 08:13:34.209756+0800 0x3ce      Default     0x0                  124    0    kernelmanagerd: Received kext load notification: com.apple.AppleUserHIDDrivers
+exit=0
+
+--- [5] NVRM 抢占对照 ---
+NVRMFBClaim 出现次数: 0
+NVRM 类实例:
+exit=0
+
+===== END =====
