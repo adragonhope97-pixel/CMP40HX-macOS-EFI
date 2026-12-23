@@ -1,7 +1,8 @@
 # NullMoth NVRM H7 修复补丁与构建说明
 
-> 状态：2026-12-23 22:14 H7 已由实机证据确认（`NVRM,decode-off-explains-allF = Yes`），
-> 本目录给出可复现的上游补丁链与构建、部署、回滚步骤。
+> 状态：2026-12-23 22:14 H7 已由实机证据确认（`NVRM,decode-off-explains-allF = Yes`）；
+> 但上游 17.4MB 修复版经三次重启均未能由 OC `Kernel->Add` 注入（§9.2），
+> 23:20 已回滚自研 NVRM v0.3.0 基线。本目录保留可复现的上游补丁链与构建、部署、回滚步骤。
 > 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Logs/CMP40HX-audit-20261223-221457.log)
 > 与 [Docs/research/16-RM-GATE-3B-PLAN.md](../../Docs/research/16-RM-GATE-3B-PLAN.md) §9。
 

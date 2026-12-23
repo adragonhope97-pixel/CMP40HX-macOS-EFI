@@ -1,6 +1,6 @@
 # 16. RM 设备门禁（3b）主线计划：从「0xF 归因」到单点受控实验
 
-> 状态：**H7 已由 22:14 实机确认（`decode-off-explains-allF = Yes`）；3b 根因定案，进入修复落地阶段**
+> 状态：**H7 根因已由 22:14 实机确认（`decode-off-explains-allF = Yes`）；上游 17.4MB 修复版经 OC 注入未加载（23:19 审计），23:20 已回滚至自研 NVRM v0.3.0 基线，待换路径验证 RM 门禁**
 > 日期：2026-12-23
 > 关联：`11-RM-GATE-CORRECTION.md`、`Docs/RM-DEVICE-ADMISSION.md`、
 > `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`、`Tools/CMP40HX-NVRM/README.md`
@@ -223,3 +223,30 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
    cmd=0x0006`，无 `0xf`）→ 再补齐同版本 `NVAccel`/`NVRMFB`/`NVRMAGDC` 与用户态冲 `L4 GSP` → `L5/L6`。
 4. ~~**回滚实验开关**~~ → **已完成（22:21）**：`Tools/CMP40HX-disp-test.command clear`
    已移除 `-cmpprobedecode`（备份 `~/Desktop/40hx_driver/CMP40HX-config-before--cmpprobedecode-20261223-222129.plist`）。
+
+### 9.2 上游修复版 OC 注入受阻（2026-12-23 22:35–23:19，已回滚）
+
+按 §9.1 构建的上游 `87e524ab` + `0001` + `0002` 版 `NVRM.kext`（17,409,360 B，SHA
+`4fa63ba5…f8fde8`）在三次重启中均**未出现在 `kmutil showloaded`**：
+`com.nullmoth.NVRM`（22:35）与全新等长 ID `com.cmp40hx.nvrm7`（23:05）结果相同；
+-clean 重签部署（去 AppleDouble / `xattr -cr` / root:wheel / ad-hoc 重签）仍未加载。
+
+排除项（均经实测）：
+- `__DATA,__kmod_info` 196B 段、`_kmod_info` 符号、`start=0x570`/`stop=0x580` 与已验收自研驱动同构；
+- `nm -u` 全为系统 KPI，无未解析内部符号；
+- `Info.plist` lint OK、`Kernel->Add[9]` 条目 `Enabled=true`、`BundlePath=NVRM.kext`；
+- ESP `config.plist` 与 boot-args 正确，`-cmpprobedecode` 已清；
+- `/L/E` 旧 2.6.5 四件套 `Bad code signature` 循环重试属 AuxKC 路径，与 OC 注入无关；
+- `Misc->Debug->Target=3` 未在 `EFI/OC/Logs` 产出日志（日志目录已建，仍为空）。
+
+结论：**差异集中在 17.4MB 上游二进制与 57KB 自研驱动之间**（同一 `Kernel->Add` 条目下
+自研 v0.3.0 可加载，上游构建不可加载）；bundle ID、签名、AppleDouble 不是根因。
+`kmutil load -v` 的 `Bad code signature` 为 ad-hoc 在 AuxKC 路径的通病，不能用于判定 OC 注入。
+
+23:20 已按 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-20261223-222744.kext`
+恢复自研 `com.cmp40hx.nvrm (0.3.0)`（SHA `647fc703…27e3`），三遍核查通过，待重启复核
+`PMC_ALIVE`。审计留档：`Logs/CMP40HX-audit-20261223-231918.log`。
+
+**后续路径（待选）**：① 抓 OpenCore verbose 启动画面/Target 日志定位注入拒绝点；
+② 裁剪上游 kext 内嵌 shader 数据做「仅门禁验证」最小包（验证 `rm_is_supported_device`
+是否过，不跑 GSP）；③ 在自研驱动侧继续沿 RM 等价准入检查推进。
