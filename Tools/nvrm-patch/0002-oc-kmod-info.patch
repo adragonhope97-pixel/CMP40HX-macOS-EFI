@@ -1,0 +1,19 @@
+--- a/kexts/NVRM/NVRM.cpp
++++ b/kexts/NVRM/NVRM.cpp
+@@ -54,7 +54,15 @@
+                                        NvU32 *pClsCopy, NvU32 *pClsEnc, NvU32 *pClsDec, NvU32 *pStatus);
+ kern_return_t _start(kmod_info_t *ki, void *data);
+ kern_return_t _stop(kmod_info_t *ki, void *data);
+-KMOD_EXPLICIT_DECL(com.nullmoth.NVRM, "0.1", _start, _stop)
++// CMP40HX local build: clang 21's KMOD_EXPLICIT_DECL emits _kmod_info but no
++// __DATA,__kmod_info section; OpenCore injection needs the explicit section +
++// real local relocation for start/stop (macOS 26 rejects zero pointers).
++__attribute__((used, section("__DATA,__kmod_info")))
++kmod_info_t kmod_info = {
++    0, 1, 0, "com.nullmoth.NVRM", "2.6.5-h7",
++    0, 0, 0, 0, 0,
++    _start, _stop,
++};
+ __private_extern__ kmod_start_func_t *_realmain = NULL;
+ __private_extern__ kmod_stop_func_t  *_antimain = NULL;
+ __private_extern__ int _kext_apple_cc = __APPLE_CC__;

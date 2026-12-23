@@ -1,0 +1,103 @@
+# NullMoth NVRM H7 修复补丁与构建说明
+
+> 状态：2026-12-23 22:14 H7 已由实机证据确认（`NVRM,decode-off-explains-allF = Yes`），
+> 本目录给出可复现的上游补丁链与构建、部署、回滚步骤。
+> 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Logs/CMP40HX-audit-20261223-221457.log)
+> 与 [Docs/research/16-RM-GATE-3B-PLAN.md](../../Docs/research/16-RM-GATE-3B-PLAN.md) §9。
+
+## 1. 根因回顾（H7）
+
+2026-11-01 NullMoth 2.6.5 日志 `rm_is_supported_device -> 0xf`（`NV_ERR_GPU_IS_LOST`）
+与 `fallen off the bus`，此前被误读为「不支持 CMP」。实际 `osapi.c:3221` 不查 PCI ID 表，
+只读 `PMC_BOOT_0/42`；全 F 即判卡掉线。
+
+2026-12-23 22:14 自研 `NVRM.kext v0.3.0` `-cmpprobedecode` 受控实验给出 L4 实机证据：
+
+| 步骤 | PCI command | PMC_BOOT_0 | PMC_BOOT_42 |
+|---|---|---|---|
+| 关闭内存解码 | `0x4` | `0xFFFFFFFF` | `0xFFFFFFFF` |
+| 恢复内存解码 | `0x6` | `0x165F0001` | `0x166A0000` |
+
+即：**解码未开时 BAR0 读返回全 F，与卡掉线不可区分**。CMP 40HX 卡本身存活。
+
+## 2. 补丁链
+
+| 补丁 | 作用 |
+|---|---|
+| `0001-headless-3d-skip-raster.patch` | ① 在 `go(2)` 的 `rm_is_supported_device()` 之前调用 `nvrmLogPmcRegisters()`，检查 `PCI command` bit1，关闭则 `setMemoryEnable(true)`（**H7 根因修复**）；② 对 PCI class `0302` headless 3D 控制器跳过 `measureBootRaster()` / `headWatch()`（无显示引擎，避免无意义显示寄存器访问） |
+| `0002-oc-kmod-info.patch` | 注入 `__DATA,__kmod_info` 段与 `_kmod_info` 符号（`start`/`stop` 指向真实 `_start`/`_stop`，产生 local relocation）。OpenCore 注入路径要求该段；缺段会被静默跳过 |
+
+两个补丁均以 `--fuzz=0` 干净应用于上游 commit `87e524ab36f12d17c04626d6cf7fc3bde1cc63e4`，
+按序应用后与实测构建树逐字节一致。
+
+## 3. 构建前提与步骤
+
+- 上游源码：`https://github.com/nullmoth/nvidia-macos-driver` @ `87e524ab`
+- RM 源码：`https://github.com/NVIDIA/open-gpu-kernel-modules` @ `620.70.06`（pristine 解压树）
+- 工具：macOS + Xcode Command Line Tools（`xcrun clang / clang++ / libtool / nm`），无需完整 Xcode.app
+- 许可：PolyForm Noncommercial 1.0.0（个人、研究、教育、非盈利用途允许）
+
+```bash
+UP=~/work/upstream
+# 1) 准备源码并应用补丁链
+cp -R "$UP/nvidia-macos-driver-87e524ab..." "$UP/build-nvrm-h7"
+cd "$UP/build-nvrm-h7"
+patch -p1 --fuzz=0 < .../0001-headless-3d-skip-raster.patch
+patch -p1 --fuzz=0 < .../0002-oc-kmod-info.patch
+
+# 2) 编译 RM 核心与 modeset 核心（约 1121 + N 个编译单元）
+mkdir -p "$UP/rm620"
+JOBS=8 bash build/build_rm620.sh "$UP/rm620" "$UP/open-gpu-kernel-modules-620.70.06"
+JOBS=8 bash build/build_kms620.sh "$UP/rm620"
+
+# 3) 链接 NVRM.kext
+bash build/build_nvrm.sh "$PWD/kexts/NVRM" "$UP/rm620/ogkm-620.70.06" "$UP/out-h7"
+
+# 4) ad-hoc 签名（与本机已验收的自研 kext 一致；不签名会被 OC 跳过）
+codesign -s - --force --deep "$UP/out-h7/NVRM.kext"
+
+# 5) 断言 __kmod_info 段与 _kmod_info 符号存在
+otool -l "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep -A2 __kmod_info
+nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
+```
+
+**2026-12-23 22:27 实机构建结果**（本机 CLT clang 21，无完整 Xcode.app）：
+
+- `build_rm620.sh`：`1121/1121` 编译成功，`libnvkernel.a` 20,045,160 B，0 个人信息字符串
+- `build_kms620.sh`：`225/225` 编译成功，`libnvkms.a` 2,009,192 B
+- `build_nvrm.sh`：0 warnings，产物 17,256,272 B
+- `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在
+- ad-hoc 签名后 SHA-256：`fa2f24fc41d6276bceb1f794c0b0012e42c9aa8bd33a4f9ee9ba054590afb60a`
+- 产物放在 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext`，由
+  [CMP40HX-deploy-h7-nvrm.command](../CMP40HX-deploy-h7-nvrm.command) 部署与回滚；
+  已于 22:27 部署至 ESP（原自研 kext 备份在
+  `~/Desktop/CMP40HX-NVRM-backup-20261223-222744.kext`），待重启验证 L3b。
+
+## 4. 最小验证部署（仅验 L3b RM 门禁）
+
+为避免与自研 `com.cmp40hx.nvrm` 争抢 PCI 设备，先停用自研 NVRM，再注入 H7 版 `com.nullmoth.NVRM`：
+
+1. 备份 ESP `EFI/OC/config.plist` 与 `EFI/OC/Kexts/NVRM.kext`。
+2. 用 H7 版 `NVRM.kext` 替换 `EFI/OC/Kexts/NVRM.kext`。
+3. 在 `Kernel -> Add` 中把 `NVRM.kext` 的 `BundlePath` 指向该 kext（`CFBundleIdentifier=com.nullmoth.NVRM`），
+   `ExecutablePath=Contents/MacOS/NVRM`，`PlistPath=Contents/Info.plist`，`Enabled=true`。
+   原 `CMP40HXAccelerator.kext` 可保持不动（probe score 40000 < 60000，不会实例化）。
+4. 重启后验证：
+
+```bash
+kmutil showloaded | grep -i nullmoth
+log show --last boot --predicate 'eventMessage CONTAINS[c] "NVRM-xnu"' | grep -iE 'rm_is_supported_device|pmc:|go\(2\)|auto-go'
+bash "/Volumes/系统/CMP40HX-7layer-audit.command"
+```
+
+**L3b PASS 判据**：出现 `pmc: BOOT_0=0x165f0001 ... cmd=0x0006`，且不再出现
+`rm_is_supported_device -> 0xf` / `fallen off the bus`。
+
+**边界**：本步只证明 RM 门禁通过；完整 L4/L5/L6（GSP 固件、Metal）还需要同版本
+`NVAccel` / `NVRMFB` / `NVRMAGDC` 与用户态 `NVMTLDriver.bundle` 配套，
+且须解决本机 11-28 起的 `invalid codeful kernel extension` 政策对 `/L/E` kext 的拦截。
+
+## 5. 回滚
+
+恢复第 1 步备份的 `NVRM.kext` 与 `config.plist` 即可回到已验收的
+`com.cmp40hx.nvrm (0.3.0)` + `PMC_ALIVE` / `GPU_ALIVE` 状态。

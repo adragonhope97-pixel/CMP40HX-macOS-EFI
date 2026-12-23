@@ -205,11 +205,19 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
 
 ### 9.1 下一步（进入修复落地）
 
-1. **构建/部署带 H7 修复的 NullMoth NVRM**：以 `0001-headless-3d-skip-raster.patch`
-   为基础（门禁前确保内存解码 + headless 0302 跳过 `measureBootRaster()`/`headWatch()`），
-   并补齐 `__DATA,__kmod_info` 段 + `_kmod_info` 符号以走 OC 注入路径。
+1. ~~**构建/部署带 H7 修复的 NullMoth NVRM**~~ → **已完成（22:27）**：上游
+   `nullmoth/nvidia-macos-driver` @ `87e524ab` + `open-gpu-kernel-modules` @ `620.70.06`
+   应用 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`（门禁前 `setMemoryEnable(true)` +
+   headless 0302 跳过 raster/headWatch）与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成
+   段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info` 符号）。
+   RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings，ad-hoc 签名后 SHA
+   `fa2f24fc…590afb60a`；`Tools/CMP40HX-deploy-h7-nvrm.command deploy` 已部署至 ESP，
+   原自研 NVRM 备份 `~/Desktop/CMP40HX-NVRM-backup-20261223-222744.kext`。
+   **待重启验证 L3b**。
 2. **突破签名政策**：11-28 起 `/L/E` 的 ad-hoc kext 被 `invalid codeful kernel extension`
-   拦截（发生在 RM 门禁之前）；需验证 OC 注入的已构建 NullMoth 四件套能否绕过该拦截。
-3. **闭环验证**：NullMoth 加载后跑七层审计，目标 `L3b PASS`（无 `0xf`）→ `L4 GSP` → `L5/L6`。
-4. **回滚实验开关**：实验已完成，`Tools/CMP40HX-disp-test.command clear` 移除
-   `-cmpprobedecode`（重启后 ESP 若卸载，需管理员密码挂载 ESP）。
+   拦截（发生在 RM 门禁之前）；本次走 OC 注入 `EFI/OC/Kexts/NVRM.kext` 绕过 `/L/E`，
+   重启后以 `kmutil showloaded | grep -i nullmoth` 验证。
+3. **闭环验证**：NullMoth 加载后跑七层审计，目标 `L3b PASS`（出现 `pmc: BOOT_0=0x165f0001
+   cmd=0x0006`，无 `0xf`）→ 再补齐同版本 `NVAccel`/`NVRMFB`/`NVRMAGDC` 与用户态冲 `L4 GSP` → `L5/L6`。
+4. ~~**回滚实验开关**~~ → **已完成（22:21）**：`Tools/CMP40HX-disp-test.command clear`
+   已移除 `-cmpprobedecode`（备份 `~/Desktop/40hx_driver/CMP40HX-config-before--cmpprobedecode-20261223-222129.plist`）。

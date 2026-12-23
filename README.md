@@ -54,7 +54,7 @@
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
 | 3. NVIDIA 内核驱动(NVRM 等) | ✅ **stage1 自研驱动已加载(2026-12-23)** | `com.cmp40hx.nvrm (0.1.0)` 实例化 `CMP40HXNVRM`,`NVRM,verdict = PMC_ALIVE`;探针 `com.cmp40hx.skeleton.accelerator (0.4.3)` 模块已加载(PCI 设备由 NVRM 接管),`CMP40HX,verdict = GPU_ALIVE`。历史 NullMoth 2.6.5 四组件于 11-01 实测加载,11-28 后受系统签名政策拦截 |
-| 3b. RM 设备门禁 | ✅ **根因已定案（2026-12-23 22:14，H7 实机确认）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；H9 显示寄存器读杀卡已证伪；H7 实机证实**内存解码关闭时 BAR0 读全 F、恢复解码后 PMC 复活**（`decode-off-explains-allF = Yes`），对应 `0001-headless-3d-skip-raster.patch` 的 `nvrmLogPmcRegisters` 修复点；待 NullMoth 补丁构建与签名政策放行，详见 [16 号 3b 主线计划](Docs/research/16-RM-GATE-3B-PLAN.md) |
+| 3b. RM 设备门禁 | 🔬 **根因已定案，修复版已部署待重启验证（2026-12-23 22:27）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；H9 证伪；H7 实机证实**内存解码关闭时 BAR0 读全 F、恢复解码后 PMC 复活**（`decode-off-explains-allF = Yes`）；以 `0001-headless-3d-skip-raster.patch` + `0002-oc-kmod-info.patch` 构建的 H7 修复版 `com.nullmoth.NVRM`（SHA `fa2f24fc…`）已部署 ESP，待重启验证 `L3b PASS`，详见 [16 号 3b 主线计划](Docs/research/16-RM-GATE-3B-PLAN.md) 与 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md) |
 | 4. GSP 固件加载 | ❌ NOT TESTED | 依赖 RM 路径 |
 | 5. GPU 初始化 | ❌ NOT TESTED | 依赖层 4 |
 | 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;Metal 仅枚举到 P630,CMP 40HX 未出现(stage1 预期) |
@@ -484,9 +484,11 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 | `NVRM,decode-restored-pmc0` / `decode-restored-pmc42` | `0x165F0001` / `0x166A0000` | 解码恢复 → PMC 立即复活 |
 | `NVRM,decode-off-explains-allF` | **`Yes`** | **H7 由 L3 升为 L4 实机证据** |
 
-这直接坐实 `rm_is_supported_device()` 读到全 F 的路径是「解码未开导致 BAR 读全 F」，而非卡掉线；`0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 在门禁前 `setMemoryEnable(true)` 的修复点命中根因。当前剩余阻断是 NullMoth 四件套的 `invalid codeful kernel extension` 签名政策与带 `__kmod_info` 段的重构/OC 注入路径。
+这直接坐实 `rm_is_supported_device()` 读到全 F 的路径是「解码未开导致 BAR 读全 F」，而非卡掉线；`0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 在门禁前 `setMemoryEnable(true)` 的修复点命中根因。
 
-实验开关统一由 `Tools/CMP40HX-disp-test.command` 管理（`decode on/off`、`disp on/off`、`clear`、`status`；SIP 全开时自动改 ESP `config.plist` 的 boot-args，无需关 SIP；重启后 ESP 若卸载需管理员密码重新挂载）。详见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md)。
+**修复版已构建并部署（22:27，待重启验证 L3b）**：基于上游 `87e524ab` + `open-gpu-kernel-modules 620.70.06`，应用 `0001` 与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info`），RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings，ad-hoc 签名后 SHA `fa2f24fc…590afb60a`；由 `Tools/CMP40HX-deploy-h7-nvrm.command` 部署至 ESP，一键回滚。构建与部署详见 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。
+
+实验开关统一由 `Tools/CMP40HX-disp-test.command` 管理（`decode on/off`、`disp on/off`、`clear`、`status`；SIP 全开时自动改 ESP `config.plist` 的 boot-args，无需关 SIP；重启后 ESP 若卸载需管理员密码重新挂载）。`-cmpprobedecode` 已于 22:21 清除。详见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md)。
 
 ---
 
