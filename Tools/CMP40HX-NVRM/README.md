@@ -99,14 +99,17 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"       # 七层表：L3 应�
 bash "/Volumes/系统/CMP40HX-deploy-nvrm.command"
 
 # 2) 追加实验开关并重启（F8 → Galaird → MacOS）
-sudo nvram boot-args="$(nvram boot-args | sed 's/-cmpprobedisp//g') -cmpprobedisp"
+#    注意：SIP 开启时 sudo nvram boot-args=... 会报 (iokit/common) not permitted；
+#    本机 boot-args 由 OpenCore 从 ESP config.plist 注入，改用一键开关（无需 sudo）：
+bash "/Volumes/系统/CMP40HX-disp-test.command" on
 
 # 3) 重启后读取结果
+bash "/Volumes/系统/CMP40HX-7layer-audit.command"
 ioreg -l -w0 | grep -E '"(NVRM|CMP40HX),(disp-test|disp-read-kills-card|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-reg-value)"'
 log show --last boot --style compact --predicate 'eventMessage CONTAINS "NVRM: disp-test"' | tail -5
 
 # 4) 实验结束立即移除开关（避免每次启动都读显示寄存器）
-sudo nvram boot-args="$(nvram boot-args | sed 's/-cmpprobedisp//g')"
+bash "/Volumes/系统/CMP40HX-disp-test.command" off
 ```
 
 判据：
@@ -115,4 +118,6 @@ sudo nvram boot-args="$(nvram boot-args | sed 's/-cmpprobedisp//g')"
 - `= false`（读后 PMC 仍活）→ 排除显示寄存器，转向 RM 自身路径 / 签名政策 / 时序。
 
 风险：读 headless 卡不存在的寄存器理论上可能触发总线错误或 panic；实验开关默认关闭，
-且必须实验后立即移除。若无法正常进系统，在恢复模式终端执行 `nvram -d boot-args` 回滚。
+且必须实验后立即移除。若无法正常进系统，在恢复模式终端编辑 ESP `config.plist`
+的 `NVRAM → Add → 7C436110-…:boot-args` 删除 `-cmpprobedisp`，或进系统后执行
+`CMP40HX-disp-test.command off` 回滚。

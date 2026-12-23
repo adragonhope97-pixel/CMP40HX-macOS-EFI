@@ -99,6 +99,21 @@ NullMoth 2.6.5 加载（11-01 时签名政策尚未拦截）
 操作步骤、风险与回滚见 `Tools/CMP40HX-NVRM/README.md` 的「v0.2.0：3b 受控实验」节。
 **注意**：实验完必须立即移除 `-cmpprobedisp`，避免每次启动都读该寄存器。
 
+> 2026-12-23 实机补充：本机 SIP 全开，`sudo nvram boot-args=...` 会报
+> `(iokit/common) not permitted`。本机 boot-args 由 OpenCore 从 ESP
+> `config.plist` 的 `NVRAM → Add → 7C436110-…:boot-args` 注入（`Delete` 含
+> `boot-args`，每次启动都会重写），因此改用一键脚本
+> `Tools/CMP40HX-disp-test.command`（`on` / `off` / `status`，无需 sudo，自动备份并 lint）：
+>
+> ```bash
+> bash "/Volumes/系统/CMP40HX-disp-test.command" on     # 重启后生效
+> bash "/Volumes/系统/CMP40HX-7layer-audit.command"
+> bash "/Volumes/系统/CMP40HX-disp-test.command" off    # 实验后移除
+> ```
+>
+> 分支 C 的回滚因此也改为：恢复模式终端删除/编辑 ESP `config.plist` 中该参数，
+> 或在重启进系统后执行 `CMP40HX-disp-test.command off`。
+
 ## 6. 分支与 Exit Criteria
 
 | 分支 |  Exit Criteria |
