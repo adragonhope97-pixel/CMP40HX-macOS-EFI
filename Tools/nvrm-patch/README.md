@@ -71,12 +71,13 @@ nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
 - `build_nvrm.sh`：0 warnings，产物 17,256,272 B
 - `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在、`start=0x570/stop=0x580`
 - **bundle ID 改用全新 `com.cmp40hx.nvrm7`**（Info.plist 两处 + `__kmod_info.name`，与旧 ID 同为 17 字符以保持 196B 布局）；注意 23:05 实机已证伪「旧 ID bundle ID 冲突」这一早期归因，真正注入失败根因见下方 `0003`
-- 补丁链：`0001-headless-3d-skip-raster.patch`（H7 修复）+ `0002-oc-kmod-info.patch`（显式 `__DATA,__kmod_info`）+ `0003-define-x86-return-thunk.patch`（消除 clang 21 retpoline 的 `___x86_return_thunk 0-value`）+ `0004-raise-io-probe-score.patch`（`IOProbeScore 1000 → 60000`，压过自研探针 40000）
-- 最终 ad-hoc 签名后 SHA-256：`ef152300a0bc8002220e74dc95947d3d26a801e42be22312835cf8293192f06f`（`nm -u` 中 undefined `___x86_return_thunk` = 0）
+- 补丁链：`0001-headless-3d-skip-raster.patch`（H7 修复）+ `0002-oc-kmod-info.patch`（显式 `__DATA,__kmod_info`）+ `0003-define-x86-return-thunk.patch`（消除 clang 21 retpoline 的 `___x86_return_thunk 0-value`）+ `0004-raise-io-probe-score.patch`（`IOProbeScore 1000 → 60000`，压过自研探针 40000）+ `0005-go2-ioreg-diag.patch`（`-v` 下 unified log 不捕获 kprintf，改由 `nvrm-diag-*` IORegistry 属性暴露 `go(2)` 失败点）
+- 最终 ad-hoc 签名后 SHA-256：`ad614790146cf866193382828902b8e20339279039bec2e95c4e6373216896cb`（`nm -u` 中 undefined `___x86_return_thunk` = 0）
 - 产物放在 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext`，由
   [CMP40HX-deploy-h7-nvrm.command](../CMP40HX-deploy-h7-nvrm.command) 部署与回滚；
-  07:17 已部署至 ESP（备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-h7-probe1000-20261224-071657.kext`），
-  经三遍核查（三处二进制一致性 / ESP 配置与 boot-args / 补丁链与修复点）全部通过，待重启验证 RM 门禁日志。
+  07:34 已部署至 ESP（备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-h7-probe60k-20261224-073414.kext`），
+  经三遍核查（三处二进制一致性 / ESP 配置与 boot-args / 补丁链与修复点）全部通过，
+  重启后以 `ioreg -r -c NVRM -l -w0 | grep nvrm-diag-` 读取精确失败点。
 
 ## 4. 最小验证部署（仅验 L3b RM 门禁）
 

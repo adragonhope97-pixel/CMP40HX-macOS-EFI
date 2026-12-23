@@ -370,10 +370,23 @@ IORegistry 中 `NVRM=0`、`CMP40HXAccelerator=1`（探针实例化）。原因�
 
 **修复**：`Tools/nvrm-patch/0004-raise-io-probe-score.patch` 将
 `IOKitPersonalities:NVRM:IOProbeScore` 从 `1000` 提到 `60000`（> 探针 40000），
-重签后 SHA `ef152300a0bc8002220e74dc95947d3d26a801e42be22312835cf8293192f06f`，
-U 盘源包、构建产物与 ESP 三处一致，三遍核查通过，待重启验证 `NVRM-xnu:` 门禁日志。
+重签后 SHA `ef152300a0bc8002220e74dc95947d3d26a801e42be22312835cf8293192f06f`。
 
-### 10.5 后续路径（待决策）
+**07:24 实机验证（`Logs/CMP40HX-audit-20261224-072547.log`）**：`NVRM=1`、
+`CMP40HXAccelerator=0`、`IOClass=NVRM`、`CFBundleIdentifier=com.cmp40hx.nvrm7`、
+`nvrm-bars` 三条 BAR 映射齐全、`MSI: Yes`——`0004` 生效，真 RM 已接管 PCI 设备。
+但 `nvrm-boot-hold = "go(2) failed"`、`nvrm-autogo = "go(2) failed"`；且
+`-v` 下 `kprintf`/`IOLog` 不进入 macOS 26 unified log（`log show --last boot` 中
+`NVRM-xnu` 命中 0 条），无法直接看到失败步。
+
+**诊断补丁 `0005-go2-ioreg-diag.patch`**：在 `go()` 与 `autoGo()` 关键点发布
+`nvrm-diag-*` IORegistry 属性（`cmd` / 是否修正解码 / `PMC_BOOT_0/42` /
+`rm_is_supported_device` 状态码 / `stage` / `go2-result` / `passdone`），
+不再依赖日志通道。重建链接 SHA
+`ad614790146cf866193382828902b8e20339279039bec2e95c4e6373216896cb`，
+三处一致、三遍核查通过，待重启读取精确失败点。
+
+### 10.6 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|

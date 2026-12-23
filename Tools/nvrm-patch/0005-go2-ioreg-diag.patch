@@ -1,0 +1,97 @@
+--- a/kexts/NVRM/NVRM.cpp
++++ b/kexts/NVRM/NVRM.cpp
+@@ -1099,6 +1099,16 @@
+     const UInt8 sub = pci->configRead8(0x0A);
+     return (cls == 0x03 && sub == 0x02);
+ }
++
++// Diagnostic snapshot published to IORegistry by go(): -v console kprintf is not captured
++// by unified log on macOS 26, so the exact gate/adapter failure point must be readable via ioreg.
++struct NvrmPmcDiag {
++    UInt16 cmd = 0;
++    UInt32 b0 = 0, b1 = 0, b42 = 0;
++    bool ok = false;
++    bool decodeFixed = false;
++};
++static NvrmPmcDiag gPmcDiag;
+ 
+ static void nvrmLogPmcRegisters(nv_state_t *nv, IOPCIDevice *pci)
+ {
+@@ -1107,7 +1117,8 @@
+     // only enables memory decode after pass 1. A BAR read with decode off answers all-F,
+     // which is indistinguishable from a dead card - so make the state visible and correct it.
+     const UInt16 cmd = pci ? pci->configRead16(0x04) : 0;
+-    if (pci && !(cmd & 0x2)) { pci->setMemoryEnable(true); LOG("pmc: memory decode was off - enabled (cmd was 0x%04x)", cmd); }
++    gPmcDiag.cmd = cmd;
++    if (pci && !(cmd & 0x2)) { pci->setMemoryEnable(true); gPmcDiag.decodeFixed = true; LOG("pmc: memory decode was off - enabled (cmd was 0x%04x)", cmd); }
+     IOMemoryDescriptor *md = IOMemoryDescriptor::withPhysicalAddress(
+         (IOPhysicalAddress)nv->regs->cpu_address, 0x1000, kIODirectionIn);
+     IOMemoryMap *map = md ? md->map(kIOMapInhibitCache) : NULL;
+@@ -1115,6 +1126,7 @@
+     volatile UInt32 *b = (volatile UInt32 *)map->getVirtualAddress();
+     if (!b) { LOG("pmc: BAR0 virtual address missing"); map->release(); if (md) md->release(); return; }
+     const UInt32 b0 = b[0], b1 = b[1], b42 = b[0xA00 / 4];   // NV_PMC_BOOT_0/1/42, nv_ref.h:151-152
++    gPmcDiag.b0 = b0; gPmcDiag.b1 = b1; gPmcDiag.b42 = b42; gPmcDiag.ok = true;
+     LOG("pmc: BOOT_0=0x%08x BOOT_1=0x%08x BOOT_42=0x%08x cmd=0x%04x%s",
+         b0, b1, b42, cmd,
+         (b0 == 0xFFFFFFFFu && b42 == 0xFFFFFFFFu)
+@@ -1173,6 +1185,8 @@
+     kprintf("NVRM-xnu: auto-go: go(2) -> 0x%x (fPassDone %u)\n", r, s->fPassDone);
+     if (r != kIOReturnSuccess) {
+         s->fBringUp = 0;
++        s->setProperty("nvrm-diag-go2-result", (unsigned long long)r, 32);
++        s->setProperty("nvrm-diag-passdone", (unsigned long long)s->fPassDone, 32);
+         s->setProperty("nvrm-autogo", r == kIOReturnBusy ? "busy (a hand-run go is running)" : "go(2) failed");
+         s->releaseBootHold("go(2) failed");
+     } else {
+@@ -1906,7 +1920,7 @@
+         char nopmArg[8] = { 0 };
+         if (!gRmInitDone) {
+             LOG("rm_init_rm()");
+-            if (!rm_init_rm(NULL)) { LOG("rm_init_rm FAILED"); return kIOReturnError; }
++            if (!rm_init_rm(NULL)) { setProperty("nvrm-diag-stage", "rm_init_rm"); LOG("rm_init_rm FAILED"); return kIOReturnError; }
+             gRmInitDone = true;
+             LOG("rm_init_rm OK");
+             if (!rm_init_event_locks(NULL, nv_get_ctl_state())) { LOG("rm_init_event_locks(ctl) FAILED"); return kIOReturnError; }
+@@ -1938,12 +1952,21 @@
+         }
+         {
+             nvrmLogPmcRegisters(nv, fPCI);
++            setProperty("nvrm-diag-cmd", (unsigned long long)gPmcDiag.cmd, 16);
++            setProperty("nvrm-diag-decode-fixed", gPmcDiag.decodeFixed ? kOSBooleanTrue : kOSBooleanFalse);
++            if (gPmcDiag.ok) {
++                setProperty("nvrm-diag-pmc0", (unsigned long long)gPmcDiag.b0, 32);
++                setProperty("nvrm-diag-pmc42", (unsigned long long)gPmcDiag.b42, 32);
++            }
+             NV_STATUS sup = rm_is_supported_device(NULL, nv);
++            setProperty("nvrm-diag-gate-status", (unsigned long long)sup, 32);
+             if (sup != NV_OK) {
++                setProperty("nvrm-diag-stage", "gate");
+                 LOG("rm_is_supported_device -> 0x%x: RM will not drive device 0x%04x - stopping, card untouched",
+                     (unsigned)sup, nv->pci_info.device_id);
+                 return kIOReturnUnsupported;
+             }
++            setProperty("nvrm-diag-stage", "gate-ok");
+             LOG("rm_is_supported_device OK - this chip has a HAL and a GSP");
+         }
+         LOG("rm_init_private_state()");
+@@ -1952,6 +1975,7 @@
+         LOG("rm_init_private_state OK");
+         rm_set_rm_firmware_requested(NULL, nv);
+         LOG("PASS 1 REACHED: RM initialised, private state built, GSP firmware requested");
++        setProperty("nvrm-diag-stage", "pass1-ok");
+         fPassDone = 1;
+     }
+     if (pass >= 2 && fPassDone < 2) {
+@@ -1979,9 +2003,10 @@
+         LOG("rm_init_adapter -> %s", ok ? "OK" : "FAILED");
+         nv_xnu_dump_live_allocs();
+         nv_xnu_dump_gsp_regs(nv);
+-        if (!ok) return kIOReturnError;
++        if (!ok) { setProperty("nvrm-diag-stage", "rm_init_adapter"); return kIOReturnError; }
+         fAdapter = true;
+         LOG("PASS 2 REACHED: the adapter is up — GSP-RM is running on the card under macOS");
++        setProperty("nvrm-diag-stage", "pass2-ok");
+         fPassDone = 2;
+         enableAspmL1();
+         rtd3Arm();
