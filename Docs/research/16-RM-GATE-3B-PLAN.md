@@ -333,7 +333,29 @@ Result = KextFindKmodAddress (&ExecutableContext, LoadAddressOffset, ExecutableS
 `Authenticating extension failed: Bad code signature` 并循环重试。本机 SIP 全开
 （`csr-active-config = 0`），属系统策略变化，与 OC 注入路径独立。
 
-### 10.3 后续路径（待决策）
+### 10.3 根因确认（2026-12-24 07:00，OCAK 日志）与修复
+
+OpenCore 1.0.8 DEBUG `OpenCore.efi` + `Target=0x43 (ENABLE|CONSOLE|FILE)` 在 ESP 根目录
+生成 `opencore-*.txt`，直接给出确切失败原因（**不是缓冲区大小限制**）：
+
+```
+OCAK: Symbol ___x86_return_thunk has 0-value
+OCAK: RIP-relative overflow in com.cmp40hx.nvrm7: source=0xFFFFFF80048E5D55 target=0x0 diff=0x7FFB71A2A7
+OC: Prelinked injection NVRM.kext (CMP40HX NVRM stage1 driver) - Invalid Parameter
+```
+
+- 来源：`src/nvidia-modeset` 的 DisplayPort C++ 对象（`dp_*.o`）由 Apple clang 21
+  编译，默认生成对 `___x86_return_thunk` 的 RIP-relative 引用；XNU 未导出该符号，
+  OpenCore 解析为 0 → 相对跳转差约 2^63 溢出 → `EFI_INVALID_PARAMETER`。
+- 去掉 `-fcf-protection=branch` / 加 `-fcf-protection=none` 均无效（clang 21 默认 retpoline 行为）。
+- **修复**：`Tools/nvrm-patch/0003-define-x86-return-thunk.patch` 在 `NVRM.cpp` 内提供
+  `extern "C" void __x86_return_thunk(void) { __asm__ volatile("ret"); }` 本地定义，
+  消除 0-value 未定义符号（`nm -u | grep ___x86_return_thunk` = 0，符号定义于 `__TEXT,__text`）。
+- 重建产物 SHA `8039c39c7621a9dcb6b0d0fd78e251e657d868b5557741e4d08a73bbcfdda884`，
+  07:08 已部署至 ESP 并经三遍核查；待重启验证 `OC: Prelinked injection NVRM.kext - Success`
+  与 `kmutil showloaded | grep -i nvrm7`。
+
+### 10.4 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|

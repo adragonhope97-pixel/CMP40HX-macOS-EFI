@@ -1,0 +1,15 @@
+--- a/kexts/NVRM/NVRM.cpp
++++ b/kexts/NVRM/NVRM.cpp
+@@ -3029,3 +3029,12 @@
+ 
+ extern "C" kern_return_t _start(kmod_info_t *ki, void *d) { return KERN_SUCCESS; }
+ extern "C" kern_return_t _stop(kmod_info_t *ki, void *d)  { return KERN_SUCCESS; }
++
++// CMP40HX local build: clang 21 emits RIP-relative references to
++// ___x86_return_thunk from the DisplayPort C++ objects. XNU does not export
++// that symbol, so OpenCore resolves it to 0 and aborts injection with
++// "RIP-relative overflow ... Invalid Parameter". Provide a local stub.
++extern "C" __attribute__((used)) void __x86_return_thunk(void)
++{
++    __asm__ volatile("ret");
++}
