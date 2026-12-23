@@ -268,4 +268,15 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
 - 编译 SHA `51d49fa9c6c5d3180c27436f32976d41089d790099077cac06153cb7b6929250`，
   `__kmod_info` 196B + start/stop 重定位断言通过；23:28 干净部署至 ESP
   （备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-v040-20261223-232807.kext`），
-  三遍核查通过。待重启验证 `NVRM,rm-gate = NV_OK` / `status = 0`。
+  三遍核查通过。
+
+**23:33 实机结果（L3b 等价门禁 PASS）**：`com.cmp40hx.nvrm (0.4.0)` 加载并实例化，
+`kmutil showloaded` UUID `54AA3164-0781-33C8-8D8F-391B0A0CFA9B`；IORegistry：
+`NVRM,rm-gate = NV_OK`、`NVRM,arch = 22 (0x16)`、`NVRM,impl = 6`、`NVRM,verdict = PMC_ALIVE`。
+修正后的 `BOOT_42` HAL 解码与 `620.70.06` 门禁五步判定在真实硬件上一致通过
+（且不再出现旧版从 `BOOT_0` 解出 impl=5 的口径偏差）。
+
+**23:34 对照实验已开启**：`-cmpprobedecodegate` 已写入 ESP `config.plist`
+（备份 `~/Desktop/CMP40HX-config-before--cmpprobedecodegate-20261223-233424.plist`），
+待重启验证 `NVRM,rm-gate-off-status = 15 (0xF)` → `NVRM,rm-gate-on-status = 0`、
+`NVRM,rm-gate-h7-reproduced = Yes`；完成后 `CMP40HX-disp-test.command clear` 并重启。
