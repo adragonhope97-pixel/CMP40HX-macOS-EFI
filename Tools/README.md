@@ -11,7 +11,12 @@
 
 | 文件 | 作用 | 运行环境 |
 |---|---|---|
-| `CMP40HX-Metal-Skeleton/` | 自研 IOKit 探针 kext 完整工程（源码 + 构建 + 取证） | macOS（编译）/ OpenCore（加载） |
+| `CMP40HX-Metal-Skeleton/` | 自研 IOKit 探针 kext 完整工程（源码已修至 v0.4.3：去掉非法 `(kmod_start_func_t)` 强转） | macOS（编译）/ OpenCore（加载） |
+| `CMP40HX-NVRM/` | **新增**：自研 stage1 NVRM kext 0.1.0 源码与构建脚本，发布 `PMC_ALIVE` + `GPU_ALIVE` | macOS（编译）/ OpenCore（加载） |
+| `CMP40HX-deploy-fix.command` | **新增**：探针 0.4.3 部署（SHA + 关键字节校验，bash 3.2 兼容） | macOS |
+| `CMP40HX-deploy-nvrm.command` | **新增**：NVRM 0.1.0 幂等部署（自动备份 config、ad-hoc 重签、备份权限修复） | macOS |
+| `CMP40HX-7layer-audit.command` | **新增**：七层状态自动审查（`--last boot`、双 verdict、probe_state 细分） | macOS |
+| `mac-03-export-local-config.command` | **新增**：从本机 ESP 导出脱敏 `config.plist` 到 `EFI-v1.2-LOCAL-VERIFIED/OC/` | macOS |
 | `mac-01-build.command` | 检查工具链 → 编译 kext → 产物校验 → 列出 EFI 分区 | macOS |
 | `mac-02-install-kext.command` | 把编译产物复制到 ESP（自动探测卷，校验 SHA256） | macOS |
 | `mac-99-do-everything.command` | **一键全流程**：编译 → 复制 → 备份 config → 加 Kernel>Add → 校验 → 双 ESP 同步 | macOS |

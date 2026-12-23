@@ -28,20 +28,32 @@ extern "C" {
     // 名字 "_kmod_info" 查找, 找不到就返回 EFI_INVALID_PARAMETER, 注入直接失败
     // (2026-11-21 实测: OC 日志 "Prelinked injection ... - Invalid Parameter")。
     // 只声明段、但符号叫别的名字(如 gCMP40HXKmodInfo)同样会失败。
+    /* 2026-12-23 修复: macOS 26 XNU 在 kmod start 阶段要求 start 指针非空,
+     * 为 0 时直接报 "NULL module start pointer" (0xdc008007 -> 0xdc008017) 拒载。
+     * 必须提供真正返回 KERN_SUCCESS 的 start/stop 函数(与 WhateverGreen 等正常 kext 一致)。 */
+    static kern_return_t cmp40hxKmodStart(kmod_info_t *ki, void *data) {
+        (void)ki; (void)data;
+        return KERN_SUCCESS;
+    }
+    static kern_return_t cmp40hxKmodStop(kmod_info_t *ki, void *data) {
+        (void)ki; (void)data;
+        return KERN_SUCCESS;
+    }
+
     __attribute__((used, section("__DATA,__kmod_info")))
     kmod_info_t kmod_info = {
         /* next            */ 0,
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.skeleton.accelerator",
-        /* version         */ "0.4.1",
+        /* version         */ "0.4.3",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
         /* size            */ 0,
         /* hdr_size        */ 0,
-        /* start           */ 0,
-        /* stop            */ 0,
+        /* start           */ cmp40hxKmodStart,
+        /* stop            */ cmp40hxKmodStop,
     };
 }
 

@@ -2,9 +2,11 @@
 
 ## ⚠️ 重要:全项目 Bug 审计报告(必读)
 
-**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁 137 项审查(19 处修复)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
+**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁审查(以 15 号报告为准:137 项 / 19 处修复;14 号报告为早期 118 项 / 13 处口径)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
 
-**🧪 新版本:EFI v1.1-beta-UNTESTED 已发布(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
+**✅ 最新实机验收:EFI v1.2-LOCAL-VERIFIED(2026-12-23)** —— 本机 stage1 闭环:`GPU_ALIVE` / `PMC_ALIVE`,探针 0.4.3 与自研 NVRM 0.1.0 均已加载;**核显加速问题归类为 EFI 层并已修复**。→ [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
+
+**🧪 历史版本:EFI v1.1-beta-UNTESTED(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
 
 **⚠️ IMPORTANT (EN): full bug audit → [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · NEW: EFI v1.1-beta-UNTESTED (v1.0 untouched, for testing only)**
 
@@ -51,12 +53,12 @@
 |------|------|------|
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
-| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **已安装并加载** | NullMoth 2.6.5 四组件 kmutil 实测(2026-11-01) |
-| 3b. RM 设备门禁 | ❌ **未通过(归因已纠正)** | `rm_is_supported_device -> 0xf` —— **0xF = `NV_ERR_GPU_IS_LOST`(GPU 从总线掉线),不是"不支持"**;该函数不查 PCI ID 表,只读 `PMC_BOOT_0/42`,两者全 `0xFFFFFFFF` 才返回 0xF。详见 [11 号纠错文档](Docs/research/11-RM-GATE-CORRECTION.md) |
-| 4. GSP 固件加载 | ❌ NOT TESTED | 依赖层 3 |
+| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **stage1 自研驱动已加载(2026-12-23)** | `com.cmp40hx.nvrm (0.1.0)` 实例化 `CMP40HXNVRM`,`NVRM,verdict = PMC_ALIVE`;探针 `com.cmp40hx.skeleton.accelerator (0.4.3)` 模块已加载(PCI 设备由 NVRM 接管),`CMP40HX,verdict = GPU_ALIVE`。历史 NullMoth 2.6.5 四组件于 11-01 实测加载,11-28 后受系统签名政策拦截 |
+| 3b. RM 设备门禁 | ❌ **未通过 / 新证据待复验** | NullMoth 路径 `rm_is_supported_device -> 0xf` —— **0xF = `NV_ERR_GPU_IS_LOST`,不是"不支持"**([11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md));但 12-23 自研驱动实测 `PMC_BOOT_0/42` 读出正常硅片值,证明卡在 macOS 下**并非整体不应答寄存器**,故「显示寄存器读杀卡」假设需定向复验 |
+| 4. GSP 固件加载 | ❌ NOT TESTED | 依赖 RM 路径 |
 | 5. GPU 初始化 | ❌ NOT TESTED | 依赖层 4 |
-| 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;OpenCL 在上游功能范围内,CMP 40HX 支持程度取决于驱动实现与设备初始化结果 |
-| 7. 显示输出 | — | 本卡无显示接口;显示由核显负责 |
+| 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;Metal 仅枚举到 P630,CMP 40HX 未出现(stage1 预期) |
+| 7. 显示输出 | ✅ 核显正常(**EFI 问题已修复**) | 本卡无显示接口;P630 以完整加速帧缓冲负责显示(2560×1440@60,Metal 3,动态 VRAM 1536MB),详见下文「BUG-P630-001」 |
 
 ### 4.2 设备匹配链(源码级结论)
 
@@ -76,7 +78,7 @@
 | 位置 | 内容 | 说明 |
 |------|------|------|
 | DeviceProperties → `PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)` | `model = "NVIDIA CMP 40HX"`(Data,15 字节) | 本项目核心注入;路径来自作者机器实测,其他机器必须按 [Docs/pci-path-verification.md](Docs/pci-path-verification.md) 复核 |
-| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` | 调试 + 平台显示参数(原样保留自验证基线) |
+| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` | **历史 v1.0/v1.1 公开模板基线**(含 `-igfxvesa`);本机在用 EFI 已移除该参数以恢复核显加速,见 [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) §2 |
 | NVRAM → csr-active-config | `03000000` | SIP 状态(原样保留) |
 | PlatformInfo | 机型 `iMac19,1`,身份字段**全空** | 使用者必须自行生成(见安装步骤) |
 | Kernel → Quirks | AppleXcpmCfgLock / CustomSMBIOSGuid / DisableIoMapper / DisableRtcChecksum / PanicNoKextDump / PowerTimeoutKernelPanic | Coffee Lake-S Xeon 惯例 |
@@ -129,7 +131,7 @@
 4. OpenCL 在 NullMoth 功能范围内,但 CMP 40HX 上尚未实测;支持程度取决于驱动初始化结果。
 5. 公开版不含任何序列号类身份数据——这是隐私剥离的结果,不是疏漏。
 
-### 实机状态速览（2026-11-01 更新，作者机器实测）
+### 实机状态速览（2026-12-23 更新，作者机器实测）
 
 | 项目 | 状态 | 等级 |
 |------|------|------|
@@ -137,13 +139,13 @@
 | CMP 40HX PCI 枚举 | ✅ 10DE:1F0B · Rev A1 · Subsystem 1043:8804 · Link Up | L4 |
 | 设备名称显示 | ✅ 系统信息 → PCI 显示 "NVIDIA CMP 40HX" | L4 |
 | PCIe 链路 | ✅ Gen1 ×4（设备原生上限，实测） | L4 |
-| 核显图形加速 | ⚠️ 未生效（VESA，桌面约 20FPS）——修复方案待批准 | L4 现象已采集 |
-| NullMoth 驱动安装(官方 2.6.5 包) | ✅ install.sh 全流程成功(预检/完整性/备份/安装) | L4 |
-| 驱动加载(NVRM/NVAccel/NVRMFB/NVRMAGDC) | ✅ 四组件全部加载(kmutil 实测) | L4 |
-| NVIDIA 出现在显示设备枚举 | ✅ 系统信息显示 CMP 40HX | L4 |
-| **RM 设备门禁** | ❌ **未通过(归因已纠正)** | L4 日志 + L3 源码 —— `0xF = NV_ERR_GPU_IS_LOST`(GPU 无响应),非"不支持";该函数不查设备 ID 表([11 号](Docs/research/11-RM-GATE-CORRECTION.md)) |
-| GSP 加载 / GPU 初始化 | ⏳ 被门禁阻止 | — |
-| Metal 枚举 / 计算 | ⏳ 被门禁阻止 | — |
+| **核显图形加速（EFI 层）** | ✅ **已修复**（移除 `-igfxvesa`；P630 Metal 3 / 动态 VRAM 1536MB / 2560×1440@60） | L4 复验 2026-12-23；[BUG-P630-001 FIXED](#十五bug-记录完整表) |
+| NullMoth 驱动安装(官方 2.6.5 包) | ✅ install.sh 全流程成功(预检/完整性/备份/安装) | L4（2026-11-01） |
+| NullMoth 四组件加载 | ⚠️ 11-01 曾四组件全加载；11-28 后受系统 `invalid codeful` 签名政策拦截 | L4（历史证据保留） |
+| **自研 stage1 驱动（新）** | ✅ `NVRM 0.1.0` 已实例化 + 探针 `0.4.3` 模块已加载；`NVRM,verdict = PMC_ALIVE`、`CMP40HX,verdict = GPU_ALIVE`、`is-tu106 = Yes` | L4（2026-12-23 20:58 审计） |
+| **RM 设备门禁** | ❌ **未通过(归因已纠正,待新证据复验)** | L4 日志 + L3 源码 —— `0xF = NV_ERR_GPU_IS_LOST`,非"不支持";12-23 实测 PMC 应答正常,卡并非整体掉线([11 号](Docs/research/11-RM-GATE-CORRECTION.md)) |
+| GSP 加载 / GPU 初始化 | ⏳ NOT TESTED | — |
+| Metal 枚举 / 计算 | ⏳ NOT TESTED（Metal 仅枚举到 P630） | — |
 
 ## 八、兼容性说明
 
@@ -153,10 +155,10 @@
 
 ## 九、已知问题(摘要)
 
-1. 核显图形加速未生效(桌面帧率低)——根因指向显示参数,修复方案在内部决策流程中。
+1. ~~核显图形加速未生效(桌面帧率低)~~ —— **已修复并划归 EFI 层问题**:根因是 `-igfxvesa` 强制 VESA,2026-11-01 移除,2026-12-23 L4 复验通过(P630 Metal 3 / 1536MB 动态 VRAM / 2560×1440@60)。与 CMP 40HX 驱动/RM 无关。
 2. 板载音频未适配(缺音频补丁组件)。
 3. USB 为通用映射,未做板级端口定制。
-4. 驱动层(NullMoth)全部 NOT TESTED。
+4. NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截;当前实机改用自研 `NVRM 0.1.0` 完成 stage1 PMC 体检,**RM/GSP/Metal 仍 NOT TESTED**。
 
 完整记录见下文"Bug 记录"。
 
@@ -167,7 +169,7 @@
 | L1 静态检查 | plist 解析 / ocvalidate 零错误 / 语义审计 12 项 | ✅ 全部通过 |
 | L2 自动化测试 | 工具自测 26 项(含故障注入) | ✅ 26/26 |
 | L3 外部硬件证据 | Windows PCI 路径双证据 / NVIDIA 官方支持表 | ✅ 已归档 |
-| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / **名称显示 ✅** / 驱动层 · 音频 · USB · 睡眠 ❌ NOT TESTED | 部分 |
+| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / 名称显示 ✅ / **核显加速 ✅(EFI 层已修复)** / **自研 NVRM stage1 `PMC_ALIVE`+`GPU_ALIVE` ✅** / RM · GSP · Metal · 音频 · USB · 睡眠 ❌ NOT TESTED | 部分 |
 
 **声明:L4 未完成项一律 NOT TESTED,不作为已解决宣称。**
 
@@ -241,11 +243,11 @@
 | BUG-EFI-008 | 中 | OpenCore 为定制构建,版本不可证 | 1401 工具链 | 升级独立立项 | OPEN |
 | BUG-EFI-009 | 高 | 板载音频未适配 | 基线未含音频组件 | AppleALC + layout 试错 | OPEN |
 | BUG-EFI-010 | 中 | USB 为通用映射 | 基线未定制 | 实机采集出映射 | OPEN |
-| BUG-P630-001 | 高 | 核显加速未生效(桌面约 20FPS) | boot-args 强制 VESA;与上游无头分支存在交叉依赖 | 移除该参数(需前置确认) | OPEN |
+| BUG-P630-001 | 高 | 核显加速未生效(桌面约 20FPS / 14MB VRAM) | **EFI 层配置**:`boot-args` 含 `-igfxvesa` 强制 VESA(非 CMP 40HX 驱动/RM 问题) | 2026-11-01 在用 EFI 移除 `-igfxvesa`(FIX-6);2026-12-23 L4 复验 Metal 3 / 1536MB / 2560×1440@60 | **FIXED(EFI 层)** |
 | BUG-CMP-001 | 信息 | 1F0B 不在提取表 | 提取口径排除 CMP | 无需修复(回退放行) | WONTFIX |
 | BUG-CMP-002 | 高 | 无头计算未实测 | 驱动未安装 | 阶段计划 | NOT TESTED |
-| BUG-CMP-004 | 低 | Subsystem 两种历史值(8B04/8804) | 记录不一致 | 双侧实测定案 0x8804 | — | RESOLVED |
-| BUG-CMP-005 | 中 | OpenCL 支持未验证(上游功能范围包含) | 设备初始化未完成 | 阶段 B4 验证 | — | NOT TESTED |
+| BUG-CMP-004 | 低 | Subsystem 两种历史值(8B04/8804) | 记录不一致 | 双侧实测定案 0x8804 | RESOLVED |
+| BUG-CMP-005 | 中 | OpenCL 支持未验证(上游功能范围包含) | 设备初始化未完成 | 阶段 B4 验证 | NOT TESTED |
 
 ## 十六、参考资料
 
@@ -281,7 +283,12 @@
 
 | 文件 | 作用 | 环境 |
 |---|---|---|
-| [`Tools/CMP40HX-Metal-Skeleton/`](Tools/CMP40HX-Metal-Skeleton/) | 自研 IOKit 探针 kext(绕开 NVIDIA RM,读 PMC 寄存器判定 GPU 是否响应) | macOS 编译 / OpenCore 加载 |
+| [`Tools/CMP40HX-Metal-Skeleton/`](Tools/CMP40HX-Metal-Skeleton/) | 自研 IOKit 探针 kext(绕开 NVIDIA RM,读 PMC 寄存器判定 GPU 是否响应;源码已修至 v0.4.3) | macOS 编译 / OpenCore 加载 |
+| [`Tools/CMP40HX-NVRM/`](Tools/CMP40HX-NVRM/) | **新增**:自研 stage1 NVRM kext 0.1.0 源码与构建脚本(发布 `PMC_ALIVE` + `GPU_ALIVE`) | macOS 编译 / OpenCore 加载 |
+| [`Tools/CMP40HX-deploy-fix.command`](Tools/CMP40HX-deploy-fix.command) | **新增**:探针 0.4.3 部署(SHA256 + 关键字节校验 + bash 3.2 兼容) | macOS |
+| [`Tools/CMP40HX-deploy-nvrm.command`](Tools/CMP40HX-deploy-nvrm.command) | **新增**:NVRM 0.1.0 幂等部署(自动备份 config、ad-hoc 重签、条目登记、备份权限修复) | macOS |
+| [`Tools/CMP40HX-7layer-audit.command`](Tools/CMP40HX-7layer-audit.command) | **新增**:七层状态自动审查(`--last boot` 限定本次启动、双 verdict、probe_state 细分) | macOS |
+| [`Tools/mac-03-export-local-config.command`](Tools/mac-03-export-local-config.command) | **新增**:从本机 ESP 导出脱敏 `config.plist` 到 `EFI-v1.2-LOCAL-VERIFIED/OC/` | macOS |
 | [`Tools/mac-01-build.command`](Tools/mac-01-build.command) | 工具链检查 → 编译 → 产物校验(含 `__kmod_info` 断言) | macOS |
 | [`Tools/mac-02-install-kext.command`](Tools/mac-02-install-kext.command) | 复制 kext 到 ESP,自动探测卷 + SHA256 校验 | macOS |
 | [`Tools/mac-99-do-everything.command`](Tools/mac-99-do-everything.command) | 一键全流程:编译 → 复制 → 备份 config → 加条目 → 校验 → 双 ESP 同步 | macOS |
@@ -383,8 +390,10 @@ NullMoth 的 `measureBootRaster()` / `headWatch()` 在准入检查**之前**就�
 
 ### 21.6 验证路径(进行中)
 
-1. **PMC 探针 kext(自研,ProbeScore 40000 > NVRM 1000)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。(部署二进制 v0.3.1;泛化源码 v0.4.1 已就绪待构建)
-2. **可选显示寄存器测试(`-cmpprobedisp`,默认关闭)**:读显示寄存器 → 等 100ms → 再读 PMC,直接检验 21.5 假设。
+1. **PMC 探针 kext(自研)**:绕过 RM,直接读 PMC_BOOT_0/1/42,verdict = GPU_ALIVE / GPU_NOT_RESPONDING——回答"卡在 macOS 下到底响不响应寄存器读"。**✅ 2026-12-23 已闭环**:探针源码重建版 v0.4.3(去掉非法的 `(kmod_start_func_t)` 强转,由编译器生成 proper local relocation)+ 自研 `NVRM 0.1.0` 实机加载,实测 `PMC_BOOT_0 = 0x165F0001`、`PMC_BOOT_42 = 0x166A0000`、`GPU_ALIVE / PMC_ALIVE`,`is-tu106 = Yes`。结论:卡在 macOS 下**并非整体不应答寄存器**。
+   - 工程细节:两者 `IOKitPersonalities` 相同,NVRM 的 `IOProbeScore=60000` > 探针 `40000`,故 NVRM 接管 PCI 设备、探针仅作为模块驻留(预期行为);`CMP40HX,verdict` 由 NVRM 按同口径发布。
+   - 历史故障归因:0.4.3 早期手工补丁版把 `start/stop` 设为 `0x2400`(落在 `__text` 外)导致 XNU 报 `outside of kext range`;源码重建后彻底解决。详见 [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)。
+2. **可选显示寄存器测试(`-cmpprobedisp`,默认关闭)**:读显示寄存器 → 等 100ms → 再读 PMC,直接检验 21.5 假设。由于 PCI 设备由 NVRM 接管,需在 NVRM 侧加入受控测试(或临时调低其 ProbeScore),**下一步待做**。
 3. **NVRM 源码补丁 `0001-headless-3d-skip-raster`(已写入源码树,未构建)**:headless 3D 卡(class 0302)跳过 boot raster / head watch,并在准入检查前记录 PMC 值(`nvrmIsHeadless3D` + `nvrmLogPmcRegisters`)。**上游 v3.1(2026-11-24)changelog 不含同类修复——单独升级官方版不能解决本卡问题**。
 4. **安装器设备表**:`package/install.sh` SUPPORTED_IDS(251 个 ID,源自 620.70.06)不含 1F0B,但有 `device >= 0x1E00`(Turing+)回退,1F0B 安装不被拦截;RM 运行时门禁与该表无关(见 21.3 硅片判据)。
 5. **构建路径**:补丁基于源码树 87e524ab + open-gpu-kernel-modules 620.70.06 pristine,经 `build/build_nvrm.sh` 在 Mac 上构建(Xcode 16)。
@@ -395,11 +404,48 @@ NullMoth 的 `measureBootRaster()` / `headWatch()` 在准入检查**之前**就�
 - 不把"kext 已加载"当成"Metal 可用";不把"PCI 设备识别"当成"GPU 初始化成功"。
 - 所有结论按 L1(静态分析)/ L2(自动化测试)/ L3(源码级,可复现)/ L4(目标机实测)分级;21.5 的假设尚未实机验证。
 - 完整日志:Docs/RESEARCH-LOG-NVRM-GATE.md · Docs/INSTALL-LOG.md。
+- 2026-12-23 更新:PMC 活体应答已获 L4 证实(见第 22 节),但 21.5 的「显示寄存器读杀卡」仍**未做定向验证**,不得据此宣称 RM 路径已解决。
 
+---
+
+## 二十二、2026-12-23 实机闭环与本机配置单
+
+**完整配置单**:[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · **脱敏审计日志**:[Logs/CMP40HX-audit-20261223-205807.log](Logs/CMP40HX-audit-20261223-205807.log) · **SHA 清单**:[Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
+
+### 22.1 本轮关键修复
+
+| 类别 | 修复内容 |
+|------|----------|
+| 编译 | SDK 中 `kmod_start_func_t` / `kmod_stop_func_t` 是**函数类型**而非函数指针;去掉 `(kmod_start_func_t)` C 风格强转后,探针与 NVRM 均编译通过并由编译器生成合法 local relocation |
+| 加载 | 探针 0.4.3 源码重建版(start=0x8F0 / stop=0x910,在 `__text` 内)解决 `NULL module start pointer` / `outside of kext range` |
+| 脚本 | macOS bash 3.2 + `set -u` 下未加花括号变量紧跟中文会误报 unbound variable;3 个脚本共 12 处改为 `${VAR}` 界定 |
+| 审计 | 日志采集改 `log show --last boot`,避免混入前几次启动的旧失败行;新增 `NVRM,verdict` 行与 `probe_state` 细分 |
+| EFI 层 | **BUG-P630-001 划归 EFI 配置问题并声明已修复**(`-igfxvesa` 移除,P630 核显加速恢复),与 CMP 40HX 驱动进展解耦 |
+| 部署 | 备份 `config.plist` 补 `chown`/`chmod 600`,避免 ESP 的 root 0700 权限继承致桌面备份不可读 |
+
+### 22.2 验收结果（2026-12-23 20:58:07，L4）
+
+```
+L1 PCI 枚举            : PASS
+L2 设备名称显示         : PASS
+L3 NVIDIA 内核驱动      : PASS (1/4 已加载: NVRM)
+CMP40HX,verdict        : GPU_ALIVE
+NVRM,verdict           : PMC_ALIVE
+探针 CMP40HXAccelerator : 模块已加载（未实例化：PCI 设备由 NVRM 接管）
+L7 显示输出            : 核显 P630 输出正常（Metal 3 / 1536MB / 2560×1440@60）
+```
+
+### 22.3 结论边界与下一步
+
+- **已证实**:卡在 macOS 下 PMC 寄存器活体应答正常,并非整体 `GPU_IS_LOST`;核显加速为 EFI 层问题且已修复。
+- **未证实**:NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。
+- **下一步建议**:① 把 `-cmpprobedisp` 受控显示寄存器测试移入 NVRM 侧,直接检验 21.5 假设;② 构建并实机验证 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`;③ 平台层遗留项(音频 / USB 映射 / Lilu 顺序 / OpenCore 来源)。
 
 ---
 
 ## English
+
+> **✅ Latest L4 verification (2026-12-23): [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** — in-house `NVRM 0.1.0` + probe `0.4.3` loaded, `GPU_ALIVE` / `PMC_ALIVE` measured; **BUG-P630-001 (iGPU acceleration) is classified as an EFI-layer config issue and is FIXED** (`-igfxvesa` removed).
 
 ### Tools, scripts and experiment logs
 
@@ -452,7 +498,7 @@ config.plist key items:
 | Location | Content |
 |----------|---------|
 | DeviceProperties → `PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)` | `model = "NVIDIA CMP 40HX"` (Data) — core injection; path verified on the author's machine, re-verify on yours per Docs/pci-path-verification.md |
-| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` (kept from the verified baseline) |
+| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` (historical v1.0/v1.1 public template baseline; `-igfxvesa` **removed on the live machine** to restore iGPU acceleration — see [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) §2) |
 | NVRAM → csr-active-config | `03000000` |
 | PlatformInfo | model `iMac19,1`, identity fields **empty** |
 | Kernel → Quirks | AppleXcpmCfgLock / CustomSMBIOSGuid / DisableIoMapper / DisableRtcChecksum / PanicNoKextDump / PowerTimeoutKernelPanic |
@@ -492,7 +538,8 @@ This is a “platform-specific template”, not a ready-to-boot EFI. Skipping an
 | CMP 40HX PCI enumeration | ✅ 10DE:1F0B · Rev A1 · Subsystem 1043:8804 · Link Up | L4 |
 | Device name display | ✅ System Information → PCI shows "NVIDIA CMP 40HX" | L4 |
 | PCIe link | ✅ Gen1 ×4 (device-native maximum, measured) | L4 |
-| iGPU acceleration | ⚠️ not working (VESA, ~20 FPS) — fix pending approval | L4 symptom captured |
+| **iGPU acceleration (EFI layer)** | ✅ **FIXED** — `-igfxvesa` removed; P630 Metal 3 / 1536 MB dynamic VRAM / 2560×1440@60 | L4 re-verified 2026-12-23; BUG-P630-001 FIXED (EFI config issue, not CMP 40HX driver) |
+| **In-house stage1 driver (new)** | ✅ `NVRM 0.1.0` instantiated + probe `0.4.3` module loaded; `NVRM,verdict = PMC_ALIVE`, `CMP40HX,verdict = GPU_ALIVE`, `is-tu106 = Yes` | L4 audit 2026-12-23 20:58 |
 | NullMoth driver install (official 2.6.5 package) | ✅ install.sh full flow succeeded (preflight/integrity/backup/install) | L4 |
 | Driver load (NVRM/NVAccel/NVRMFB/NVRMAGDC) | ✅ all four components loaded (kmutil) | L4 |
 | NVIDIA in display enumeration | ✅ System Information shows CMP 40HX | L4 |
@@ -506,10 +553,10 @@ Verified working: Coffee Lake-S + Xeon + iGPU display + CMP 40HX PCI enumeration
 
 ### Known Issues (summary)
 
-1. iGPU acceleration not working (low desktop FPS) — display flag identified, fix pending decision.
+1. ~~iGPU acceleration not working (low desktop FPS)~~ — **FIXED, classified as an EFI-layer configuration issue**: caused by `-igfxvesa` forcing VESA; removed 2026-11-01, L4 re-verified 2026-12-23 (P630 Metal 3 / 1536 MB dynamic VRAM / 2560×1440@60). Unrelated to CMP 40HX driver/RM.
 2. Onboard audio not adapted (no audio patch component).
 3. USB uses a generic mapping, not a board-specific one.
-4. Driver layer (NullMoth) fully NOT TESTED.
+4. NullMoth's four components are blocked by the system `invalid codeful` signing policy since 11-28; the live machine now uses the in-house `NVRM 0.1.0` for stage1 PMC checks. **RM / GSP / Metal remain NOT TESTED.**
 
 Full records in the Bug Records section below.
 
@@ -577,7 +624,7 @@ Full records in the Bug Records section below.
 | BUG-EFI-008 | med | OpenCore is a custom build, version unverifiable | 1401 toolchain | upgrade as separate project | OPEN |
 | BUG-EFI-009 | high | onboard audio not adapted | baseline lacks audio component | AppleALC + layout trials | OPEN |
 | BUG-EFI-010 | med | USB generic mapping | baseline not customized | on-machine port capture | OPEN |
-| BUG-P630-001 | high | iGPU acceleration not working (~20 FPS) | boot-args force VESA; interplay with upstream headless path | remove flag (precondition first) | OPEN |
+| BUG-P630-001 | high | iGPU acceleration not working (~20 FPS / 14 MB VRAM) | **EFI-layer config**: `boot-args` contains `-igfxvesa` forcing VESA (NOT a CMP 40HX driver/RM issue) | Removed on the live EFI 2026-11-01 (FIX-6); L4 re-verified 2026-12-23: Metal 3 / 1536 MB / 2560×1440@60 | **FIXED (EFI layer)** |
 | BUG-CMP-001 | info | 1F0B not in extraction table | extraction excludes CMP SKUs | none needed (fallback admits) | WONTFIX |
 | BUG-CMP-002 | high | headless compute untested | driver not installed | staged plan | NOT TESTED |
 | BUG-CMP-004 | low | two historical Subsystem values (8B04/8804) | record inconsistency | resolved to 0x8804 by dual-side measurement | — | RESOLVED |
@@ -681,6 +728,8 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 > Taiwan Province of China
 
+> **✅ 最新 L4 實機驗收（2026-12-23）：[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** —— 自研 `NVRM 0.1.0` + 探針 `0.4.3` 已載入，實測 `GPU_ALIVE`／`PMC_ALIVE`；**BUG-P630-001（內顯加速）歸類為 EFI 層設定問題並已修復**（移除 `-igfxvesa`）。
+
 ### 專案簡介
 
 本專案是一個面向 **NVIDIA CMP 40HX** 的 macOS／OpenCore EFI 適配與驅動研究專案，旨在探索 CMP 40HX 在 macOS 環境中的裝置識別、驅動初始化與 GPU 運算能力適配。本專案不做任何優先權宣傳；所有結論以分級測試證據為準（L1 靜態／L2 自動化／L3 外部硬體證據／L4 目標機實測）。
@@ -735,7 +784,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | 位置 | 內容 | 說明 |
 |------|------|------|
 | DeviceProperties → `PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)` | `model = "NVIDIA CMP 40HX"`（Data，15 位元組） | 本專案核心注入；路徑來自作者機器實測，其他機器必須按 [Docs/pci-path-verification.md](Docs/pci-path-verification.md) 複核 |
-| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` | 除錯 + 平台顯示參數（原樣保留自驗證基線） |
+| NVRAM → boot-args | `-v debug=0x100 keepsyms=1 igfxonln=1 -igfxvesa revpatch=sbvmm` | **歷史 v1.0/v1.1 公開範本基線**（含 `-igfxvesa`）；本機在用 EFI 已移除該參數以恢復內顯加速，見 [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) §2 |
 | NVRAM → csr-active-config | `03000000` | SIP 狀態（原樣保留） |
 | PlatformInfo | 機型 `iMac19,1`，身分欄位**全空** | 使用者必須自行產生（見安裝步驟） |
 | Kernel → Quirks | AppleXcpmCfgLock／CustomSMBIOSGuid／DisableIoMapper／DisableRtcChecksum／PanicNoKextDump／PowerTimeoutKernelPanic | Coffee Lake-S Xeon 慣例 |
@@ -796,7 +845,8 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | CMP 40HX PCI 列舉 | ✅ 10DE:1F0B · Rev A1 · Subsystem 1043:8804 · Link Up | L4 |
 | 裝置名稱顯示 | ✅ 系統資訊 → PCI 顯示 "NVIDIA CMP 40HX" | L4 |
 | PCIe 連結 | ✅ Gen1 ×4（裝置原生上限，實測） | L4 |
-| 內顯圖形加速 | ⚠️ 未生效（VESA，桌面約 20FPS）——修復方案待批准 | L4 現象已採集 |
+| **內顯圖形加速（EFI 層）** | ✅ **已修復**（移除 `-igfxvesa`；P630 Metal 3／動態 VRAM 1536MB／2560×1440@60） | L4 複驗 2026-12-23；BUG-P630-001 FIXED（EFI 設定問題，與 CMP 40HX 驅動無關） |
+| **自研 stage1 驅動（新）** | ✅ `NVRM 0.1.0` 已實例化 + 探針 `0.4.3` 模組已載入；`NVRM,verdict = PMC_ALIVE`、`CMP40HX,verdict = GPU_ALIVE`、`is-tu106 = Yes` | L4 審計 2026-12-23 20:58 |
 | NullMoth 驅動安裝（官方 2.6.5 包） | ✅ install.sh 全流程成功（預檢／完整性／備份／安裝） | L4 |
 | 驅動載入（NVRM／NVAccel／NVRMFB／NVRMAGDC） | ✅ 四元件全部載入（kmutil 實測） | L4 |
 | NVIDIA 出現在顯示裝置列舉 | ✅ 系統資訊顯示 CMP 40HX | L4 |
@@ -812,7 +862,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 ### 已知問題（摘要）
 
-1. 內顯圖形加速未生效（桌面影格率低）——根因指向顯示參數，修復方案在內部決策流程中。
+1. ~~內顯圖形加速未生效（桌面影格率低）~~ —— **已修復並歸類為 EFI 層設定問題**：根因是 `-igfxvesa` 強制 VESA，2026-11-01 移除，2026-12-23 L4 複驗通過（P630 Metal 3／1536MB 動態 VRAM／2560×1440@60）。與 CMP 40HX 驅動／RM 無關。
 2. 板載音效未適配（缺音效補丁元件）。
 3. USB 為通用映射，未做板級埠定制。
 4. 驅動層（NullMoth）全部 NOT TESTED。
@@ -883,7 +933,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | BUG-EFI-008 | 中 | OpenCore 為定制構建，版本不可證 | 1401 工具鏈 | 升級獨立立項 | OPEN |
 | BUG-EFI-009 | 高 | 板載音效未適配 | 基線未含音效元件 | AppleALC + layout 試錯 | OPEN |
 | BUG-EFI-010 | 中 | USB 為通用映射 | 基線未定制 | 實機採集出映射 | OPEN |
-| BUG-P630-001 | 高 | 內顯加速未生效（桌面約 20FPS） | boot-args 強制 VESA；與上游無頭分支存在交叉依賴 | 移除該參數（需前置確認） | OPEN |
+| BUG-P630-001 | 高 | 內顯加速未生效（桌面約 20FPS／14MB VRAM） | **EFI 層設定**：`boot-args` 含 `-igfxvesa` 強制 VESA（非 CMP 40HX 驅動／RM 問題） | 2026-11-01 在用 EFI 移除 `-igfxvesa`（FIX-6）；2026-12-23 L4 複驗 Metal 3／1536MB／2560×1440@60 | **FIXED（EFI 層）** |
 | BUG-CMP-001 | 資訊 | 1F0B 不在提取表 | 提取口徑排除 CMP | 無需修復（回退放行） | WONTFIX |
 | BUG-CMP-002 | 高 | 無頭運算未實測 | 驅動未安裝 | 階段計畫 | NOT TESTED |
 | BUG-CMP-004 | 低 | Subsystem 兩種歷史值（8B04/8804） | 記錄不一致 | 雙側實測定案 0x8804 | — | RESOLVED |

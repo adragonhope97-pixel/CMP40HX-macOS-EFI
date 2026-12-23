@@ -42,6 +42,12 @@
 - 测试:待用户重启 → 10-p630-diagnose.sh(L4)
 - 回滚:备份覆盖回 <系统 EFI 分区>/EFI/OC/config.plist(Windows 侧即可完成,无需 macOS)
 - 公开仓库:暂不同步(等实机结果;结果良好后再更新公开 README/ZIP)
+- **2026-12-23 L4 复验闭环**:`nvram boot-args` = `-v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm`(无 `-igfxvesa`);
+  `system_profiler SPDisplaysDataType` 显示 `Intel UHD Graphics P630` / `VRAM (Dynamic, Max): 1536 MB` /
+  `Metal Support: Metal 3` / `2560 x 1440 @ 60.00Hz`;`IONDRVFramebuffer` 实例 = 1。
+  结论:**BUG-P630-001 正式 FIXED,归属 EFI 层配置问题,与 CMP 40HX 驱动/RM 无关**;
+  公开 README(三语)、Docs/BUG-DETECTION-MATRIX.md、Docs/REMAINING-RISKS.md 与
+  EFI-v1.2-LOCAL-VERIFIED-README.md 已同步。
 
 ## DEPLOY-1 / Exp-N1 部署(2026-11-01,用户指令"直接部署")
 - 部署对象:`<系统 EFI 分区>/EFI`(在用 EFI)

@@ -1,0 +1,12 @@
+35e050c8136be8ce8302e93247e3503921560ba7508845638e6d627a91a38af0  EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/CMP40HXAccelerator.kext/Contents/MacOS/CMP40HXAccelerator
+de58708dd69bd85fa8d51d0ac0376c60487ff6c75a84f770c0966bc725a4e42b  EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/NVRM.kext/Contents/MacOS/NVRM
+233faefd3e8ae278ca37e6ff9fc9f7e831c7ff512961aa37f7e484e4a7dae712  EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/CMP40HXAccelerator.kext/Contents/Info.plist
+aa2f99cfff8726c0b174860167704bab0c85a5ac6dfea4f0dae580c879ee7dc1  EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/NVRM.kext/Contents/Info.plist
+fe2463b8d8fa758eccd4c5cc973f6d2a2acf20ea15a4fb0b46452b21d14632a5  Tools/CMP40HX-deploy-fix.command
+9be950a8cdf35f2e8e645575b92c87ef340acd513985b9a7b99e4f708767a580  Tools/CMP40HX-deploy-nvrm.command
+37ea31f9965dae38923d9d937f1617754dd1a5eae371b87d85271d4fb6d7d7d1  Tools/CMP40HX-7layer-audit.command
+6c4052fb18324eddd3500ae074fb7a9c74108dc88bc0c477d10a82bfa7c56d01  Tools/mac-03-export-local-config.command
+1eb8a41824792462126850c558ad2c5161df572431fce4cf25b4bd732fbb897c  Tools/CMP40HX-Metal-Skeleton/src/CMP40HXAccelerator.cpp
+aa7984809c5f540a7475792a9848d6a097f609b48ff5fbe288c8e96661c280f0  Tools/CMP40HX-NVRM/src/NVRM.cpp
+aa2f99cfff8726c0b174860167704bab0c85a5ac6dfea4f0dae580c879ee7dc1  Tools/CMP40HX-NVRM/src/Info.plist
+f7cc7f0cf46c3ad8bd3e58bd18fd43e450f1bcbc40a5796fce00a918151720de  Logs/CMP40HX-audit-20261223-205807.log

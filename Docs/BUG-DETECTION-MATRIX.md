@@ -20,9 +20,9 @@
 ## C. P630
 | ID | Bug | 严重度 | 证据 | 状态 |
 |----|-----|--------|------|------|
-| BUG-P630-001 | 图形加速未生效(-igfxvesa 强制 VESA)→ 20FPS/14MB | 高 | boot-args + 用户实测 20FPS + 14MB | CONFIRMED(现象)/根因待 L4 闭环 |
+| BUG-P630-001 | 图形加速未生效(-igfxvesa 强制 VESA)→ 20FPS/14MB | 高 | boot-args + 用户实测 20FPS + 14MB;2026-12-23 L4 复验 Metal 3 / 1536MB / 2560×1440@60 | **FIXED(EFI 层)** — 归属 EFI 配置,非 CMP 40HX 驱动/RM 问题 |
 | BUG-P630-002 | 睡眠唤醒后显示恢复 | — | L4 | NOT TESTED |
-| BUG-P630-003 | Metal 状态(预计 Unsupported,属 VESA 结果) | — | L4 SPDisplays | NOT TESTED |
+| BUG-P630-003 | Metal 状态(预计 Unsupported,属 VESA 结果) | — | L4 SPDisplays | **PASS** — Metal 3(2026-12-23 复验) |
 
 ## D. CMP 40HX
 | ID | Bug | 严重度 | 状态 |

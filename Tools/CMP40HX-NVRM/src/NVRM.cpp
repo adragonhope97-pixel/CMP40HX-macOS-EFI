@@ -1,0 +1,326 @@
+// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.1.0
+//
+// 阶段 1「pmc-admission」：只做驱动入口的认领与体检，不发 GPU 命令。
+// 设计原则（沿用项目规矩）：
+//   - 只读寄存器；不改 BAR、不发命令、不碰 RM/GSP
+//   - 结果全部落 IORegistry（NVRM,*）+ 内核日志（NVRM: 前缀），可取证
+//   - 不伪造任何 RM 日志（不会打印 rm_is_supported_device 字样，
+//     那是 AV 的 RM 专属；本驱动只如实汇报自己的 NVRM,stage / NVRM,verdict）
+//
+// 构建：见同目录 build.sh（macOS + Xcode CLT），产物 build/NVRM.kext
+// 部署：CMP40HX-deploy-nvrm.command（放入 ESP 并登记进 config.plist）
+
+#include "NVRM.hpp"
+#include <IOKit/pci/IOPCIDevice.h>
+#include <IOKit/IOMemoryDescriptor.h>
+#include <mach/kmod.h>
+
+#define super IOService
+OSDefineMetaClassAndStructors(CMP40HXNVRM, IOService)
+
+// ---------------------------------------------------------------------------
+// __kmod_info 段 —— XNU/OpenCore 判定可加载 kext 的硬前提
+//  1) 符号名必须是 _kmod_info（OpenCore 的 KextFindKmodAddress 按符号名查找）
+//  2) start/stop 必须是非空、返回 KERN_SUCCESS 的真实函数（macOS 26 拒绝 0）
+//  3) 这里用真实的函数指针初始化 → 编译器会生成 local relocation，
+//     OpenCore 注入时会把指针重定位成「加载基址+偏移」，XNU 校验才通过
+//     （0.3.x 探针踩过的坑：手写 0 或裸值都不行）
+// ---------------------------------------------------------------------------
+extern "C" {
+    static kern_return_t nvrmKmodStart(kmod_info_t *ki, void *data)
+    {
+        (void)ki;
+        (void)data;
+        return KERN_SUCCESS;
+    }
+
+    static kern_return_t nvrmKmodStop(kmod_info_t *ki, void *data)
+    {
+        (void)ki;
+        (void)data;
+        return KERN_SUCCESS;
+    }
+
+    __attribute__((used, section("__DATA,__kmod_info")))
+    kmod_info_t kmod_info = {
+        /* next            */ 0,
+        /* info_version    */ 1,
+        /* id              */ 0,
+        /* name            */ "com.cmp40hx.nvrm",
+        /* version         */ "0.1.0",
+        /* reference_count */ 0,
+        /* reference_list  */ 0,
+        /* address         */ 0,
+        /* size            */ 0,
+        /* hdr_size        */ 0,
+        /* start           */ nvrmKmodStart,
+        /* stop            */ nvrmKmodStop,
+    };
+}
+
+static const char  *kTag            = "NVRM";
+static const char  *kVersion        = "0.1.0";
+static const UInt32 kPollIntervalMs = 500;
+static const UInt32 kPollCount      = 24;   // 24 x 500ms = 12s（Turing 上电稳定期）
+
+bool CMP40HXNVRM::init(OSDictionary *dictionary)
+{
+    return super::init(dictionary);
+}
+
+void CMP40HXNVRM::free()
+{
+    unmapAll();
+    super::free();
+}
+
+bool CMP40HXNVRM::start(IOService *provider)
+{
+    if (!super::start(provider)) {
+        return false;
+    }
+
+    fPCIDevice = OSDynamicCast(IOPCIDevice, provider);
+    if (!fPCIDevice) {
+        IOLog("%s: provider is not IOPCIDevice, abort\n", kTag);
+        return false;
+    }
+
+    IOLog("%s: v%s stage1(pmc-admission) starting\n", kTag, kVersion);
+
+    // ① 身份
+    if (!readIdentity()) {
+        IOLog("%s: vendor 0x%04X is not NVIDIA, abort\n", kTag, (unsigned)fVendorID);
+        return false;
+    }
+
+    // ② PCI 命令：开内存解码 + 总线主控（后续 GSP 上传固件要 DMA；本版只读寄存器）
+    fPCIDevice->setMemoryEnable(true);
+    fPCIDevice->setBusMasterEnable(true);
+    fPCICmd = fPCIDevice->configRead16(kIOPCIConfigCommand);
+    IOLog("%s: PCI command=0x%04X (memory decode %s, bus master %s)\n", kTag,
+          (unsigned)fPCICmd,
+          (fPCICmd & 0x0002) ? "on" : "off",
+          (fPCICmd & 0x0004) ? "on" : "off");
+
+    // ③ 电源态（D3hot 下任何 BAR 读都是 0xFFFFFFFF，必须先回 D0）
+    bringToD0();
+
+    // ④ BAR 映射
+    mapBARs();
+
+    // ⑤ PMC 体检
+    fAlive = pollPMC();
+
+    // ⑥ 硅片身份解码（TU106 HAL 判定）
+    if (fAlive) {
+        decodeHAL();
+    }
+
+    // ⑦ 发布
+    publishProps();
+    registerService();
+
+    IOLog("%s: stage1 done verdict=%s arch=0x%02X impl=0x%X is-tu106=%s alive=%u/%u\n",
+          kTag, fAlive ? "PMC_ALIVE" : "PMC_NOT_RESPONDING",
+          (unsigned)fArch, (unsigned)fImpl,
+          fTU106 ? "yes" : "no", fAliveSamples, fSamples);
+    return true;
+}
+
+void CMP40HXNVRM::stop(IOService *provider)
+{
+    unmapAll();
+    fPCIDevice = nullptr;
+    super::stop(provider);
+}
+
+// ---------------------------------------------------------------------------
+// ① 身份读取
+// ---------------------------------------------------------------------------
+bool CMP40HXNVRM::readIdentity()
+{
+    fVendorID     = fPCIDevice->configRead16(kIOPCIConfigVendorID);
+    fDeviceID     = fPCIDevice->configRead16(kIOPCIConfigDeviceID);
+    fRevisionID   = fPCIDevice->configRead8(kIOPCIConfigRevisionID);
+    fSubSysVendor = fPCIDevice->configRead16(kIOPCIConfigSubSystemVendorID);
+    fSubSysDevice = fPCIDevice->configRead16(kIOPCIConfigSubSystemID);
+    fProgIF       = fPCIDevice->configRead8(NVRM_PCI_PROGIF);
+    fSubClass     = fPCIDevice->configRead8(NVRM_PCI_SUBCLASS);
+    fBaseClass    = fPCIDevice->configRead8(NVRM_PCI_BASECLASS);
+
+    IOLog("%s: %04X:%04X rev %02X subsys %04X:%04X class %02X%02X%02X\n", kTag,
+          (unsigned)fVendorID, (unsigned)fDeviceID, (unsigned)fRevisionID,
+          (unsigned)fSubSysVendor, (unsigned)fSubSysDevice,
+          (unsigned)fBaseClass, (unsigned)fSubClass, (unsigned)fProgIF);
+
+    // class 0x03 已由 personality 的 IOPCIClassMatch 限定，这里只认 NVIDIA vendor。
+    return (fVendorID == 0x10DE);
+}
+
+// ---------------------------------------------------------------------------
+// ③ 电源态：确保 D0
+// ---------------------------------------------------------------------------
+bool CMP40HXNVRM::bringToD0()
+{
+    UInt8 pmCap = 0;
+
+    if (!fPCIDevice->findPCICapability(kIOPCIPowerManagementCapability, &pmCap)) {
+        IOLog("%s: no PCI PM capability\n", kTag);
+        return false;
+    }
+
+    fPMCSR = fPCIDevice->configRead16(pmCap + 4);
+    IOLog("%s: PMCSR=0x%04X (D%u)\n", kTag, (unsigned)fPMCSR, (unsigned)(fPMCSR & 0x3));
+
+    if ((fPMCSR & 0x0003) == 0) {
+        return true;   // 已在 D0
+    }
+
+    fPCIDevice->configWrite16(pmCap + 4, (UInt16)(fPMCSR & ~0x0003u));
+    IOSleep(50);
+    fPMCSR = fPCIDevice->configRead16(pmCap + 4);
+    IOLog("%s: forced D0, PMCSR now 0x%04X (D%u)\n", kTag,
+          (unsigned)fPMCSR, (unsigned)(fPMCSR & 0x3));
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// ④ BAR0 / BAR1 映射（只读映射；只用来读寄存器，不往里写）
+// ---------------------------------------------------------------------------
+bool CMP40HXNVRM::mapBARs()
+{
+    fBAR0Reg = fPCIDevice->configRead32(kIOPCIConfigBaseAddress0);
+    fBAR1Reg = fPCIDevice->configRead32(kIOPCIConfigBaseAddress0 + 4);
+    IOLog("%s: BAR0 reg=0x%08X BAR1 reg=0x%08X\n", kTag, fBAR0Reg, fBAR1Reg);
+
+    fMapBAR0 = fPCIDevice->mapDeviceMemoryWithRegister(kIOPCIConfigBaseAddress0, kIOMapReadOnly);
+    if (fMapBAR0) {
+        fBAR0Len = (UInt32)fMapBAR0->getLength();
+        fBAR0OK  = true;
+        IOLog("%s: BAR0 mapped, length=0x%X (%u)\n", kTag, fBAR0Len, fBAR0Len);
+    } else {
+        IOLog("%s: BAR0 map FAILED\n", kTag);
+    }
+
+    fMapBAR1 = fPCIDevice->mapDeviceMemoryWithRegister(kIOPCIConfigBaseAddress0 + 4, kIOMapReadOnly);
+    if (fMapBAR1) {
+        fBAR1Len = (UInt32)fMapBAR1->getLength();
+        IOLog("%s: BAR1 mapped, length=0x%X (%u)\n", kTag, fBAR1Len, fBAR1Len);
+    } else {
+        IOLog("%s: BAR1 map FAILED (reg=0x%08X)\n", kTag, fBAR1Reg);
+    }
+
+    return fBAR0OK;
+}
+
+// ---------------------------------------------------------------------------
+// ⑤ PMC 轮询：BOOT_0/1/42，任一 != 0xFFFFFFFF 即判定 GPU 在应答
+// ---------------------------------------------------------------------------
+bool CMP40HXNVRM::pollPMC()
+{
+    if (!fMapBAR0) {
+        return false;
+    }
+
+    volatile UInt32 *bar0 = (volatile UInt32 *)fMapBAR0->getVirtualAddress();
+    if (!bar0) {
+        return false;
+    }
+
+    const UInt32 need = NVRM_PMC_BOOT_42 + (UInt32)sizeof(UInt32);
+    if (fBAR0Len < need) {
+        IOLog("%s: BAR0 too small for PMC_BOOT_42 (len=0x%X need=0x%X), skip poll\n",
+              kTag, fBAR0Len, need);
+        return false;
+    }
+
+    UInt32 last0 = 0, last1 = 0, last42 = 0;
+
+    for (UInt32 i = 0; i < kPollCount; i++) {
+        const UInt32 b0  = bar0[NVRM_PMC_BOOT_0  / 4];
+        const UInt32 b1  = bar0[NVRM_PMC_BOOT_1  / 4];
+        const UInt32 b42 = bar0[NVRM_PMC_BOOT_42 / 4];
+
+        fSamples++;
+        const bool alive = (b0 != 0xFFFFFFFFu) || (b42 != 0xFFFFFFFFu);
+        if (alive) {
+            fAliveSamples++;
+        }
+        last0 = b0;
+        last1 = b1;
+        last42 = b42;
+
+        IOLog("%s: pmc[%u] boot0=0x%08X boot1=0x%08X boot42=0x%08X %s\n",
+              kTag, i, b0, b1, b42, alive ? "ALIVE" : "dead");
+
+        if (alive && i >= 2) {
+            break;   // 连续 3 次可读即可，不用等满 24 次
+        }
+        IOSleep(kPollIntervalMs);
+    }
+
+    fBoot0  = last0;
+    fBoot1  = last1;
+    fBoot42 = last42;
+    return fAliveSamples > 0;
+}
+
+// ---------------------------------------------------------------------------
+// ⑥ 硅片身份解码
+// ---------------------------------------------------------------------------
+void CMP40HXNVRM::decodeHAL()
+{
+    fArch  = (UInt8)((fBoot0 >> 24) & 0x1Fu);
+    fImpl  = (UInt8)((fBoot0 >> 20) & 0x0Fu);
+    fTU106 = (fArch == NVRM_TU100_ARCH) && (fImpl == NVRM_TU106_IMPL);
+
+    IOLog("%s: decode boot0: arch=0x%02X impl=0x%X -> %s\n", kTag,
+          (unsigned)fArch, (unsigned)fImpl,
+          fTU106 ? "TU106 HAL match" : "not TU100/TU106");
+}
+
+// ---------------------------------------------------------------------------
+// ⑦ 发布属性（iorg -l 可取）
+// ---------------------------------------------------------------------------
+void CMP40HXNVRM::publishProps()
+{
+    setProperty("NVRM,version", kVersion);
+    setProperty("NVRM,stage", "stage1-pmc");
+    setProperty("NVRM,device-id", (UInt32)fDeviceID, 32);
+    setProperty("NVRM,subsystem", ((UInt32)fSubSysVendor << 16) | (UInt32)fSubSysDevice, 32);
+    setProperty("NVRM,pci-command", (UInt32)fPCICmd, 32);
+    setProperty("NVRM,pmcsr", (UInt32)fPMCSR, 32);
+    setProperty("NVRM,bar0-reg", fBAR0Reg, 32);
+    setProperty("NVRM,bar1-reg", fBAR1Reg, 32);
+    setProperty("NVRM,bar0-length", fBAR0Len, 32);
+    setProperty("NVRM,bar1-length", fBAR1Len, 32);
+    setProperty("NVRM,pmc-boot0", fBoot0, 32);
+    setProperty("NVRM,pmc-boot1", fBoot1, 32);
+    setProperty("NVRM,pmc-boot42", fBoot42, 32);
+    setProperty("NVRM,poll-samples", fSamples, 32);
+    setProperty("NVRM,alive-samples", fAliveSamples, 32);
+    setProperty("NVRM,arch", (UInt32)fArch, 32);
+    setProperty("NVRM,impl", (UInt32)fImpl, 32);
+    setProperty("NVRM,is-tu106", fTU106);
+    setProperty("NVRM,alive", fAlive);
+    setProperty("NVRM,bar0-mapped", fBAR0OK);
+    setProperty("NVRM,verdict", fAlive ? "PMC_ALIVE" : "PMC_NOT_RESPONDING");
+    // 与探针 0.4.3 同口径的 PMC 判定（由实际 BOOT_0/42 采样得出，不伪造 RM 日志）。
+    // NVRM 的 IOProbeScore(60000) 高于探针(40000)，同一 PCI 设备由 NVRM 接管，
+    // 因此由 NVRM 一并发布探针的 verdict 字段，供七层审计取证。
+    setProperty("CMP40HX,verdict", fAlive ? "GPU_ALIVE" : "GPU_NOT_RESPONDING");
+}
+
+void CMP40HXNVRM::unmapAll()
+{
+    if (fMapBAR1) {
+        fMapBAR1->release();
+        fMapBAR1 = nullptr;
+    }
+    if (fMapBAR0) {
+        fMapBAR0->release();
+        fMapBAR0 = nullptr;
+    }
+    fBAR0OK = false;
+}
