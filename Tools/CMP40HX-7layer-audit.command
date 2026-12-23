@@ -200,6 +200,18 @@ if [ -n "$disp_kills_line" ]; then
   disp_kills=$(printf '%s' "$disp_kills_line" | sed -E 's/.*= *//; s/[<>"]//g')
   disp_kills=$(printf '%s' "$disp_kills" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
 fi
+decode_test_line=$(printf '%s\n' "$IOREG" | grep -i 'NVRM,decode-test' | head -1)
+decode_test="(未执行)"
+if [ -n "$decode_test_line" ]; then
+  decode_test=$(printf '%s' "$decode_test_line" | sed -E 's/.*= *//; s/[<>"]//g')
+  decode_test=$(printf '%s' "$decode_test" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+fi
+decode_allf_line=$(printf '%s\n' "$IOREG" | grep -i 'NVRM,decode-off-explains-allF' | head -1)
+decode_allf="(未执行)"
+if [ -n "$decode_allf_line" ]; then
+  decode_allf=$(printf '%s' "$decode_allf_line" | sed -E 's/.*= *//; s/[<>"]//g')
+  decode_allf=$(printf '%s' "$decode_allf" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+fi
 
 # ==================== 汇总表 ====================
 say ""
@@ -217,6 +229,7 @@ say "  探针 CMP40HXAccelerator   : $probe_state"
 say "  CMP40HX,verdict           : $verdict"
 say "  NVRM,verdict              : $nvrm_verdict"
 say "  3b 显示寄存器实验         : ${disp_test} / kills-card=${disp_kills}"
+say "  3b 内存解码实验 (H7)      : ${decode_test} / decode-off-explains-allF=${decode_allf}"
 say "==========================================================="
 
 # ==================== 证据明细 ====================
@@ -234,8 +247,9 @@ sec "证据 · L3b RM 门禁 / GPU 附属日志"
 say "  rm_is_supported_device 行: ${rm_line:-（无）}"
 say "  'fallen off the bus' 命中次数: ${fob}"
 say "  -cmpprobedisp 实验       : ${disp_test} / kills-card=${disp_kills}"
-printf '%s\n' "$IOREG" | grep -iE '"(NVRM|CMP40HX),(disp-test|disp-reg-value|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-read-kills-card)"' | head -12 | tee -a "$OUT"
-printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR|NVRM: disp-test' | tail -10 | tee -a "$OUT"
+say "  -cmpprobedecode 实验(H7) : ${decode_test} / decode-off-explains-allF=${decode_allf}"
+printf '%s\n' "$IOREG" | grep -iE '"(NVRM|CMP40HX),(disp-test|disp-reg-value|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-read-kills-card|decode-test|decode-off-cmd|decode-off-pmc0|decode-off-pmc42|decode-restored-cmd|decode-restored-pmc0|decode-restored-pmc42|decode-off-explains-allF)"' | head -20 | tee -a "$OUT"
+printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR|NVRM: disp-test|NVRM: decode-test' | tail -10 | tee -a "$OUT"
 
 sec "证据 · L4/L5 GSP / 初始化日志（尾部 15 行）"
 printf '%s\n' "$LOG" | grep -E 'GSP|rm_init_rm|gpuInit|initiali[sz]ed' | tail -15 | tee -a "$OUT"

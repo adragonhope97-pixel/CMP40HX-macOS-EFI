@@ -1,6 +1,6 @@
 # 16. RM 设备门禁（3b）主线计划：从「0xF 归因」到单点受控实验
 
-> 状态：**L3 + L4 证据已闭环前半段，待 1 次受控重启实验定案**
+> 状态：**分支 B 已定案（21:55 实机：H9 单次显示寄存器读杀卡被证伪）；主线转向 H7**
 > 日期：2026-12-23
 > 关联：`11-RM-GATE-CORRECTION.md`、`Docs/RM-DEVICE-ADMISSION.md`、
 > `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`、`Tools/CMP40HX-NVRM/README.md`
@@ -133,3 +133,54 @@ NullMoth 2.6.5 加载（11-01 时签名政策尚未拦截）
 
 > 结论边界：`PMC_ALIVE` 只证明卡在 macOS 下响应 PMC 寄存器读，
 > **不等于 RM 通过、GSP 加载或 Metal 可用**。
+
+## 8. 实机结果（2026-12-23 21:55，分支 B）与主线转向
+
+审计日志：`Logs/CMP40HX-audit-20261223-215513.log`（本机原件
+`~/Desktop/CMP40HX-audit-20261223-215513.log`）。`com.cmp40hx.nvrm (0.2.0)` 加载并实例化，
+`-cmpprobedisp` 确实执行：
+
+| 属性 | 实测值 | 含义 |
+|---|---|---|
+| `NVRM,disp-test` | `ran (-cmpprobedisp)` | 实验命中 |
+| `NVRM,disp-reg-value` | `0xbadf1301`（低 32 位） | `BAR0+0x616330` 可读，非全 F |
+| `NVRM,pmc-before-disp` | `0x165F0001` | 读前活 |
+| `NVRM,pmc-after-disp` | `0x165F0001` | 读后不变 |
+| `NVRM,pmc42-after-disp` | `0x166A0000` | 读后不变 |
+| `NVRM,disp-read-kills-card` | `No` | **H9 证伪** |
+| `NVRM,verdict` / `CMP40HX,verdict` | `PMC_ALIVE` / `GPU_ALIVE` | 卡存活，无 panic，无 `fallen off the bus` |
+
+**判定：走分支 B。** 「在内存解码 + D0 就绪时单次读 `0x616330` 把卡打掉」不成立。
+（边界：这不能排除 NullMoth 完整 `measureBootRaster()`/`headWatch()` 序列中其他读/写或
+持续轮询的副作用；只否定了单点读这一具体机制。）
+
+### 8.1 新的头号假设 H7：RM 门禁在内存解码未开时读 BAR0
+
+`Tools/nvrm-patch/0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 的源码注释
+已给出与全部实测自洽的机制（L3）：
+
+> `osapi.c` 映射 BAR0 窗口时不碰 PCI command 寄存器，而 `go(2)` 要到 pass 1 之后才开内存解码；
+> 解码关闭时 BAR 读返回全 F，与「卡掉线」不可区分，门禁因此报 `NV_ERR_GPU_IS_LOST (0xF)`。
+
+对照表（12-23 双次实测）：
+
+| 路径 | 内存解码 | PMC_BOOT_0 / BOOT_42 | 结果 |
+|---|---|---|---|
+| 自研 NVRM 0.1.0 / 0.2.0（`setMemoryEnable(true)` + D0 在前） | 开（`cmd=0x6`） | `0x165F0001` / `0x166A0000` | `PMC_ALIVE` |
+| NullMoth 11-01（门禁在 `go(2)` pass 1 之前读 PMC） | 未确认，疑关 | 全 F | `0xF GPU_IS_LOST` |
+
+H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简解释，且**不依赖显示寄存器读**。
+
+### 8.2 下一步（按投入产出排序）
+
+1. **复验 H7 机制（低成本，1 次受控重启）**：在自研 NVRM v0.3.0 加默认关闭的
+   `-cmpprobedecode` 开关——先临时清 `PCI command` bit1（内存解码），读 `PMC_BOOT_0/42`，
+   立即恢复 `cmd=0x6`，再读一次，发布 `NVRM,decode-off-pmc` 与
+   `NVRM,decode-off-explains-allF`。若解码关闭时读数为全 F、恢复后复活，则 H7 由 L3 升为 L4 实机证据。
+2. **让 NullMoth 的 RM 真正跑起来（L4→L3b 闭环的前提）**：11-28 起 `/L/E` 的 ad-hoc
+   kext 被 `invalid codeful kernel extension` 政策拦截；自研 kext 走 OC 注入可加载，但
+   NullMoth NVRM 二进制缺 `__DATA,__kmod_info` 段（15 号 A4），不能简单照搬。
+   需以 `0001-headless-3d-skip-raster.patch` 为基础构建带 `__kmod_info` 段的版本，
+   或在自研驱动侧继续沿 RM 准入等价检查推进。
+3. **重新排序其余假设**：H3（上电稳定期，已被 12s 轮询部分覆盖）、H5（ASPM/L1 子状态，
+   长时间负载下链路掉）、H6（矿卡 BIOS 上电序列）仍在待验队列；H1/H2/H9 已排除或证伪。

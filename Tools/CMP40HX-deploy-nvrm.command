@@ -2,7 +2,7 @@
 # =====================================================================
 #  CMP40HX-NVRM 驱动一键部署（macOS 用）
 #
-#  作用：把编译好的 NVRM.kext（自研 L3 驱动 v0.2.0）放进 ESP 的
+#  作用：把编译好的 NVRM.kext（自研 L3 驱动 v0.3.0）放进 ESP 的
 #        EFI/OC/Kexts/ 并登记进 EFI/OC/config.plist 的 Kernel->Add。
 #        自动完成：找产物 -> 校验 bundle -> 找 ESP -> 备份 config ->
 #                  暂存区 ad-hoc 重签 -> 覆盖写入 -> plist 登记 + lint

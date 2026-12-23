@@ -1,4 +1,4 @@
-// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 层） v0.2.0
+// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 层） v0.3.0
 //
 // 阶段 1「pmc-admission」：
 //   PCI 认领 → 开内存解码/总线主控 → 必要时拉回 D0 → 映射 BAR0/BAR1
@@ -61,6 +61,7 @@ private:
     bool mapBARs();
     bool pollPMC();
     void displayReadTest();
+    void decodeOffTest();
     void decodeHAL();
     void publishProps();
     void unmapAll();
@@ -90,6 +91,14 @@ private:
     UInt32 fPmcAfterDisp = 0;
     UInt32 fPmc42AfterDisp = 0;
     const char *fDispTestStatus = "not-run";
+
+    // 3b 受控实验 H7：-cmpprobedecode 内存解码关闭时 BAR0 读全 F 复验
+    bool   fDecodeTested = false;
+    bool   fDecodeOffExplainsAllF = false;
+    UInt16 fDecodeCmdBefore = 0, fDecodeCmdOff = 0, fDecodeCmdRestored = 0;
+    UInt32 fDecodeOffPmc0 = 0, fDecodeOffPmc42 = 0;
+    UInt32 fDecodeRestoredPmc0 = 0, fDecodeRestoredPmc42 = 0;
+    const char *fDecodeTestStatus = "not-run";
 };
 
 #endif // CMP40HX_NVRM_HPP

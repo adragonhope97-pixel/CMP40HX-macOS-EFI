@@ -15,7 +15,7 @@
 | `CMP40HX-NVRM/` | **新增**：自研 stage1 NVRM kext（v0.1.0 实机验收 `PMC_ALIVE` + `GPU_ALIVE`；v0.2.0 新增默认关闭的 `-cmpprobedisp` 3b 受控实验）源码与构建脚本 | macOS（编译）/ OpenCore（加载） |
 | `CMP40HX-deploy-fix.command` | **新增**：探针 0.4.3 部署（SHA + 关键字节校验，bash 3.2 兼容） | macOS |
 | `CMP40HX-deploy-nvrm.command` | **新增**：NVRM 幂等部署（自动备份 config、ad-hoc 重签、备份权限修复） | macOS |
-| `CMP40HX-disp-test.command` | **新增**：3b `-cmpprobedisp` 受控实验开关（`on`/`off`/`status`），直接改 ESP config.plist 的 boot-args 绕过 SIP 限制，无需 sudo | macOS |
+| `CMP40HX-disp-test.command` | **新增**：3b 受控实验开关（`disp on/off`、`decode on/off`、`clear`、`status`），直接改 ESP config.plist 的 boot-args 绕过 SIP 限制 | macOS |
 | `CMP40HX-7layer-audit.command` | **新增**：七层状态自动审查（`--last boot`、双 verdict、probe_state 细分） | macOS |
 | `mac-03-export-local-config.command` | **新增**：从本机 ESP 导出脱敏 `config.plist` 到 `EFI-v1.2-LOCAL-VERIFIED/OC/` | macOS |
 | `mac-01-build.command` | 检查工具链 → 编译 kext → 产物校验 → 列出 EFI 分区 | macOS |

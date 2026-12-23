@@ -8,7 +8,8 @@
 | 版本 | 内容 | 对应层 | 验收 |
 |------|------|--------|------|
 | **v0.1.0（实机已验收）** | 认领设备 → 内存解码/总线主控 → 拉回 D0 → 映射 BAR0/BAR1 → 轮询 PMC（BOOT_0/1/42，~12s）→ 解码 TU106 HAL → IORegistry/日志上报 | **L3** | ✅ 2026-12-23 20:58 审计：`com.cmp40hx.nvrm (0.1.0)`、`NVRM,verdict=PMC_ALIVE`、`CMP40HX,verdict=GPU_ALIVE`、`is-tu106=true` |
-| **v0.2.0（本版，待实机）** | 在 v0.1.0 基础上新增 3b 受控实验开关 `-cmpprobedisp`（默认关闭）：复现 NullMoth `measureBootRaster`/`headWatch` 对 `BAR0+0x616330` 的显示寄存器读，前后对照 PMC，判定「显示寄存器读杀卡 → RM 门禁 0xF」假设 | **L3b** | 显式加 `-cmpprobedisp` 重启后：`NVRM,disp-test = ran`、`NVRM,disp-read-kills-card = true/false`；不加参数时行为与 v0.1.0 完全一致 |
+| v0.2.0（已实机 21:55） | 新增 3b 受控实验开关 `-cmpprobedisp`（默认关闭）：复现 NullMoth 对 `BAR0+0x616330` 的显示寄存器读，前后对照 PMC | **L3b** | 实机 `NVRM,disp-read-kills-card = No`，`disp-reg-value = 0xbadf1301`，PMC 前后不变 → H9 单次读杀卡证伪 |
+| **v0.3.0（本版，待实机）** | 新增默认关闭的 `-cmpprobedecode`（H7 实验）：临时关闭内存解码读 PMC_BOOT_0/42，恢复解码后复测，验证「解码未开时 BAR 读全 F 被 RM 误判为 GPU_IS_LOST」 | **L3b** | 显式加 `-cmpprobedecode` 重启后：`NVRM,decode-test = ran`、`NVRM,decode-off-explains-allF = Yes/No`；不加参数时与 v0.2.0 行为一致 |
 | v0.3 | GSP 固件包定位/校验（tu10x），准备 DMA/PCIe 上传路径 | L4 | `NVRM: gsp fw found/verified` |
 | v0.4 | RM 初始化序列最小子集（init_rm / hal） | L5 | RM init 日志；仍不碰显示 |
 | v0.5+ | IOAccelerator / 队列 —— 通向 L6 Metal | L6 | 视前面结果而定 |
@@ -20,7 +21,7 @@ CMP40HX-NVRM/
 ├── build.sh            在 macOS + Xcode CLT 下编译（产物 build/NVRM.kext）
 ├── src/
 │   ├── NVRM.hpp        类声明 + 寄存器常量
-│   ├── NVRM.cpp        驱动实现（v0.2.0，含 -cmpprobedisp 受控实验）
+│   ├── NVRM.cpp        驱动实现（v0.3.0，含 -cmpprobedisp / -cmpprobedecode 受控实验）
 │   └── Info.plist      bundle id: com.cmp40hx.nvrm；匹配 10DE vendor + class 0x03
 └── README.md
 ```
@@ -62,7 +63,7 @@ bash "/Volumes/系统/CMP40HX-deploy-nvrm.command"
 ## 重启后怎么验证
 
 ```bash
-kmutil showloaded | grep -i nvrm                      # 应见 com.cmp40hx.nvrm (0.2.0)
+kmutil showloaded | grep -i nvrm                      # 应见 com.cmp40hx.nvrm (0.3.0)
 ioreg -l -p IODeviceTree -r -n CMP40HXNVRM | grep NVRM # 或全量： ioreg -l | grep NVRM
 log show --last boot --predicate 'eventMessage CONTAINS "NVRM:"' | tail -30
 bash "/Volumes/系统/CMP40HX-7layer-audit.command"       # 七层表：L3 应变 PASS (1/4 …)
@@ -85,39 +86,42 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"       # 七层表：L3 应�
 
 不会做的事：不发 GPU 命令、不写 BAR、不跑 RM、不碰 GSP。
 
-## v0.2.0：3b 受控实验（`-cmpprobedisp`）
+## 3b 受控实验（v0.2.0 / v0.3.0，默认全部关闭）
 
-**静态取证已确认**（NullMoth 2.6.5 `NVRM.kext`，SHA `51621ea4…`）：
-`NVRM::measureBootRaster()` 3 处 + `NVRM::headWatch()` 1 处直接读 `BAR0 + 0x616330`
-（PDISP vline，head 0）。CMP 40HX 是 class 0302 的 headless 3D 卡、无显示引擎，
-该读是「RM 门禁读到全 F → 0xF NV_ERR_GPU_IS_LOST」的头号嫌疑。
+### H9：`-cmpprobedisp`（2026-12-23 21:55 已实机，证伪）
 
-默认不执行。需要做决定性实验时：
+静态取证（NullMoth 2.6.5 `NVRM.kext`，SHA `51621ea4…`）：`NVRM::measureBootRaster()`
+3 处 + `NVRM::headWatch()` 1 处直接读 `BAR0 + 0x616330`（PDISP vline，head 0）。
+实机结果：`NVRM,disp-reg-value = 0xbadf1301`、PMC 读前读后均 `0x165F0001`/`0x166A0000`、
+`NVRM,disp-read-kills-card = No` → **单次显示寄存器读杀卡不成立**，转向 H7。
+
+### H7：`-cmpprobedecode`（v0.3.0 新增，待实机）
+
+`0001-headless-3d-skip-raster.patch` 的 `nvrmLogPmcRegisters()` 指出：
+`osapi.c` 映射 BAR0 时不开内存解码，`go(2)` 要到 pass 1 之后才开；解码关闭时 BAR 读
+返回全 F，被 `rm_is_supported_device()` 误判 `NV_ERR_GPU_IS_LOST (0xF)`。
+本实验临时清 `PCI command` bit1 → 读 `PMC_BOOT_0/42` → 立即恢复解码 → 再读一次。
 
 ```bash
-# 1) 部署 v0.2.0（幂等，会备份 config.plist）
+# 1) 部署 v0.3.0（幂等，会备份 config.plist）
 bash "/Volumes/系统/CMP40HX-deploy-nvrm.command"
 
-# 2) 追加实验开关并重启（F8 → Galaird → MacOS）
-#    注意：SIP 开启时 sudo nvram boot-args=... 会报 (iokit/common) not permitted；
-#    本机 boot-args 由 OpenCore 从 ESP config.plist 注入，改用一键开关（无需 sudo）：
-bash "/Volumes/系统/CMP40HX-disp-test.command" on
+# 2) 加实验开关并重启（SIP 开启时 sudo nvram boot-args=... 会被拒，用本脚本改 ESP config.plist）
+bash "/Volumes/系统/CMP40HX-disp-test.command" clear    # 先确保无残留开关
+bash "/Volumes/系统/CMP40HX-disp-test.command" decode on
 
 # 3) 重启后读取结果
 bash "/Volumes/系统/CMP40HX-7layer-audit.command"
-ioreg -l -w0 | grep -E '"(NVRM|CMP40HX),(disp-test|disp-read-kills-card|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-reg-value)"'
-log show --last boot --style compact --predicate 'eventMessage CONTAINS "NVRM: disp-test"' | tail -5
+ioreg -l -w0 | grep -iE '"NVRM,(decode-|pmc-)'
 
-# 4) 实验结束立即移除开关（避免每次启动都读显示寄存器）
-bash "/Volumes/系统/CMP40HX-disp-test.command" off
+# 4) 实验结束立即移除开关
+bash "/Volumes/系统/CMP40HX-disp-test.command" clear
 ```
 
-判据：
-- `NVRM,disp-read-kills-card = true`（读前 PMC 活、读后 `BOOT_0` 与 `BOOT_42` 均全 F）
-  → **假设成立**：显示寄存器读杀卡坐实，`0001-headless-3d-skip-raster.patch` 方向正确。
-- `= false`（读后 PMC 仍活）→ 排除显示寄存器，转向 RM 自身路径 / 签名政策 / 时序。
+判据：`NVRM,decode-off-explains-allF = Yes` 表示关解码时 `BOOT_0/42` 全 F、恢复后复活
+→ **H7 由 L3 升为 L4 实机证据**，直接对应 `0001-headless-3d-skip-raster.patch` 的修复点。
 
-风险：读 headless 卡不存在的寄存器理论上可能触发总线错误或 panic；实验开关默认关闭，
-且必须实验后立即移除。若无法正常进系统，在恢复模式终端编辑 ESP `config.plist`
-的 `NVRAM → Add → 7C436110-…:boot-args` 删除 `-cmpprobedisp`，或进系统后执行
-`CMP40HX-disp-test.command off` 回滚。
+风险：两个开关默认关闭；`decode` 会短暂关闭内存解码并立即恢复，理论上可能触发总线错误。
+若无法正常进系统，在恢复模式终端编辑 ESP `config.plist` 的
+`NVRAM → Add → 7C436110-…:boot-args` 删除实验开关，或进系统后执行
+`CMP40HX-disp-test.command clear` 回滚。

@@ -75,7 +75,8 @@ restricted lookup table: Kext com.nullmoth.NVRM v2.6.5 ...
 | 步骤 | 工具 | 状态 |
 |------|------|------|
 | 卡是否应答 PMC 寄存器读(绕过 RM) | 自研探针 0.4.3 + 自研 `NVRM.kext 0.1.0` | ✅ **L4 已证实**：2026-12-23 `PMC_BOOT_0=0x165F0001`、`PMC_BOOT_42=0x166A0000`、`PMC_ALIVE` / `GPU_ALIVE`、`is-tu106 = true` |
-| 显示寄存器读是否杀卡(F9 / 21.5 假设) | 自研 `NVRM.kext v0.2.0` `-cmpprobedisp`（默认关闭，已移植至接管设备的 NVRM 侧；探针不实例化故原开关不可触发） | 🔬 **待 1 次受控重启实验**；静态取证已证实 NullMoth 2.6.5 `measureBootRaster`/`headWatch` 4 处读 `BAR0+0x616330`，见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) |
+| 显示寄存器读是否杀卡(H9 / 21.5 假设) | 自研 `NVRM.kext v0.2.0` `-cmpprobedisp` | ❌ **已证伪（2026-12-23 21:55）**：`disp-reg-value = 0xbadf1301`，PMC 前后不变，`disp-read-kills-card = No`；见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) §8 |
+| 门禁读 PMC 时内存解码是否关闭(H7) | 自研 `NVRM.kext v0.3.0` `-cmpprobedecode` + `Tools/CMP40HX-disp-test.command` | 🔬 **待 1 次受控重启**；13 号补丁 `nvrmLogPmcRegisters` 注释指出 `osapi.c` 映射 BAR0 时不开内存解码，解码关闭时读全 F 被误判 `0xF` |
 | headless 0302 跳过门禁前显示读 | 自研 NVRM 补丁 `0001-headless-3d-skip-raster`(已入源码树) | 未构建；上游 v3.1 无同类修复 |
 | 门禁前 PMC 取证 | 同上补丁(`nvrmLogPmcRegisters`) | 未构建；自研 NVRM 已独立实现 PMC 活体取证 |
 

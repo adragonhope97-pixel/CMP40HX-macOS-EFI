@@ -1,4 +1,4 @@
-// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.2.0
+// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.3.0
 //
 // 阶段 1「pmc-admission」：只做驱动入口的认领与体检，不发 GPU 命令。
 // v0.2.0 新增 3b 受控实验开关 -cmpprobedisp（默认关闭）：复现 NullMoth
@@ -50,7 +50,7 @@ extern "C" {
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.nvrm",
-        /* version         */ "0.2.0",
+        /* version         */ "0.3.0",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
@@ -62,7 +62,7 @@ extern "C" {
 }
 
 static const char  *kTag            = "NVRM";
-static const char  *kVersion        = "0.2.0";
+static const char  *kVersion        = "0.3.0";
 static const UInt32 kPollIntervalMs = 500;
 static const UInt32 kPollCount      = 24;   // 24 x 500ms = 12s（Turing 上电稳定期）
 
@@ -115,8 +115,9 @@ bool CMP40HXNVRM::start(IOService *provider)
     // ⑤ PMC 体检
     fAlive = pollPMC();
 
-    // ⑤b 3b 受控实验：仅当显式传入 -cmpprobedisp 时才读显示寄存器
+    // ⑤b 3b 受控实验：仅当显式传入对应开关时执行（默认全关）
     displayReadTest();
+    decodeOffTest();
 
     // ⑥ 硅片身份解码（TU106 HAL 判定）
     if (fAlive) {
@@ -325,6 +326,68 @@ void CMP40HXNVRM::displayReadTest()
 }
 
 // ---------------------------------------------------------------------------
+// ⑤c 3b 受控实验 H7（默认关闭，-cmpprobedecode）
+//
+// 12-23 21:55 已证伪「单次读 0x616330 杀卡」(disp-read-kills-card=No)。
+// 0001-headless-3d-skip-raster.patch 的 nvrmLogPmcRegisters 注释指出另一条
+// 更可能的机制：osapi.c 映射 BAR0 窗口时不开内存解码，go(2) 要到 pass 1
+// 之后才开解码；解码关闭时 BAR 读返回全 F，被 rm_is_supported_device 误判
+// 为 GPU_IS_LOST (0xF)。
+//
+// 实验：临时清 PCI command bit1（内存解码），读 PMC_BOOT_0/42，立刻恢复
+// 原 command，再读一次。恢复后 PMC 复活且关解码时全 F → H7 实机坐实。
+// ---------------------------------------------------------------------------
+void CMP40HXNVRM::decodeOffTest()
+{
+    char flag[8] = { 0 };
+    if (!PE_parse_boot_argn("-cmpprobedecode", flag, sizeof flag)) {
+        return;
+    }
+
+    if (!fPCIDevice || !fMapBAR0) {
+        fDecodeTestStatus = "skipped (no PCI/BAR0)";
+        IOLog("%s: decode-test %s\n", kTag, fDecodeTestStatus);
+        return;
+    }
+
+    volatile UInt32 *bar0 = (volatile UInt32 *)fMapBAR0->getVirtualAddress();
+    if (!bar0) {
+        fDecodeTestStatus = "skipped (no BAR0 address)";
+        IOLog("%s: decode-test %s\n", kTag, fDecodeTestStatus);
+        return;
+    }
+
+    fDecodeCmdBefore = fPCIDevice->configRead16(kIOPCIConfigCommand);
+    fDecodeCmdOff    = (UInt16)(fDecodeCmdBefore & ~0x0002u);
+    fPCIDevice->configWrite16(kIOPCIConfigCommand, fDecodeCmdOff);
+    IOSleep(5);
+    fDecodeOffPmc0  = bar0[NVRM_PMC_BOOT_0  / 4];
+    fDecodeOffPmc42 = bar0[NVRM_PMC_BOOT_42 / 4];
+
+    // 无论读数如何，必须恢复原命令寄存器（至少恢复内存解码）
+    fPCIDevice->configWrite16(kIOPCIConfigCommand,
+                              (UInt16)(fDecodeCmdBefore | 0x0002u));
+    IOSleep(5);
+    fDecodeCmdRestored = fPCIDevice->configRead16(kIOPCIConfigCommand);
+    fDecodeRestoredPmc0  = bar0[NVRM_PMC_BOOT_0  / 4];
+    fDecodeRestoredPmc42 = bar0[NVRM_PMC_BOOT_42 / 4];
+
+    fDecodeTested = true;
+    fDecodeTestStatus = "ran (-cmpprobedecode)";
+    fDecodeOffExplainsAllF =
+        (fDecodeOffPmc0 == 0xFFFFFFFFu) && (fDecodeOffPmc42 == 0xFFFFFFFFu) &&
+        (fDecodeRestoredPmc0 != 0xFFFFFFFFu) && (fDecodeRestoredPmc42 != 0xFFFFFFFFu);
+
+    IOLog("%s: decode-test cmd=0x%04X off=0x%04X pmc_off=0x%08X/0x%08X "
+          "restored=0x%04X pmc_on=0x%08X/0x%08X -> %s\n",
+          kTag, (unsigned)fDecodeCmdBefore, (unsigned)fDecodeCmdOff,
+          (unsigned)fDecodeOffPmc0, (unsigned)fDecodeOffPmc42,
+          (unsigned)fDecodeCmdRestored,
+          (unsigned)fDecodeRestoredPmc0, (unsigned)fDecodeRestoredPmc42,
+          fDecodeOffExplainsAllF ? "H7 CONFIRMED (decode-off = all-F)" : "H7 not confirmed");
+}
+
+// ---------------------------------------------------------------------------
 // ⑥ 硅片身份解码
 // ---------------------------------------------------------------------------
 void CMP40HXNVRM::decodeHAL()
@@ -379,6 +442,18 @@ void CMP40HXNVRM::publishProps()
         setProperty("NVRM,pmc42-after-disp", fPmc42AfterDisp, 32);
         setProperty("NVRM,disp-read-kills-card", fDispKillsCard);
         setProperty("CMP40HX,disp-read-kills-card", fDispKillsCard);
+    }
+
+    // 3b 受控实验 H7 证据（仅 -cmpprobedecode 时 ran）
+    setProperty("NVRM,decode-test", fDecodeTestStatus);
+    if (fDecodeTested) {
+        setProperty("NVRM,decode-off-cmd", (UInt32)fDecodeCmdOff, 32);
+        setProperty("NVRM,decode-restored-cmd", (UInt32)fDecodeCmdRestored, 32);
+        setProperty("NVRM,decode-off-pmc0", fDecodeOffPmc0, 32);
+        setProperty("NVRM,decode-off-pmc42", fDecodeOffPmc42, 32);
+        setProperty("NVRM,decode-restored-pmc0", fDecodeRestoredPmc0, 32);
+        setProperty("NVRM,decode-restored-pmc42", fDecodeRestoredPmc42, 32);
+        setProperty("NVRM,decode-off-explains-allF", fDecodeOffExplainsAllF);
     }
 }
 

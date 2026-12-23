@@ -463,15 +463,17 @@ L7 显示输出            : 核显 P630 输出正常（Metal 3 / 1536MB / 2560�
 
 CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正是 `0001-headless-3d-skip-raster.patch` 试图跳过的两个函数。
 
-### 23.3 单点实验与判据
+### 23.3 单点实验与判据（21:55 已实机：分支 B）
 
-自研 `NVRM.kext v0.2.0` 新增默认关闭的 `-cmpprobedisp`：读 `PMC_BOOT_0` → 读 `BAR0+0x616330` → 等 100ms → 复测 `PMC_BOOT_0/42`，结果写入 `NVRM,disp-test` / `NVRM,disp-read-kills-card`，审计脚本已同步输出该行。
+自研 `NVRM.kext v0.2.0` 新增默认关闭的 `-cmpprobedisp`：读 `PMC_BOOT_0` → 读 `BAR0+0x616330` → 等 100ms → 复测 `PMC_BOOT_0/42`。21:55 实机结果（`Logs/CMP40HX-audit-20261223-215513.log`）：`disp-reg-value = 0xbadf1301`，PMC 前后均 `0x165F0001` / `0x166A0000`，`NVRM,disp-read-kills-card = No`，无 panic、无 `fallen off the bus` → **H9 单次显示寄存器读杀卡证伪，走分支 B**。
 
-- `disp-read-kills-card = true` → **显示寄存器读杀卡坐实**，进入补丁构建与签名政策复验；
-- `= false` → 排除显示寄存器，转向 RM 自身路径 / 签名政策 / 时序；
-- 若触发 panic → 恢复模式 `nvram -d boot-args` 回滚，同样按分支 A 处理。
+> 边界：只否定「单次读该寄存器」这一机制，不排除 NullMoth 完整 `measureBootRaster()`/`headWatch()` 序列的其他读写或持续轮询。
 
-> 风险与回滚：该寄存器读理论上可能触发总线错误或 panic，故默认关闭，且实验后必须立即移除 `-cmpprobedisp`。
+### 23.4 主线转向 H7（v0.3.0，待实机）
+
+`0001-headless-3d-skip-raster.patch` 的 `nvrmLogPmcRegisters()` 注释给出与全部实测自洽的新头号假设：**`osapi.c` 映射 BAR0 时不碰 PCI command，`go(2)` 要到 pass 1 后才开内存解码；解码关闭时 BAR 读返回全 F，被 RM 门禁误判 `0xF = NV_ERR_GPU_IS_LOST`**。自研 NVRM 升 **v0.3.0**，新增默认关闭的 `-cmpprobedecode` 做前后对照（临时清 `PCI command` bit1 → 读 PMC → 立即恢复解码 → 复测），发布 `NVRM,decode-off-explains-allF`。
+
+实验开关统一由 `Tools/CMP40HX-disp-test.command` 管理（`decode on/off`、`disp on/off`、`clear`、`status`；SIP 全开时自动改 ESP `config.plist` 的 boot-args，无需关 SIP）。详见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md)。
 
 ---
 
