@@ -1,8 +1,10 @@
 # NullMoth NVRM H7 修复补丁与构建说明
 
-> 状态：2026-12-23 22:14 H7 已由实机证据确认（`NVRM,decode-off-explains-allF = Yes`）；
-> 但上游 17.4MB 修复版经三次重启均未能由 OC `Kernel->Add` 注入（§9.2），
-> 23:20 已回滚自研 NVRM v0.3.0 基线。本目录保留可复现的上游补丁链与构建、部署、回滚步骤。
+> 状态：2026-12-24 07:10 上游 H7 修复版已由 OC `Kernel->Add` **成功注入并加载**
+> （`com.cmp40hx.nvrm7 (0.1)`，0x1182000 B）；之前注入失败根因是
+> `___x86_return_thunk 0-value`（`0003` 修复），随后又发现 `IOProbeScore=1000`
+> 低于探针 40000 导致 NVRM 不实例化（`0004` 提到 60000），待重启验证 RM 门禁日志。
+> 本目录保留可复现的上游补丁链与构建、部署、回滚步骤。
 > 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Logs/CMP40HX-audit-20261223-221457.log)
 > 与 [Docs/research/16-RM-GATE-3B-PLAN.md](../../Docs/research/16-RM-GATE-3B-PLAN.md) §9。
 
@@ -68,12 +70,13 @@ nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
 - `build_kms620.sh`：`225/225` 编译成功，`libnvkms.a` 2,009,192 B
 - `build_nvrm.sh`：0 warnings，产物 17,256,272 B
 - `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在、`start=0x570/stop=0x580`
-- **bundle ID 改用全新 `com.cmp40hx.nvrm7`**（Info.plist 两处 + `__kmod_info.name`，与旧 ID 同为 17 字符以保持 196B 布局）：22:35 实机证明 `com.nullmoth.NVRM` 撞上 11-28 起的 `invalid codeful` / 受限查找表政策，`/Library/Extensions/NVRM.kext`（2.6.5）被 `kernelmanagerd` 反复认证失败，OC 注入的同 ID kext 一并被挡
-- ad-hoc 签名后 SHA-256：`4fa63ba5f97ff843e0bc14c7266dd6a1f263f78aa4967d93b167e4b982f8fde8`
+- **bundle ID 改用全新 `com.cmp40hx.nvrm7`**（Info.plist 两处 + `__kmod_info.name`，与旧 ID 同为 17 字符以保持 196B 布局）；注意 23:05 实机已证伪「旧 ID bundle ID 冲突」这一早期归因，真正注入失败根因见下方 `0003`
+- 补丁链：`0001-headless-3d-skip-raster.patch`（H7 修复）+ `0002-oc-kmod-info.patch`（显式 `__DATA,__kmod_info`）+ `0003-define-x86-return-thunk.patch`（消除 clang 21 retpoline 的 `___x86_return_thunk 0-value`）+ `0004-raise-io-probe-score.patch`（`IOProbeScore 1000 → 60000`，压过自研探针 40000）
+- 最终 ad-hoc 签名后 SHA-256：`ef152300a0bc8002220e74dc95947d3d26a801e42be22312835cf8293192f06f`（`nm -u` 中 undefined `___x86_return_thunk` = 0）
 - 产物放在 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext`，由
   [CMP40HX-deploy-h7-nvrm.command](../CMP40HX-deploy-h7-nvrm.command) 部署与回滚；
-  已于 22:43 部署至 ESP（备份 `~/Desktop/CMP40HX-NVRM-backup-20261223-224327.kext`），
-  经三遍核查（三处二进制一致性 / ESP 配置与 boot-args / 补丁链与修复点）全部通过，待重启验证 L3b。
+  07:17 已部署至 ESP（备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-h7-probe1000-20261224-071657.kext`），
+  经三遍核查（三处二进制一致性 / ESP 配置与 boot-args / 补丁链与修复点）全部通过，待重启验证 RM 门禁日志。
 
 ## 4. 最小验证部署（仅验 L3b RM 门禁）
 

@@ -352,10 +352,28 @@ OC: Prelinked injection NVRM.kext (CMP40HX NVRM stage1 driver) - Invalid Paramet
   `extern "C" void __x86_return_thunk(void) { __asm__ volatile("ret"); }` 本地定义，
   消除 0-value 未定义符号（`nm -u | grep ___x86_return_thunk` = 0，符号定义于 `__TEXT,__text`）。
 - 重建产物 SHA `8039c39c7621a9dcb6b0d0fd78e251e657d868b5557741e4d08a73bbcfdda884`，
-  07:08 已部署至 ESP 并经三遍核查；待重启验证 `OC: Prelinked injection NVRM.kext - Success`
-  与 `kmutil showloaded | grep -i nvrm7`。
+  07:08 已部署至 ESP 并经三遍核查。
 
-### 10.4 后续路径（待决策）
+### 10.4 2026-12-24 07:10 实机：OC 注入突破 + 第二个卡点（IOProbeScore）
+
+**注入成功**：`kmutil showloaded` 出现
+`90 0 0xffffff800453f000 0x1182000 0x1182000 com.cmp40hx.nvrm7 (0.1)`，
+OCAK 日志 `OC: Prelinked injection NVRM.kext (CMP40HX NVRM stage1 driver) - Success`、
+`Prelinked status - Success`。`0003-define-x86-return-thunk.patch` 彻底消除了
+`___x86_return_thunk 0-value` / RIP-relative overflow；此前 §9.2 的「大小限制」与
+「bundle ID 冲突」假设均被推翻。
+
+**第二个卡点**：本次启动内核日志中**完全没有 `NVRM-xnu:` / `rm_is_supported_device`**，
+IORegistry 中 `NVRM=0`、`CMP40HXAccelerator=1`（探针实例化）。原因是上游
+`Info.plist` 的 `IOProbeScore = 1000` 远低于自研探针的 `40000`：kmod 虽加载，
+但 PCI 设备被探针抢先接管，NVRM 的 `probe()`/`start()` 从未执行，RM 门禁没跑。
+
+**修复**：`Tools/nvrm-patch/0004-raise-io-probe-score.patch` 将
+`IOKitPersonalities:NVRM:IOProbeScore` 从 `1000` 提到 `60000`（> 探针 40000），
+重签后 SHA `ef152300a0bc8002220e74dc95947d3d26a801e42be22312835cf8293192f06f`，
+U 盘源包、构建产物与 ESP 三处一致，三遍核查通过，待重启验证 `NVRM-xnu:` 门禁日志。
+
+### 10.5 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|
