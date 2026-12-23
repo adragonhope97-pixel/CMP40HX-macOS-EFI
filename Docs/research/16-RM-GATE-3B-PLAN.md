@@ -247,6 +247,25 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
 恢复自研 `com.cmp40hx.nvrm (0.3.0)`（SHA `647fc703…27e3`），三遍核查通过，待重启复核
 `PMC_ALIVE`。审计留档：`Logs/CMP40HX-audit-20261223-231918.log`。
 
-**后续路径（待选）**：① 抓 OpenCore verbose 启动画面/Target 日志定位注入拒绝点；
+**后续路径（已选 ③）**：① 抓 OpenCore verbose 启动画面/Target 日志定位注入拒绝点；
 ② 裁剪上游 kext 内嵌 shader 数据做「仅门禁验证」最小包（验证 `rm_is_supported_device`
-是否过，不跑 GSP）；③ 在自研驱动侧继续沿 RM 等价准入检查推进。
+是否过，不跑 GSP）；③ **在自研驱动侧继续沿 RM 等价准入检查推进**。
+
+### 9.3 自研驱动侧 RM 等价门禁（v0.4.0，23:28 已部署待重启）
+
+按 `open-gpu-kernel-modules 620.70.06` 逐行等价实现 `rm_is_supported_device()`：
+
+- 修正 `decodeHAL()`：从 **`PMC_BOOT_42`** 解 arch/impl（`nv_ref.h:152/163/184`：
+  `ARCHITECTURE 29:24 = 0x16`、`IMPLEMENTATION 23:20 = 0x06`，与 `hal_mgr.c:141-142`
+  一致）；旧版从 `BOOT_0` 解 impl 得 `0x5`，口径与 RM 不符。
+- 新增 `rmGateEquivalent()`：按 `osapi.c:3221` 五步计算 `NV_STATUS` 等价码
+  （`0x0 NV_OK` / `0xF NV_ERR_GPU_IS_LOST` / `0x56 NV_ERR_NOT_SUPPORTED` /
+  `0x59 NV_ERR_OPERATING_SYSTEM`），发布 `NVRM,rm-gate` 与 `NVRM,rm-gate-status`；
+  **不伪造 RM 日志**，七层审计 L3b 读取该口径并明确标注「等价计算」。
+- 新增默认关闭的 `-cmpprobedecodegate`（`CMP40HX-disp-test.command decodegate on|off`
+  管理）：关解码/恢复解码各跑一次等价门禁，期望 `0xF -> 0x0`，
+  发布 `NVRM,rm-gate-h7-reproduced`，在自研侧完整复现 11-01 与 H7 修复对照。
+- 编译 SHA `51d49fa9c6c5d3180c27436f32976d41089d790099077cac06153cb7b6929250`，
+  `__kmod_info` 196B + start/stop 重定位断言通过；23:28 干净部署至 ESP
+  （备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-v040-20261223-232807.kext`），
+  三遍核查通过。待重启验证 `NVRM,rm-gate = NV_OK` / `status = 0`。

@@ -126,8 +126,14 @@ rm_line=$(printf '%s\n' "$LOG" | grep -i 'rm_is_supported_device' | tail -1)
 rm_hex=""
 [ -n "$rm_line" ] && rm_hex=$(printf '%s\n' "$rm_line" | grep -oE '0x[0-9a-fA-F]+' | tail -1)
 fob=$(printf '%s\n' "$LOG" | grep -ic 'fallen off the bus')
+rm_gate_line=$(printf '%s\n' "$IOREG" | grep -i '"NVRM,rm-gate"' | head -1)
+rm_gate=$(printf '%s' "$rm_gate_line" | sed -E 's/.*= *//; s/[<>"]//g' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+rm_gate_hex_line=$(printf '%s\n' "$IOREG" | grep -i '"NVRM,rm-gate-status"' | head -1)
+rm_gate_hex=$(printf '%s' "$rm_gate_hex_line" | sed -E 's/.*= *//; s/[<>"]//g' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
 if [ -z "$rm_hex" ]; then
   if [ "$fob" -ge 1 ]; then L3B="FAIL（NVRM: GPU fallen off the bus）"
+  elif [ "$rm_gate" = "NV_OK" ]; then L3B="PASS（RM 等价门禁 NV_OK，自研驱动源码等价计算，非真实 RM 日志）"
+  elif [ -n "$rm_gate" ]; then L3B="FAIL（RM 等价门禁 ${rm_gate} / status=${rm_gate_hex}）"
   else L3B="NOT TESTED（未发现 NVRM / RM 日志）"; fi
 else
   rmlc=$(printf '%s' "$rm_hex" | tr 'A-F' 'a-f')
@@ -230,6 +236,7 @@ say "  CMP40HX,verdict           : $verdict"
 say "  NVRM,verdict              : $nvrm_verdict"
 say "  3b 显示寄存器实验         : ${disp_test} / kills-card=${disp_kills}"
 say "  3b 内存解码实验 (H7)      : ${decode_test} / decode-off-explains-allF=${decode_allf}"
+say "  3b RM 等价门禁            : ${rm_gate:-（未执行）} / status=${rm_gate_hex:-（未执行）}"
 say "==========================================================="
 
 # ==================== 证据明细 ====================
@@ -248,8 +255,9 @@ say "  rm_is_supported_device 行: ${rm_line:-（无）}"
 say "  'fallen off the bus' 命中次数: ${fob}"
 say "  -cmpprobedisp 实验       : ${disp_test} / kills-card=${disp_kills}"
 say "  -cmpprobedecode 实验(H7) : ${decode_test} / decode-off-explains-allF=${decode_allf}"
-printf '%s\n' "$IOREG" | grep -iE '"(NVRM|CMP40HX),(disp-test|disp-reg-value|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-read-kills-card|decode-test|decode-off-cmd|decode-off-pmc0|decode-off-pmc42|decode-restored-cmd|decode-restored-pmc0|decode-restored-pmc42|decode-off-explains-allF)"' | head -20 | tee -a "$OUT"
-printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR|NVRM: disp-test|NVRM: decode-test' | tail -10 | tee -a "$OUT"
+say "  RM 等价门禁              : ${rm_gate:-（无）} / status=${rm_gate_hex:-（无）}"
+printf '%s\n' "$IOREG" | grep -iE '"(NVRM|CMP40HX),(disp-test|disp-reg-value|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-read-kills-card|decode-test|decode-off-cmd|decode-off-pmc0|decode-off-pmc42|decode-restored-cmd|decode-restored-pmc0|decode-restored-pmc42|decode-off-explains-allF|rm-gate|rm-gate-status|rm-gate-decode-test|rm-gate-off-status|rm-gate-on-status|rm-gate-h7-reproduced)"' | head -24 | tee -a "$OUT"
+printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR|NVRM: disp-test|NVRM: decode-test|NVRM: rm-gate' | tail -10 | tee -a "$OUT"
 
 sec "证据 · L4/L5 GSP / 初始化日志（尾部 15 行）"
 printf '%s\n' "$LOG" | grep -E 'GSP|rm_init_rm|gpuInit|initiali[sz]ed' | tail -15 | tee -a "$OUT"

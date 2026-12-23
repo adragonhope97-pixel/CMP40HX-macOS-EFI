@@ -1,4 +1,4 @@
-// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 层） v0.3.0
+// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 / L3b 等价层） v0.4.0
 //
 // 阶段 1「pmc-admission」：
 //   PCI 认领 → 开内存解码/总线主控 → 必要时拉回 D0 → 映射 BAR0/BAR1
@@ -63,6 +63,8 @@ private:
     void displayReadTest();
     void decodeOffTest();
     void decodeHAL();
+    UInt32 rmGateEquivalent(volatile UInt32 *bar0, UInt32 boot0, UInt32 boot42);
+    void rmGateCheck();
     void publishProps();
     void unmapAll();
 
@@ -99,6 +101,16 @@ private:
     UInt32 fDecodeOffPmc0 = 0, fDecodeOffPmc42 = 0;
     UInt32 fDecodeRestoredPmc0 = 0, fDecodeRestoredPmc42 = 0;
     const char *fDecodeTestStatus = "not-run";
+
+    // 3b RM 等价门禁（620.70.06 osapi.c:3221 / hal_mgr.c:141 / nv_ref.h）
+    // NV_STATUS 等价码：0x0 NV_OK / 0xF GPU_IS_LOST / 0x56 NOT_SUPPORTED / 0x59 OS_ERROR
+    UInt32      fRmGateStatus = 0x59;
+    UInt32      fRmGateOffStatus = 0, fRmGateOnStatus = 0;
+    UInt32      fRmGateOffPmc0 = 0, fRmGateOffPmc42 = 0;
+    UInt32      fRmGateOnPmc0 = 0, fRmGateOnPmc42 = 0;
+    bool        fRmGateDecodeTested = false;
+    bool        fRmGateH7Reproduced = false;
+    const char *fRmGateDecodeStatus = "not-run";
 };
 
 #endif // CMP40HX_NVRM_HPP

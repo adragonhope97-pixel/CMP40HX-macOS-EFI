@@ -1,4 +1,4 @@
-// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.3.0
+// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 / L3b 等价层） v0.4.0
 //
 // 阶段 1「pmc-admission」：只做驱动入口的认领与体检，不发 GPU 命令。
 // v0.2.0 新增 3b 受控实验开关 -cmpprobedisp（默认关闭）：复现 NullMoth
@@ -50,7 +50,7 @@ extern "C" {
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.nvrm",
-        /* version         */ "0.3.0",
+        /* version         */ "0.4.0",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
@@ -62,7 +62,7 @@ extern "C" {
 }
 
 static const char  *kTag            = "NVRM";
-static const char  *kVersion        = "0.3.0";
+static const char  *kVersion        = "0.4.0";
 static const UInt32 kPollIntervalMs = 500;
 static const UInt32 kPollCount      = 24;   // 24 x 500ms = 12s（Turing 上电稳定期）
 
@@ -119,10 +119,13 @@ bool CMP40HXNVRM::start(IOService *provider)
     displayReadTest();
     decodeOffTest();
 
-    // ⑥ 硅片身份解码（TU106 HAL 判定）
+    // ⑥ 硅片身份解码（按 RM 同源 BOOT_42 位域，TU106 HAL 判定）
     if (fAlive) {
         decodeHAL();
     }
+
+    // ⑥b RM 等价门禁（620.70.06 rm_is_supported_device 五步判定）
+    rmGateCheck();
 
     // ⑦ 发布
     publishProps();
@@ -388,17 +391,108 @@ void CMP40HXNVRM::decodeOffTest()
 }
 
 // ---------------------------------------------------------------------------
-// ⑥ 硅片身份解码
+// ⑥ 硅片身份解码（严格对齐 NVIDIA 620.70.06）
+//   nv_ref.h:152/163/184: NV_PMC_BOOT_42 ARCHITECTURE=29:24 (TU100=0x16),
+//                         IMPLEMENTATION=23:20 (TU106=0x06)
+//   hal_mgr.c:141-142: _halmgrIsChipSupported 用 BOOT_42 解 arch/impl
+//   （旧版从 BOOT_0 解 impl 会得到 0x5，与 RM 门禁口径不一致）
 // ---------------------------------------------------------------------------
 void CMP40HXNVRM::decodeHAL()
 {
-    fArch  = (UInt8)((fBoot0 >> 24) & 0x1Fu);
-    fImpl  = (UInt8)((fBoot0 >> 20) & 0x0Fu);
+    fArch  = (UInt8)((fBoot42 >> 24) & 0x3Fu);
+    fImpl  = (UInt8)((fBoot42 >> 20) & 0x0Fu);
     fTU106 = (fArch == NVRM_TU100_ARCH) && (fImpl == NVRM_TU106_IMPL);
 
-    IOLog("%s: decode boot0: arch=0x%02X impl=0x%X -> %s\n", kTag,
-          (unsigned)fArch, (unsigned)fImpl,
+    IOLog("%s: decode boot42=0x%08X: arch=0x%02X impl=0x%X -> %s\n", kTag,
+          (unsigned)fBoot42, (unsigned)fArch, (unsigned)fImpl,
           fTU106 ? "TU106 HAL match" : "not TU100/TU106");
+}
+
+// ---------------------------------------------------------------------------
+// ⑥b RM 等价门禁（不伪造 RM 日志，仅按源码逐行等价计算 NV_STATUS）
+//   620.70.06 osapi.c:3221 rm_is_supported_device():
+//     ① osMapKernelSpace(BAR0 首页, uncached) 失败 -> 0x59 NV_ERR_OPERATING_SYSTEM
+//     ② 读 BOOT_1 / BOOT_0 / BOOT_42
+//     ③ BOOT_0==0xFFFFFFFF && BOOT_42==0xFFFFFFFF -> 0x0F NV_ERR_GPU_IS_LOST
+//     ④ rm_is_legacy_arch() 在 620.70.06 恒返回 NV_FALSE
+//     ⑤ halmgrGetHalForGpu() -> _halmgrIsChipSupported(): BOOT_42==0 或
+//        (arch,impl) 不在 g_hal_archimpl.h -> 0x56 NV_ERR_NOT_SUPPORTED
+//     ⑥ 匹配 TU106 {0x16, 0x06} -> 0x00 NV_OK
+// ---------------------------------------------------------------------------
+UInt32 CMP40HXNVRM::rmGateEquivalent(volatile UInt32 *bar0, UInt32 boot0, UInt32 boot42)
+{
+    (void)bar0;   // 调用方已映射 BAR0 并完成读；此处只按读值做等价判定
+    if (boot0 == 0xFFFFFFFFu && boot42 == 0xFFFFFFFFu) {
+        return 0x0Fu;   // NV_ERR_GPU_IS_LOST
+    }
+    if (boot42 == 0u) {
+        return 0x56u;   // _halmgrIsChipSupported: fail safely on BOOT_42==0
+    }
+    const UInt32 arch = (boot42 >> 24) & 0x3Fu;
+    const UInt32 impl = (boot42 >> 20) & 0x0Fu;
+    if (arch == NVRM_TU100_ARCH && impl == NVRM_TU106_IMPL) {
+        return 0x00u;   // NV_OK: TU106 HAL + GSP present
+    }
+    return 0x56u;       // NV_ERR_NOT_SUPPORTED: no HAL
+}
+
+static const char *rmStatusName(UInt32 s)
+{
+    switch (s) {
+        case 0x00u: return "NV_OK";
+        case 0x0Fu: return "NV_ERR_GPU_IS_LOST";
+        case 0x56u: return "NV_ERR_NOT_SUPPORTED";
+        case 0x59u: return "NV_ERR_OPERATING_SYSTEM";
+        default:    return "UNKNOWN";
+    }
+}
+
+void CMP40HXNVRM::rmGateCheck()
+{
+    volatile UInt32 *bar0 = fMapBAR0 ? (volatile UInt32 *)fMapBAR0->getVirtualAddress() : nullptr;
+    if (!bar0) {
+        fRmGateStatus = 0x59u;
+        IOLog("%s: rm-gate-equivalent status=0x59 (no BAR0 map)\n", kTag);
+        return;
+    }
+
+    fRmGateStatus = rmGateEquivalent(bar0, fBoot0, fBoot42);
+    IOLog("%s: rm-gate-equivalent boot0=0x%08X boot42=0x%08X -> 0x%x (%s)\n",
+          kTag, (unsigned)fBoot0, (unsigned)fBoot42,
+          (unsigned)fRmGateStatus, rmStatusName(fRmGateStatus));
+
+    // 默认关闭的对照实验：模拟 NullMoth 在内存解码未开时跑门禁 -> 0xF；
+    // 恢复解码后复测 -> 0x0。用于自研侧闭环复现 11-01 与 H7 修复。
+    char flag[8] = { 0 };
+    if (!PE_parse_boot_argn("-cmpprobedecodegate", flag, sizeof flag)) {
+        return;
+    }
+    if (!fPCIDevice) {
+        fRmGateDecodeStatus = "skipped (no PCI)";
+        return;
+    }
+
+    const UInt16 cmdBefore = fPCIDevice->configRead16(kIOPCIConfigCommand);
+    fPCIDevice->configWrite16(kIOPCIConfigCommand, (UInt16)(cmdBefore & ~0x0002u));
+    IOSleep(5);
+    fRmGateOffPmc0  = bar0[NVRM_PMC_BOOT_0  / 4];
+    fRmGateOffPmc42 = bar0[NVRM_PMC_BOOT_42 / 4];
+    fRmGateOffStatus = rmGateEquivalent(bar0, fRmGateOffPmc0, fRmGateOffPmc42);
+
+    fPCIDevice->configWrite16(kIOPCIConfigCommand, (UInt16)(cmdBefore | 0x0002u));
+    IOSleep(5);
+    fRmGateOnPmc0  = bar0[NVRM_PMC_BOOT_0  / 4];
+    fRmGateOnPmc42 = bar0[NVRM_PMC_BOOT_42 / 4];
+    fRmGateOnStatus = rmGateEquivalent(bar0, fRmGateOnPmc0, fRmGateOnPmc42);
+
+    fRmGateDecodeTested = true;
+    fRmGateDecodeStatus = "ran (-cmpprobedecodegate)";
+    fRmGateH7Reproduced =
+        (fRmGateOffStatus == 0x0Fu) && (fRmGateOnStatus == 0x00u);
+    IOLog("%s: rm-gate-decode-off -> 0x%x (%s), decode-on -> 0x%x (%s) -> %s\n",
+          kTag, (unsigned)fRmGateOffStatus, rmStatusName(fRmGateOffStatus),
+          (unsigned)fRmGateOnStatus, rmStatusName(fRmGateOnStatus),
+          fRmGateH7Reproduced ? "H7 REPRODUCED (0xF -> NV_OK)" : "H7 not reproduced");
 }
 
 // ---------------------------------------------------------------------------
@@ -454,6 +548,20 @@ void CMP40HXNVRM::publishProps()
         setProperty("NVRM,decode-restored-pmc0", fDecodeRestoredPmc0, 32);
         setProperty("NVRM,decode-restored-pmc42", fDecodeRestoredPmc42, 32);
         setProperty("NVRM,decode-off-explains-allF", fDecodeOffExplainsAllF);
+    }
+
+    // 3b RM 等价门禁（按 620.70.06 osapi.c/hal_mgr.c/nv_ref.h 逐行等价计算）
+    setProperty("NVRM,rm-gate-status", (UInt32)fRmGateStatus, 32);
+    setProperty("NVRM,rm-gate", rmStatusName(fRmGateStatus));
+    setProperty("NVRM,rm-gate-decode-test", fRmGateDecodeStatus);
+    if (fRmGateDecodeTested) {
+        setProperty("NVRM,rm-gate-off-status", (UInt32)fRmGateOffStatus, 32);
+        setProperty("NVRM,rm-gate-on-status", (UInt32)fRmGateOnStatus, 32);
+        setProperty("NVRM,rm-gate-off-pmc0", fRmGateOffPmc0, 32);
+        setProperty("NVRM,rm-gate-off-pmc42", fRmGateOffPmc42, 32);
+        setProperty("NVRM,rm-gate-on-pmc0", fRmGateOnPmc0, 32);
+        setProperty("NVRM,rm-gate-on-pmc42", fRmGateOnPmc42, 32);
+        setProperty("NVRM,rm-gate-h7-reproduced", fRmGateH7Reproduced);
     }
 }
 

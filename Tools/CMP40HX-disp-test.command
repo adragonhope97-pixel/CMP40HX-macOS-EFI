@@ -5,6 +5,7 @@
 #   bash "/Volumes/系统/CMP40HX-disp-test.command" status          # 查看状态
 #   bash "/Volumes/系统/CMP40HX-disp-test.command" disp on|off     # H9 显示寄存器读实验 (-cmpprobedisp)
 #   bash "/Volumes/系统/CMP40HX-disp-test.command" decode on|off   # H7 内存解码关闭读全 F 实验 (-cmpprobedecode)
+#   bash "/Volumes/系统/CMP40HX-disp-test.command" decodegate on|off # RM 等价门禁关/开解码对照 (-cmpprobedecodegate)
 #   bash "/Volumes/系统/CMP40HX-disp-test.command" on|off          # 兼容旧用法：等同 disp on|off
 #   bash "/Volumes/系统/CMP40HX-disp-test.command" clear           # 移除两个实验开关
 #
@@ -19,6 +20,7 @@ PB="/usr/libexec/PlistBuddy"
 KEY=":NVRAM:Add:${GUID}:boot-args"
 FLAG_DISP="-cmpprobedisp"
 FLAG_DECODE="-cmpprobedecode"
+FLAG_DECODEGATE="-cmpprobedecodegate"
 
 find_cfg() {
   local dev out name vol
@@ -79,7 +81,7 @@ apply() {
 ACTION="${1:-status}"
 case "$ACTION" in
   status)
-    for f in "$FLAG_DISP" "$FLAG_DECODE"; do
+    for f in "$FLAG_DISP" "$FLAG_DECODE" "$FLAG_DECODEGATE"; do
       if has_flag "$CUR" "$f"; then echo "状态: ${f} 已开启"; else echo "状态: ${f} 已关闭"; fi
     done
     echo "config.plist boot-args: ${CUR}"
@@ -97,12 +99,17 @@ case "$ACTION" in
     [ "${2:-}" = "on" ] || [ "${2:-}" = "off" ] || { echo "用法: $0 decode on|off"; exit 2; }
     apply "$FLAG_DECODE" "$2"
     ;;
+  decodegate)
+    [ "${2:-}" = "on" ] || [ "${2:-}" = "off" ] || { echo "用法: $0 decodegate on|off"; exit 2; }
+    apply "$FLAG_DECODEGATE" "$2"
+    ;;
   clear)
     apply "$FLAG_DISP" off
     apply "$FLAG_DECODE" off
+    apply "$FLAG_DECODEGATE" off
     ;;
   *)
-    echo "用法: bash \"$0\" {status|disp on|disp off|decode on|decode off|clear}"
+    echo "用法: bash \"$0\" {status|disp on|disp off|decode on|decode off|decodegate on|decodegate off|clear}"
     exit 2
     ;;
 esac

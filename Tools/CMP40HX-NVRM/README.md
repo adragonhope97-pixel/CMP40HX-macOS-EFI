@@ -9,9 +9,9 @@
 |------|------|--------|------|
 | **v0.1.0（实机已验收）** | 认领设备 → 内存解码/总线主控 → 拉回 D0 → 映射 BAR0/BAR1 → 轮询 PMC（BOOT_0/1/42，~12s）→ 解码 TU106 HAL → IORegistry/日志上报 | **L3** | ✅ 2026-12-23 20:58 审计：`com.cmp40hx.nvrm (0.1.0)`、`NVRM,verdict=PMC_ALIVE`、`CMP40HX,verdict=GPU_ALIVE`、`is-tu106=true` |
 | v0.2.0（已实机 21:55） | 新增 3b 受控实验开关 `-cmpprobedisp`（默认关闭）：复现 NullMoth 对 `BAR0+0x616330` 的显示寄存器读，前后对照 PMC | **L3b** | 实机 `NVRM,disp-read-kills-card = No`，`disp-reg-value = 0xbadf1301`，PMC 前后不变 → H9 单次读杀卡证伪 |
-| **v0.3.0（本版，实机已验收）** | 新增默认关闭的 `-cmpprobedecode`（H7 实验）：临时关闭内存解码读 PMC_BOOT_0/42，恢复解码后复测，验证「解码未开时 BAR 读全 F 被 RM 误判为 GPU_IS_LOST」 | **L3b / L4** | 2026-12-23 22:14 实机：`com.cmp40hx.nvrm (0.3.0)`，`NVRM,decode-test = ran (-cmpprobedecode)`，`decode-off-cmd = 4`、`decode-off-pmc0/42 = 0xFFFFFFFF`、`decode-restored-cmd = 6`、`decode-restored-pmc0/42 = 0x165F0001/0x166A0000`、`NVRM,decode-off-explains-allF = Yes` → **H7 确认** |
-| v0.3 | GSP 固件包定位/校验（tu10x），准备 DMA/PCIe 上传路径 | L4 | `NVRM: gsp fw found/verified` |
-| v0.4 | RM 初始化序列最小子集（init_rm / hal） | L5 | RM init 日志；仍不碰显示 |
+| **v0.3.0（实机已验收）** | 新增默认关闭的 `-cmpprobedecode`（H7 实验）：临时关闭内存解码读 PMC_BOOT_0/42，恢复解码后复测，验证「解码未开时 BAR 读全 F 被 RM 误判为 GPU_IS_LOST」 | **L3b / L4** | 2026-12-23 22:14 实机：`com.cmp40hx.nvrm (0.3.0)`，`NVRM,decode-test = ran (-cmpprobedecode)`，`decode-off-cmd = 4`、`decode-off-pmc0/42 = 0xFFFFFFFF`、`decode-restored-cmd = 6`、`decode-restored-pmc0/42 = 0x165F0001/0x166A0000`、`NVRM,decode-off-explains-allF = Yes` → **H7 确认** |
+| **v0.4.0（本版，已部署待重启）** | 按 `open-gpu-kernel-modules 620.70.06` 逐行实现 **RM 等价门禁**（`osapi.c:3221`+`hal_mgr.c:141`+`nv_ref.h`），修正 `decodeHAL()` 从 `PMC_BOOT_42`（29:24 arch / 23:20 impl）而非 `BOOT_0` 解码，新增默认关闭的 `-cmpprobedecodegate` 在自研侧复现「关解码 → 0xF GPU_IS_LOST / 开解码 → 0x0 NV_OK」，发布 `NVRM,rm-gate*` 属性；七层审计 L3b 接入 | **L3b（等价）** | 编译 SHA `51d49fa9…b9250`，`__kmod_info` 196B + start/stop 重定位断言 OK；重启后 `NVRM,rm-gate = NV_OK` / `NVRM,rm-gate-status = 0`（等价计算，非真实 RM 日志）；显式加 `-cmpprobedecodegate` 时 `NVRM,rm-gate-h7-reproduced = Yes` |
+| v0.4.x（后续规划） | GSP 固件包定位/校验（tu10x），准备 DMA/PCIe 上传路径；RM 初始化序列最小子集（init_rm / hal） | L4 / L5 | `NVRM: gsp fw found/verified`；RM init 日志；仍不碰显示 |
 | v0.5+ | IOAccelerator / 队列 —— 通向 L6 Metal | L6 | 视前面结果而定 |
 
 ## 文件
@@ -127,3 +127,16 @@ bash "/Volumes/系统/CMP40HX-disp-test.command" clear
 若无法正常进系统，在恢复模式终端编辑 ESP `config.plist` 的
 `NVRAM → Add → 7C436110-…:boot-args` 删除实验开关，或进系统后执行
 `CMP40HX-disp-test.command clear` 回滚。
+
+### RM 等价门禁与 `-cmpprobedecodegate`（v0.4.0 新增，默认关闭）
+
+`rmGateEquivalent()` 按 `620.70.06` 源码逐行等价计算 `rm_is_supported_device()` 的
+`NV_STATUS`（`0x0 NV_OK` / `0xF NV_ERR_GPU_IS_LOST` / `0x56 NV_ERR_NOT_SUPPORTED` /
+`0x59 NV_ERR_OPERATING_SYSTEM`），并修正 `decodeHAL()` 从 `PMC_BOOT_42` 解 arch/impl
+（`nv_ref.h:152-184`：`ARCHITECTURE 29:24`、`IMPLEMENTATION 23:20`，TU106 = `0x16/0x06`）。
+**不伪造 RM 日志**，仅发布 `NVRM,rm-gate*` 属性，七层审计 L3b 读取该口径。
+
+显式加 `-cmpprobedecodegate` 时，在关解码/恢复解码两种状态下各跑一次等价门禁：
+期望 `NVRM,rm-gate-off-status = 0xF (GPU_IS_LOST)`、`NVRM,rm-gate-on-status = 0x0 (NV_OK)`、
+`NVRM,rm-gate-h7-reproduced = Yes` —— 在自研驱动上完整复现 11-01 日志与 H7 修复的对照。
+开关管理同样用 `CMP40HX-disp-test.command`，实验后 `clear` 移除。

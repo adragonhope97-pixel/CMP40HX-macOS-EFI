@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.0</string>
+	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>0.3.0</string>
+	<string>0.4.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>CMP40HXNVRM</key>
@@ -26,14 +26,14 @@
 			<string>com.cmp40hx.nvrm</string>
 			<key>IOClass</key>
 			<string>CMP40HXNVRM</string>
-			<key>IOPCIPrimaryMatch</key>
-			<string>0x000010de&amp;0x0000ffff</string>
 			<key>IOPCIClassMatch</key>
 			<string>0x03000000&amp;0xff000000</string>
-			<key>IOProviderClass</key>
-			<string>IOPCIDevice</string>
+			<key>IOPCIPrimaryMatch</key>
+			<string>0x000010de&amp;0x0000ffff</string>
 			<key>IOProbeScore</key>
 			<integer>60000</integer>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
 		</dict>
 	</dict>
 	<key>OSBundleLibraries</key>
