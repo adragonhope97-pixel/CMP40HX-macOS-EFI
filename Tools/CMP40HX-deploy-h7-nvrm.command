@@ -12,7 +12,7 @@
 set -u
 VOLROOT="/Volumes"
 SRC_KEXT="/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext"
-EXPECT_SHA="fa2f24fc41d6276bceb1f794c0b0012e42c9aa8bd33a4f9ee9ba054590afb60a"
+EXPECT_SHA="4fa63ba5f97ff843e0bc14c7266dd6a1f263f78aa4967d93b167e4b982f8fde8"
 BAKROOT="$HOME/Desktop"
 
 find_esp() {
@@ -71,7 +71,7 @@ case "$ACTION" in
     show "$CUR"
     echo ""
     echo "部署完成。重启（F8 → 120GB 盘 → MacOS）后验收："
-    echo "  kmutil showloaded | grep -i nullmoth"
+    echo "  kmutil showloaded | grep -i nvrm7"
     echo "  log show --last boot --predicate 'eventMessage CONTAINS[c] \"NVRM-xnu\"' | grep -iE 'pmc:|rm_is_supported_device|go\\(2\\)'"
     echo "  bash \"/Volumes/系统/CMP40HX-7layer-audit.command\""
     echo "回滚：bash \"$0\" rollback"

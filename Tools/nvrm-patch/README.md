@@ -61,17 +61,18 @@ otool -l "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep -A2 __kmod_info
 nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
 ```
 
-**2026-12-23 22:27 实机构建结果**（本机 CLT clang 21，无完整 Xcode.app）：
+**2026-12-23 22:43 实机构建结果**（本机 CLT clang 21，无完整 Xcode.app）：
 
 - `build_rm620.sh`：`1121/1121` 编译成功，`libnvkernel.a` 20,045,160 B，0 个人信息字符串
 - `build_kms620.sh`：`225/225` 编译成功，`libnvkms.a` 2,009,192 B
 - `build_nvrm.sh`：0 warnings，产物 17,256,272 B
-- `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在
-- ad-hoc 签名后 SHA-256：`fa2f24fc41d6276bceb1f794c0b0012e42c9aa8bd33a4f9ee9ba054590afb60a`
+- `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在、`start=0x570/stop=0x580`
+- **bundle ID 改用全新 `com.cmp40hx.nvrm7`**（Info.plist 两处 + `__kmod_info.name`，与旧 ID 同为 17 字符以保持 196B 布局）：22:35 实机证明 `com.nullmoth.NVRM` 撞上 11-28 起的 `invalid codeful` / 受限查找表政策，`/Library/Extensions/NVRM.kext`（2.6.5）被 `kernelmanagerd` 反复认证失败，OC 注入的同 ID kext 一并被挡
+- ad-hoc 签名后 SHA-256：`4fa63ba5f97ff843e0bc14c7266dd6a1f263f78aa4967d93b167e4b982f8fde8`
 - 产物放在 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext`，由
   [CMP40HX-deploy-h7-nvrm.command](../CMP40HX-deploy-h7-nvrm.command) 部署与回滚；
-  已于 22:27 部署至 ESP（原自研 kext 备份在
-  `~/Desktop/CMP40HX-NVRM-backup-20261223-222744.kext`），待重启验证 L3b。
+  已于 22:43 部署至 ESP（备份 `~/Desktop/CMP40HX-NVRM-backup-20261223-224327.kext`），
+  经三遍核查（三处二进制一致性 / ESP 配置与 boot-args / 补丁链与修复点）全部通过，待重启验证 L3b。
 
 ## 4. 最小验证部署（仅验 L3b RM 门禁）
 
@@ -85,7 +86,7 @@ nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
 4. 重启后验证：
 
 ```bash
-kmutil showloaded | grep -i nullmoth
+kmutil showloaded | grep -i nvrm7
 log show --last boot --predicate 'eventMessage CONTAINS[c] "NVRM-xnu"' | grep -iE 'rm_is_supported_device|pmc:|go\(2\)|auto-go'
 bash "/Volumes/系统/CMP40HX-7layer-audit.command"
 ```

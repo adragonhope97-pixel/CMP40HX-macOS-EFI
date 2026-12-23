@@ -10,7 +10,7 @@
 +// real local relocation for start/stop (macOS 26 rejects zero pointers).
 +__attribute__((used, section("__DATA,__kmod_info")))
 +kmod_info_t kmod_info = {
-+    0, 1, 0, "com.nullmoth.NVRM", "2.6.5-h7",
++    0, 1, 0, "com.cmp40hx.nvrm7", "2.6.5-h7",
 +    0, 0, 0, 0, 0,
 +    _start, _stop,
 +};

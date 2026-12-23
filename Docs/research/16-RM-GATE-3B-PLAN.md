@@ -211,12 +211,14 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
    headless 0302 跳过 raster/headWatch）与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成
    段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info` 符号）。
    RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings，ad-hoc 签名后 SHA
-   `fa2f24fc…590afb60a`；`Tools/CMP40HX-deploy-h7-nvrm.command deploy` 已部署至 ESP，
-   原自研 NVRM 备份 `~/Desktop/CMP40HX-NVRM-backup-20261223-222744.kext`。
+   `4fa63ba5…f8fde8`；`Tools/CMP40HX-deploy-h7-nvrm.command deploy` 已部署至 ESP，
+   原自研 NVRM 备份 `~/Desktop/CMP40HX-NVRM-backup-20261223-224327.kext`。
    **待重启验证 L3b**。
-2. **突破签名政策**：11-28 起 `/L/E` 的 ad-hoc kext 被 `invalid codeful kernel extension`
-   拦截（发生在 RM 门禁之前）；本次走 OC 注入 `EFI/OC/Kexts/NVRM.kext` 绕过 `/L/E`，
-   重启后以 `kmutil showloaded | grep -i nullmoth` 验证。
+2. **突破签名政策**：22:35 实机证明沿用 `com.nullmoth.NVRM` 时 OC 注入同样被挡
+   （`/L/E` 同名 2.6.5 被 `kernelmanagerd` 反复 `Authenticating extension failed`，
+   受限查找表连带拦截同 ID kext）；22:43 改为全新等长 bundle ID `com.cmp40hx.nvrm7`
+   （Info.plist 两处 + `__kmod_info.name`）重新出包部署，经三遍核查一致，
+   重启后以 `kmutil showloaded | grep -i nvrm7` 验证。
 3. **闭环验证**：NullMoth 加载后跑七层审计，目标 `L3b PASS`（出现 `pmc: BOOT_0=0x165f0001
    cmd=0x0006`，无 `0xf`）→ 再补齐同版本 `NVAccel`/`NVRMFB`/`NVRMAGDC` 与用户态冲 `L4 GSP` → `L5/L6`。
 4. ~~**回滚实验开关**~~ → **已完成（22:21）**：`Tools/CMP40HX-disp-test.command clear`

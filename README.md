@@ -54,7 +54,7 @@
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
 | 3. NVIDIA 内核驱动(NVRM 等) | ✅ **stage1 自研驱动已加载(2026-12-23)** | `com.cmp40hx.nvrm (0.1.0)` 实例化 `CMP40HXNVRM`,`NVRM,verdict = PMC_ALIVE`;探针 `com.cmp40hx.skeleton.accelerator (0.4.3)` 模块已加载(PCI 设备由 NVRM 接管),`CMP40HX,verdict = GPU_ALIVE`。历史 NullMoth 2.6.5 四组件于 11-01 实测加载,11-28 后受系统签名政策拦截 |
-| 3b. RM 设备门禁 | 🔬 **根因已定案，修复版已部署待重启验证（2026-12-23 22:27）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；H9 证伪；H7 实机证实**内存解码关闭时 BAR0 读全 F、恢复解码后 PMC 复活**（`decode-off-explains-allF = Yes`）；以 `0001-headless-3d-skip-raster.patch` + `0002-oc-kmod-info.patch` 构建的 H7 修复版 `com.nullmoth.NVRM`（SHA `fa2f24fc…`）已部署 ESP，待重启验证 `L3b PASS`，详见 [16 号 3b 主线计划](Docs/research/16-RM-GATE-3B-PLAN.md) 与 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md) |
+| 3b. RM 设备门禁 | 🔬 **根因已定案，修复版已部署待重启验证（2026-12-23 22:43）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；H9 证伪；H7 实机证实**内存解码关闭时 BAR0 读全 F、恢复解码后 PMC 复活**（`decode-off-explains-allF = Yes`）；以 `0001` + `0002-oc-kmod-info.patch` 构建的 H7 修复版改用全新 bundle ID `com.cmp40hx.nvrm7`（避开 `/L/E` 同 ID `invalid codeful` 拦截），SHA `4fa63ba5…f8fde8`，已部署 ESP 并经三遍核查，待重启验证 `L3b PASS`，详见 [16 号 3b 主线计划](Docs/research/16-RM-GATE-3B-PLAN.md) 与 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md) |
 | 4. GSP 固件加载 | ❌ NOT TESTED | 依赖 RM 路径 |
 | 5. GPU 初始化 | ❌ NOT TESTED | 依赖层 4 |
 | 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;Metal 仅枚举到 P630,CMP 40HX 未出现(stage1 预期) |
@@ -486,7 +486,7 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 
 这直接坐实 `rm_is_supported_device()` 读到全 F 的路径是「解码未开导致 BAR 读全 F」，而非卡掉线；`0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 在门禁前 `setMemoryEnable(true)` 的修复点命中根因。
 
-**修复版已构建并部署（22:27，待重启验证 L3b）**：基于上游 `87e524ab` + `open-gpu-kernel-modules 620.70.06`，应用 `0001` 与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info`），RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings，ad-hoc 签名后 SHA `fa2f24fc…590afb60a`；由 `Tools/CMP40HX-deploy-h7-nvrm.command` 部署至 ESP，一键回滚。构建与部署详见 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。
+**修复版已构建并部署（22:43，待重启验证 L3b）**：基于上游 `87e524ab` + `open-gpu-kernel-modules 620.70.06`，应用 `0001` 与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info`），RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings。22:35 实机证明沿用 `com.nullmoth.NVRM` 会撞上 `/L/E` 同名 2.6.5 的 `invalid codeful` 受限查找表而整包不加载，故改用**全新等长 bundle ID `com.cmp40hx.nvrm7`**（Info.plist + `__kmod_info.name`），ad-hoc 签名后 SHA `4fa63ba5…f8fde8`；由 `Tools/CMP40HX-deploy-h7-nvrm.command` 部署至 ESP，经三遍核查（二进制一致性 / ESP 配置 / 补丁链）全部通过，一键回滚。构建与部署详见 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。
 
 实验开关统一由 `Tools/CMP40HX-disp-test.command` 管理（`decode on/off`、`disp on/off`、`clear`、`status`；SIP 全开时自动改 ESP `config.plist` 的 boot-args，无需关 SIP；重启后 ESP 若卸载需管理员密码重新挂载）。`-cmpprobedecode` 已于 22:21 清除。详见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md)。
 
