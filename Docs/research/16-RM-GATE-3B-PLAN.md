@@ -408,6 +408,19 @@ IORegistry 中 `NVRM=0`、`CMP40HXAccelerator=1`（探针实例化）。原因�
 from」，需补齐 620.70.06 的 `gsp_tu10x.bin` / `ucodes_tu10x.bin`（来源：NVIDIA Linux 驱动
 620.70.06 `.run` 的 `firmware/` 目录）。
 
+**07:53 固件已补齐**：从官方 `NVIDIA-Linux-x86_64-620.70.06.run`
+（`us.download.nvidia.com`，524 MB，`skip=1019` + zstd 解压）提取 `firmware/`，安装 4 个镜像到
+`/Library/NullMoth/nvfw/nvidia/620.70.06/`（root:wheel 644，原 `615.78.08/` 完整保留以便回滚）：
+
+| 固件 | SHA-256 |
+|---|---|
+| `gsp_tu10x.bin` (16,692,112 B) | `92af243e48c22325568ce24ef2edf5fa257b9bacc10a18fd38342cddeaf83fd8` |
+| `ucodes_tu10x.bin` (12,532,480 B) | `db482009e834e26e901bfdf1f3428d1ab54b59b645ea9b987d0f6f14f4567a4f` |
+
+同份固件已备份至 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/nvfw/nvidia/620.70.06/`；
+三遍核查通过（三处 SHA、权限与 615.78.08 保留 / ESP kext UUID 与源码路径 / 审计脚本同步）。
+待重启验证 `nvrm-diag-stage = pass2-ok` 与 `NVRMDisplay` nub 发布。
+
 ### 10.6 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
