@@ -1,6 +1,9 @@
-// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.1.0
+// NVRM.cpp — CMP 40HX 自研 NVIDIA 内核驱动（L3 层） v0.2.0
 //
 // 阶段 1「pmc-admission」：只做驱动入口的认领与体检，不发 GPU 命令。
+// v0.2.0 新增 3b 受控实验开关 -cmpprobedisp（默认关闭）：复现 NullMoth
+// measureBootRaster/headWatch 对 BAR0+0x616330 的显示寄存器读，判定
+// 「显示寄存器读杀卡 → RM 门禁读到全 F → 0xF GPU_IS_LOST」假设。
 // 设计原则（沿用项目规矩）：
 //   - 只读寄存器；不改 BAR、不发命令、不碰 RM/GSP
 //   - 结果全部落 IORegistry（NVRM,*）+ 内核日志（NVRM: 前缀），可取证
@@ -47,7 +50,7 @@ extern "C" {
         /* info_version    */ 1,
         /* id              */ 0,
         /* name            */ "com.cmp40hx.nvrm",
-        /* version         */ "0.1.0",
+        /* version         */ "0.2.0",
         /* reference_count */ 0,
         /* reference_list  */ 0,
         /* address         */ 0,
@@ -59,7 +62,7 @@ extern "C" {
 }
 
 static const char  *kTag            = "NVRM";
-static const char  *kVersion        = "0.1.0";
+static const char  *kVersion        = "0.2.0";
 static const UInt32 kPollIntervalMs = 500;
 static const UInt32 kPollCount      = 24;   // 24 x 500ms = 12s（Turing 上电稳定期）
 
@@ -111,6 +114,9 @@ bool CMP40HXNVRM::start(IOService *provider)
 
     // ⑤ PMC 体检
     fAlive = pollPMC();
+
+    // ⑤b 3b 受控实验：仅当显式传入 -cmpprobedisp 时才读显示寄存器
+    displayReadTest();
 
     // ⑥ 硅片身份解码（TU106 HAL 判定）
     if (fAlive) {
@@ -267,6 +273,58 @@ bool CMP40HXNVRM::pollPMC()
 }
 
 // ---------------------------------------------------------------------------
+// ⑤b 3b 受控实验：显示寄存器读是否把卡打掉（默认关闭）
+//
+// 二进制级取证（NullMoth 2.6.5 NVRM.kext, 51621ea4...）证实：
+//   NVRM::measureBootRaster() 与 NVRM::headWatch() 共 4 处直接读
+//   BAR0 + 0x616330（NV_PDISP vline, head 0），而 CMP 40HX 是 class 0302
+//   的 headless 3D 控制器、无显示引擎。若该读把卡打掉，随后 RM 门禁
+//   rm_is_supported_device() 读 PMC_BOOT_0/42 得全 F → 0xF GPU_IS_LOST。
+//
+// 实验：PMC → 读 0x616330 → 等 100ms → 再读 PMC_BOOT_0/42。
+// 判据：读前 PMC 活、读后 BOOT_0 与 BOOT_42 均 0xFFFFFFFF → 假设成立。
+// 风险：读不存在的寄存器理论上可能触发总线错误/panic；因此默认关闭，
+//       仅在显式传入 -cmpprobedisp 时执行，实验后务必移除该启动参数。
+// ---------------------------------------------------------------------------
+void CMP40HXNVRM::displayReadTest()
+{
+    char flag[8] = { 0 };
+    if (!PE_parse_boot_argn("-cmpprobedisp", flag, sizeof flag)) {
+        return;
+    }
+
+    if (!fMapBAR0) {
+        fDispTestStatus = "skipped (no BAR0 map)";
+    } else {
+        volatile UInt32 *bar0 = (volatile UInt32 *)fMapBAR0->getVirtualAddress();
+        const UInt32 need = NVRM_PDISP_VLINE + (UInt32)sizeof(UInt32);
+        if (!bar0) {
+            fDispTestStatus = "skipped (no BAR0 address)";
+        } else if (fBAR0Len < need) {
+            fDispTestStatus = "skipped (BAR0 too small)";
+        } else {
+            fPmcBeforeDisp  = bar0[NVRM_PMC_BOOT_0  / 4];
+            fDispValue      = bar0[NVRM_PDISP_VLINE / 4];
+            IOSleep(100);
+            fPmcAfterDisp   = bar0[NVRM_PMC_BOOT_0  / 4];
+            fPmc42AfterDisp = bar0[NVRM_PMC_BOOT_42 / 4];
+            fDispTested     = true;
+            fDispTestStatus = "ran (-cmpprobedisp)";
+            fDispKillsCard  = (fPmcBeforeDisp != 0xFFFFFFFFu) &&
+                              (fPmcAfterDisp  == 0xFFFFFFFFu) &&
+                              (fPmc42AfterDisp == 0xFFFFFFFFu);
+            IOLog("%s: disp-test pmc_before=0x%08X disp=0x%08X pmc_after=0x%08X pmc42_after=0x%08X -> %s\n",
+                  kTag, fPmcBeforeDisp, fDispValue, fPmcAfterDisp, fPmc42AfterDisp,
+                  fDispKillsCard ? "CARD KILLED BY DISPLAY READ" : "survived");
+        }
+    }
+
+    if (!fDispTested) {
+        IOLog("%s: disp-test %s\n", kTag, fDispTestStatus);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // ⑥ 硅片身份解码
 // ---------------------------------------------------------------------------
 void CMP40HXNVRM::decodeHAL()
@@ -310,6 +368,18 @@ void CMP40HXNVRM::publishProps()
     // NVRM 的 IOProbeScore(60000) 高于探针(40000)，同一 PCI 设备由 NVRM 接管，
     // 因此由 NVRM 一并发布探针的 verdict 字段，供七层审计取证。
     setProperty("CMP40HX,verdict", fAlive ? "GPU_ALIVE" : "GPU_NOT_RESPONDING");
+
+    // 3b 受控实验证据（仅 -cmpprobedisp 时 ran；其余为 not-run / skipped）
+    setProperty("NVRM,disp-test", fDispTestStatus);
+    setProperty("CMP40HX,disp-test", fDispTestStatus);
+    if (fDispTested) {
+        setProperty("NVRM,disp-reg-value", fDispValue, 32);
+        setProperty("NVRM,pmc-before-disp", fPmcBeforeDisp, 32);
+        setProperty("NVRM,pmc-after-disp", fPmcAfterDisp, 32);
+        setProperty("NVRM,pmc42-after-disp", fPmc42AfterDisp, 32);
+        setProperty("NVRM,disp-read-kills-card", fDispKillsCard);
+        setProperty("CMP40HX,disp-read-kills-card", fDispKillsCard);
+    }
 }
 
 void CMP40HXNVRM::unmapAll()

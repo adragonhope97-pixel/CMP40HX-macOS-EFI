@@ -1,4 +1,4 @@
-// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 层） v0.1.0
+// NVRM.hpp — CMP 40HX 自研 NVIDIA 内核驱动（七层表 L3 层） v0.2.0
 //
 // 阶段 1「pmc-admission」：
 //   PCI 认领 → 开内存解码/总线主控 → 必要时拉回 D0 → 映射 BAR0/BAR1
@@ -32,6 +32,10 @@ class IOMemoryMap;
 #define NVRM_PMC_BOOT_1    0x00000004u
 #define NVRM_PMC_BOOT_42   0x00000A00u
 
+// PDISP 显示寄存器（NullMoth 2.6.5 NVRM::measureBootRaster / headWatch
+// 在 headless 3D 卡上读取的地址，二进制级取证已确认；默认不读）
+#define NVRM_PDISP_VLINE   0x00616330u
+
 // 期望的硅片身份：TU100 架构 = 0x16，TU106 实现（impl）= 0x06
 #define NVRM_TU100_ARCH    0x16u
 #define NVRM_TU106_IMPL    0x06u
@@ -56,6 +60,7 @@ private:
     bool bringToD0();
     bool mapBARs();
     bool pollPMC();
+    void displayReadTest();
     void decodeHAL();
     void publishProps();
     void unmapAll();
@@ -76,6 +81,15 @@ private:
     bool   fAlive = false;
     bool   fTU106 = false;
     bool   fBAR0OK = false;
+
+    // 3b 受控实验：-cmpprobedisp 显示寄存器读前后对照
+    bool   fDispTested = false;
+    bool   fDispKillsCard = false;
+    UInt32 fDispValue = 0;
+    UInt32 fPmcBeforeDisp = 0;
+    UInt32 fPmcAfterDisp = 0;
+    UInt32 fPmc42AfterDisp = 0;
+    const char *fDispTestStatus = "not-run";
 };
 
 #endif // CMP40HX_NVRM_HPP

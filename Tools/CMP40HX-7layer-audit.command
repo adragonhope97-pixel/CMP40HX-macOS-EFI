@@ -188,6 +188,18 @@ if [ -n "$nvrm_verdict_line" ]; then
   nvrm_verdict=$(printf '%s' "$nvrm_verdict_line" | sed -E 's/.*= *//; s/[<>"]//g')
   nvrm_verdict=$(printf '%s' "$nvrm_verdict" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
 fi
+disp_test_line=$(printf '%s\n' "$IOREG" | grep -i 'NVRM,disp-test' | head -1)
+disp_test="(未执行)"
+if [ -n "$disp_test_line" ]; then
+  disp_test=$(printf '%s' "$disp_test_line" | sed -E 's/.*= *//; s/[<>"]//g')
+  disp_test=$(printf '%s' "$disp_test" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+fi
+disp_kills_line=$(printf '%s\n' "$IOREG" | grep -i 'NVRM,disp-read-kills-card' | head -1)
+disp_kills="(未执行)"
+if [ -n "$disp_kills_line" ]; then
+  disp_kills=$(printf '%s' "$disp_kills_line" | sed -E 's/.*= *//; s/[<>"]//g')
+  disp_kills=$(printf '%s' "$disp_kills" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+fi
 
 # ==================== 汇总表 ====================
 say ""
@@ -204,6 +216,7 @@ say "-----------------------------------------------------------"
 say "  探针 CMP40HXAccelerator   : $probe_state"
 say "  CMP40HX,verdict           : $verdict"
 say "  NVRM,verdict              : $nvrm_verdict"
+say "  3b 显示寄存器实验         : ${disp_test} / kills-card=${disp_kills}"
 say "==========================================================="
 
 # ==================== 证据明细 ====================
@@ -219,8 +232,10 @@ fi
 
 sec "证据 · L3b RM 门禁 / GPU 附属日志"
 say "  rm_is_supported_device 行: ${rm_line:-（无）}"
-say "  'fallen off the bus' 命中次数: $fob"
-printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR' | tail -10 | tee -a "$OUT"
+say "  'fallen off the bus' 命中次数: ${fob}"
+say "  -cmpprobedisp 实验       : ${disp_test} / kills-card=${disp_kills}"
+printf '%s\n' "$IOREG" | grep -iE '"(NVRM|CMP40HX),(disp-test|disp-reg-value|pmc-before-disp|pmc-after-disp|pmc42-after-disp|disp-read-kills-card)"' | head -12 | tee -a "$OUT"
+printf '%s\n' "$LOG" | grep -iE 'fallen off the bus|rm_is_supported_device|RM will not drive|NV_ERR|NVRM: disp-test' | tail -10 | tee -a "$OUT"
 
 sec "证据 · L4/L5 GSP / 初始化日志（尾部 15 行）"
 printf '%s\n' "$LOG" | grep -E 'GSP|rm_init_rm|gpuInit|initiali[sz]ed' | tail -15 | tee -a "$OUT"

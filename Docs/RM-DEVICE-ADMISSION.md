@@ -74,10 +74,10 @@ restricted lookup table: Kext com.nullmoth.NVRM v2.6.5 ...
 
 | 步骤 | 工具 | 状态 |
 |------|------|------|
-| 卡是否应答 PMC 寄存器读(绕过 RM) | 自研探针 CMP40HXAccelerator(ProbeScore 40000 > NVRM 1000)。部署二进制 v0.3.1;泛化源码 v0.4.0(任意 NVIDIA 显示类设备,换卡准备)已就绪待构建 | OC 注入 Success;内核侧未加载,原因待查 |
-| 显示寄存器读是否杀卡(F9 假设) | 探针 `-cmpprobedisp`(默认关闭) | 待探针加载后执行 |
-| headless 0302 跳过门禁前显示读 | 自研 NVRM 补丁 `0001-headless-3d-skip-raster`(已入源码树) | 未构建;上游 v3.1 无同类修复 |
-| 门禁前 PMC 取证 | 同上补丁(`nvrmLogPmcRegisters`) | 未构建 |
+| 卡是否应答 PMC 寄存器读(绕过 RM) | 自研探针 0.4.3 + 自研 `NVRM.kext 0.1.0` | ✅ **L4 已证实**：2026-12-23 `PMC_BOOT_0=0x165F0001`、`PMC_BOOT_42=0x166A0000`、`PMC_ALIVE` / `GPU_ALIVE`、`is-tu106 = true` |
+| 显示寄存器读是否杀卡(F9 / 21.5 假设) | 自研 `NVRM.kext v0.2.0` `-cmpprobedisp`（默认关闭，已移植至接管设备的 NVRM 侧；探针不实例化故原开关不可触发） | 🔬 **待 1 次受控重启实验**；静态取证已证实 NullMoth 2.6.5 `measureBootRaster`/`headWatch` 4 处读 `BAR0+0x616330`，见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) |
+| headless 0302 跳过门禁前显示读 | 自研 NVRM 补丁 `0001-headless-3d-skip-raster`(已入源码树) | 未构建；上游 v3.1 无同类修复 |
+| 门禁前 PMC 取证 | 同上补丁(`nvrmLogPmcRegisters`) | 未构建；自研 NVRM 已独立实现 PMC 活体取证 |
 
 ## 8. 参考
 

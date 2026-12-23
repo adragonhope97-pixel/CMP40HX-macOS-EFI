@@ -54,7 +54,7 @@
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
 | 3. NVIDIA 内核驱动(NVRM 等) | ✅ **stage1 自研驱动已加载(2026-12-23)** | `com.cmp40hx.nvrm (0.1.0)` 实例化 `CMP40HXNVRM`,`NVRM,verdict = PMC_ALIVE`;探针 `com.cmp40hx.skeleton.accelerator (0.4.3)` 模块已加载(PCI 设备由 NVRM 接管),`CMP40HX,verdict = GPU_ALIVE`。历史 NullMoth 2.6.5 四组件于 11-01 实测加载,11-28 后受系统签名政策拦截 |
-| 3b. RM 设备门禁 | ❌ **未通过 / 新证据待复验** | NullMoth 路径 `rm_is_supported_device -> 0xf` —— **0xF = `NV_ERR_GPU_IS_LOST`,不是"不支持"**([11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md));但 12-23 自研驱动实测 `PMC_BOOT_0/42` 读出正常硅片值,证明卡在 macOS 下**并非整体不应答寄存器**,故「显示寄存器读杀卡」假设需定向复验 |
+| 3b. RM 设备门禁 | 🔬 **主线进行中（单点受控实验待跑）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；12-23 自研驱动实测 `PMC_BOOT_0/42` 活体 + TU106 HAL 匹配，**二进制取证已坐实 NullMoth 4 处读 `BAR0+0x616330` PDISP 显示寄存器**；唯一未决变量是「该读是否杀卡」，由 NVRM v0.2.0 `-cmpprobedisp` 受控实验判定，详见 [16 号 3b 主线计划](Docs/research/16-RM-GATE-3B-PLAN.md) |
 | 4. GSP 固件加载 | ❌ NOT TESTED | 依赖 RM 路径 |
 | 5. GPU 初始化 | ❌ NOT TESTED | 依赖层 4 |
 | 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;Metal 仅枚举到 P630,CMP 40HX 未出现(stage1 预期) |
@@ -439,7 +439,39 @@ L7 显示输出            : 核显 P630 输出正常（Metal 3 / 1536MB / 2560�
 
 - **已证实**:卡在 macOS 下 PMC 寄存器活体应答正常,并非整体 `GPU_IS_LOST`;核显加速为 EFI 层问题且已修复。
 - **未证实**:NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。
-- **下一步建议**:① 把 `-cmpprobedisp` 受控显示寄存器测试移入 NVRM 侧,直接检验 21.5 假设;② 构建并实机验证 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`;③ 平台层遗留项(音频 / USB 映射 / Lilu 顺序 / OpenCore 来源)。
+- **下一步建议**:① 已把 `-cmpprobedisp` 移入自研 NVRM v0.2.0（见 [二十三、3b 主线](#二十三3b-rm-设备门禁主线2026-12-23-启动)）；② 按实验结果决定是否构建 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`；③ 平台层遗留项(音频 / USB 映射 / Lilu 顺序 / OpenCore 来源)。
+
+---
+
+## 二十三、3b RM 设备门禁主线（2026-12-23 启动）
+
+**完整实验计划与二进制取证**：[Docs/research/16-RM-GATE-3B-PLAN.md](Docs/research/16-RM-GATE-3B-PLAN.md) · **实验驱动**：[Tools/CMP40HX-NVRM/README.md](Tools/CMP40HX-NVRM/README.md)
+
+### 23.1 收敛结论
+
+12-23 的活体基线（`PCI command=0x6`、`PMCSR=0x8` D0、`PMC_BOOT_0=0x165F0001`、`PMC_BOOT_42=0x166A0000`、`arch=0x16 / impl=0x6`）已排除 H1（内存解码未开）、H2（D3hot），并证明 TU106 HAL 匹配。RM 门禁 `osapi.c:3221` 不查 PCI ID 表，故「不支持 CMP」彻底证伪；11-01 的 `0xF` 必由 NullMoth 做过、而自研 NVRM 没做的某个动作引起。
+
+### 23.2 二进制级静态取证（L3，本轮新增）
+
+对官方 2.6.5 `NVRM.kext`（SHA `51621ea4…`）反汇编，在 `__TEXT` 中定位到 5 处 `0x00616330`（PDISP vline, head 0）：
+
+| 符号 | 函数内偏移 | 说明 |
+|---|---|---|
+| `NVRM::measureBootRaster()` | `+0x160` / `+0x16e` / `+0x245` | 3 处直接读 `BAR0 + 0x616330` |
+| `NVRM::headWatch(void *)` | `+0x174` | 1 处直接读 `BAR0 + 0x616330` |
+| `_kdispReadRgLineCountAndFrameCount_v03_00_KERNEL` | `+0x37` | RM 核心计算 `0x616330` |
+
+CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正是 `0001-headless-3d-skip-raster.patch` 试图跳过的两个函数。
+
+### 23.3 单点实验与判据
+
+自研 `NVRM.kext v0.2.0` 新增默认关闭的 `-cmpprobedisp`：读 `PMC_BOOT_0` → 读 `BAR0+0x616330` → 等 100ms → 复测 `PMC_BOOT_0/42`，结果写入 `NVRM,disp-test` / `NVRM,disp-read-kills-card`，审计脚本已同步输出该行。
+
+- `disp-read-kills-card = true` → **显示寄存器读杀卡坐实**，进入补丁构建与签名政策复验；
+- `= false` → 排除显示寄存器，转向 RM 自身路径 / 签名政策 / 时序；
+- 若触发 panic → 恢复模式 `nvram -d boot-args` 回滚，同样按分支 A 处理。
+
+> 风险与回滚：该寄存器读理论上可能触发总线错误或 panic，故默认关闭，且实验后必须立即移除 `-cmpprobedisp`。
 
 ---
 
