@@ -6,7 +6,7 @@
 
 ## 1. 一句话结论
 
-**RM 的设备准入检查不是"设备 ID 表",而是活体检查**:映射 BAR0 首页 → 读 `PMC_BOOT_0/1/42` 硅片寄存器 → 全 0xFFFFFFFF 即判 GPU_IS_LOST(0xF)并放弃。只要卡应答寄存器读,TU106 的 HAL 存在,门禁必过。
+**RM 的设备准入检查不是"设备 ID 表",而是活体检查**:映射 BAR0 首页 → 读 `PMC_BOOT_0/1/42` 硅片寄存器 → 全 0xFFFFFFFF 即判 GPU_IS_LOST(0xF)并放弃。只要卡应答寄存器读,TU106 的 HAL 存在,门禁必过。**2026-12-23 22:14 实机已坐实全 F 的机制(H7):内存解码未开时 BAR0 读即返回全 F,恢复解码后 PMC 立即复活**(见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) §9)。
 
 ## 2. 门禁函数完整语义(620.70.06,L3)
 
@@ -76,7 +76,7 @@ restricted lookup table: Kext com.nullmoth.NVRM v2.6.5 ...
 |------|------|------|
 | 卡是否应答 PMC 寄存器读(绕过 RM) | 自研探针 0.4.3 + 自研 `NVRM.kext 0.1.0` | ✅ **L4 已证实**：2026-12-23 `PMC_BOOT_0=0x165F0001`、`PMC_BOOT_42=0x166A0000`、`PMC_ALIVE` / `GPU_ALIVE`、`is-tu106 = true` |
 | 显示寄存器读是否杀卡(H9 / 21.5 假设) | 自研 `NVRM.kext v0.2.0` `-cmpprobedisp` | ❌ **已证伪（2026-12-23 21:55）**：`disp-reg-value = 0xbadf1301`，PMC 前后不变，`disp-read-kills-card = No`；见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) §8 |
-| 门禁读 PMC 时内存解码是否关闭(H7) | 自研 `NVRM.kext v0.3.0` `-cmpprobedecode` + `Tools/CMP40HX-disp-test.command` | 🔬 **待 1 次受控重启**；13 号补丁 `nvrmLogPmcRegisters` 注释指出 `osapi.c` 映射 BAR0 时不开内存解码，解码关闭时读全 F 被误判 `0xF` |
+| 门禁读 PMC 时内存解码是否关闭(H7) | 自研 `NVRM.kext v0.3.0` `-cmpprobedecode` + `Tools/CMP40HX-disp-test.command` | ✅ **L4 实机确认（2026-12-23 22:14）**：`cmd 0x6→0x4` 时 `PMC_BOOT_0/42 = 0xFFFFFFFF/0xFFFFFFFF`，恢复 `cmd=0x6` 后 `0x165F0001 / 0x166A0000`，`NVRM,decode-off-explains-allF = Yes`；见 [16 号计划](research/16-RM-GATE-3B-PLAN.md) §9 |
 | headless 0302 跳过门禁前显示读 | 自研 NVRM 补丁 `0001-headless-3d-skip-raster`(已入源码树) | 未构建；上游 v3.1 无同类修复 |
 | 门禁前 PMC 取证 | 同上补丁(`nvrmLogPmcRegisters`) | 未构建；自研 NVRM 已独立实现 PMC 活体取证 |
 

@@ -1,6 +1,6 @@
 # 16. RM 设备门禁（3b）主线计划：从「0xF 归因」到单点受控实验
 
-> 状态：**分支 B 已定案（21:55 实机：H9 单次显示寄存器读杀卡被证伪）；主线转向 H7**
+> 状态：**H7 已由 22:14 实机确认（`decode-off-explains-allF = Yes`）；3b 根因定案，进入修复落地阶段**
 > 日期：2026-12-23
 > 关联：`11-RM-GATE-CORRECTION.md`、`Docs/RM-DEVICE-ADMISSION.md`、
 > `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch`、`Tools/CMP40HX-NVRM/README.md`
@@ -173,10 +173,7 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
 
 ### 8.2 下一步（按投入产出排序）
 
-1. **复验 H7 机制（低成本，1 次受控重启）**：在自研 NVRM v0.3.0 加默认关闭的
-   `-cmpprobedecode` 开关——先临时清 `PCI command` bit1（内存解码），读 `PMC_BOOT_0/42`，
-   立即恢复 `cmd=0x6`，再读一次，发布 `NVRM,decode-off-pmc` 与
-   `NVRM,decode-off-explains-allF`。若解码关闭时读数为全 F、恢复后复活，则 H7 由 L3 升为 L4 实机证据。
+1. ~~**复验 H7 机制（低成本，1 次受控重启）**~~ → **已完成，见 §9**：22:14 实机 `decode-off-explains-allF = Yes`，H7 由 L3 升为 L4 实机证据。
 2. **让 NullMoth 的 RM 真正跑起来（L4→L3b 闭环的前提）**：11-28 起 `/L/E` 的 ad-hoc
    kext 被 `invalid codeful kernel extension` 政策拦截；自研 kext 走 OC 注入可加载，但
    NullMoth NVRM 二进制缺 `__DATA,__kmod_info` 段（15 号 A4），不能简单照搬。
@@ -184,3 +181,35 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
    或在自研驱动侧继续沿 RM 准入等价检查推进。
 3. **重新排序其余假设**：H3（上电稳定期，已被 12s 轮询部分覆盖）、H5（ASPM/L1 子状态，
    长时间负载下链路掉）、H6（矿卡 BIOS 上电序列）仍在待验队列；H1/H2/H9 已排除或证伪。
+
+## 9. 实机结果（2026-12-23 22:14，H7 确认，3b 根因定案）
+
+审计日志：`Logs/CMP40HX-audit-20261223-221457.log`（本机原件
+`~/Desktop/40hx_driver/CMP40HX-audit-20261223-221457.log`）。`nvram boot-args` 确认
+`-cmpprobedecode` 已注入，`com.cmp40hx.nvrm (0.3.0)` 加载并实例化：
+
+| 属性 | 实测值 | 含义 |
+|---|---|---|
+| `NVRM,decode-test` | `ran (-cmpprobedecode)` | 实验命中 |
+| `NVRM,decode-off-cmd` / `NVRM,decode-restored-cmd` | `4` / `6` | 清/复 PCI command bit1（内存解码） |
+| `NVRM,decode-off-pmc0` / `NVRM,decode-off-pmc42` | `18446744073709551615` (`0xFFFFFFFFFFFFFFFF`，低 32 位 `0xFFFFFFFF`) | **解码关闭 → BAR0 读全 F** |
+| `NVRM,decode-restored-pmc0` / `NVRM,decode-restored-pmc42` | `375390369` (`0x165F0001`) / `376049664` (`0x166A0000`) | **解码恢复 → PMC 立即复活** |
+| `NVRM,decode-off-explains-allF` | **`Yes`** | **H7 由 L3 升为 L4 实机证据** |
+| `NVRM,verdict` / `CMP40HX,verdict` | `PMC_ALIVE` / `GPU_ALIVE` | 卡存活，无 panic，无 `fallen off the bus` |
+
+**判定：H7 成立。** 11-01 日志中的 `fallen off the bus` + `rm_is_supported_device -> 0xf`
+可由「`osapi.c` 映射 BAR0 时内存解码未开 → BAR 读全 F → 门禁误判 GPU_IS_LOST」完整解释，
+**不依赖显示寄存器读、也不需要卡物理损坏**。这直接命中
+`Tools/nvrm-patch/0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 在
+`rm_is_supported_device()` 之前 `setMemoryEnable(true)` 的修复点。
+
+### 9.1 下一步（进入修复落地）
+
+1. **构建/部署带 H7 修复的 NullMoth NVRM**：以 `0001-headless-3d-skip-raster.patch`
+   为基础（门禁前确保内存解码 + headless 0302 跳过 `measureBootRaster()`/`headWatch()`），
+   并补齐 `__DATA,__kmod_info` 段 + `_kmod_info` 符号以走 OC 注入路径。
+2. **突破签名政策**：11-28 起 `/L/E` 的 ad-hoc kext 被 `invalid codeful kernel extension`
+   拦截（发生在 RM 门禁之前）；需验证 OC 注入的已构建 NullMoth 四件套能否绕过该拦截。
+3. **闭环验证**：NullMoth 加载后跑七层审计，目标 `L3b PASS`（无 `0xf`）→ `L4 GSP` → `L5/L6`。
+4. **回滚实验开关**：实验已完成，`Tools/CMP40HX-disp-test.command clear` 移除
+   `-cmpprobedecode`（重启后 ESP 若卸载，需管理员密码挂载 ESP）。

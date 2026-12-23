@@ -9,7 +9,7 @@
 |------|------|--------|------|
 | **v0.1.0（实机已验收）** | 认领设备 → 内存解码/总线主控 → 拉回 D0 → 映射 BAR0/BAR1 → 轮询 PMC（BOOT_0/1/42，~12s）→ 解码 TU106 HAL → IORegistry/日志上报 | **L3** | ✅ 2026-12-23 20:58 审计：`com.cmp40hx.nvrm (0.1.0)`、`NVRM,verdict=PMC_ALIVE`、`CMP40HX,verdict=GPU_ALIVE`、`is-tu106=true` |
 | v0.2.0（已实机 21:55） | 新增 3b 受控实验开关 `-cmpprobedisp`（默认关闭）：复现 NullMoth 对 `BAR0+0x616330` 的显示寄存器读，前后对照 PMC | **L3b** | 实机 `NVRM,disp-read-kills-card = No`，`disp-reg-value = 0xbadf1301`，PMC 前后不变 → H9 单次读杀卡证伪 |
-| **v0.3.0（本版，待实机）** | 新增默认关闭的 `-cmpprobedecode`（H7 实验）：临时关闭内存解码读 PMC_BOOT_0/42，恢复解码后复测，验证「解码未开时 BAR 读全 F 被 RM 误判为 GPU_IS_LOST」 | **L3b** | 显式加 `-cmpprobedecode` 重启后：`NVRM,decode-test = ran`、`NVRM,decode-off-explains-allF = Yes/No`；不加参数时与 v0.2.0 行为一致 |
+| **v0.3.0（本版，实机已验收）** | 新增默认关闭的 `-cmpprobedecode`（H7 实验）：临时关闭内存解码读 PMC_BOOT_0/42，恢复解码后复测，验证「解码未开时 BAR 读全 F 被 RM 误判为 GPU_IS_LOST」 | **L3b / L4** | 2026-12-23 22:14 实机：`com.cmp40hx.nvrm (0.3.0)`，`NVRM,decode-test = ran (-cmpprobedecode)`，`decode-off-cmd = 4`、`decode-off-pmc0/42 = 0xFFFFFFFF`、`decode-restored-cmd = 6`、`decode-restored-pmc0/42 = 0x165F0001/0x166A0000`、`NVRM,decode-off-explains-allF = Yes` → **H7 确认** |
 | v0.3 | GSP 固件包定位/校验（tu10x），准备 DMA/PCIe 上传路径 | L4 | `NVRM: gsp fw found/verified` |
 | v0.4 | RM 初始化序列最小子集（init_rm / hal） | L5 | RM init 日志；仍不碰显示 |
 | v0.5+ | IOAccelerator / 队列 —— 通向 L6 Metal | L6 | 视前面结果而定 |
@@ -95,7 +95,7 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"       # 七层表：L3 应�
 实机结果：`NVRM,disp-reg-value = 0xbadf1301`、PMC 读前读后均 `0x165F0001`/`0x166A0000`、
 `NVRM,disp-read-kills-card = No` → **单次显示寄存器读杀卡不成立**，转向 H7。
 
-### H7：`-cmpprobedecode`（v0.3.0 新增，待实机）
+### H7：`-cmpprobedecode`（2026-12-23 22:14 已实机，确认）
 
 `0001-headless-3d-skip-raster.patch` 的 `nvrmLogPmcRegisters()` 指出：
 `osapi.c` 映射 BAR0 时不开内存解码，`go(2)` 要到 pass 1 之后才开；解码关闭时 BAR 读
@@ -118,8 +118,10 @@ ioreg -l -w0 | grep -iE '"NVRM,(decode-|pmc-)'
 bash "/Volumes/系统/CMP40HX-disp-test.command" clear
 ```
 
-判据：`NVRM,decode-off-explains-allF = Yes` 表示关解码时 `BOOT_0/42` 全 F、恢复后复活
-→ **H7 由 L3 升为 L4 实机证据**，直接对应 `0001-headless-3d-skip-raster.patch` 的修复点。
+判据与实机结果（22:14）：`NVRM,decode-off-explains-allF = Yes` —— `decode-off-cmd = 4` 时
+`decode-off-pmc0/42 = 0xFFFFFFFF/0xFFFFFFFF`，`decode-restored-cmd = 6` 时
+`decode-restored-pmc0/42 = 0x165F0001/0x166A0000` → **H7 由 L3 升为 L4 实机证据**，
+直接对应 `0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 的修复点。
 
 风险：两个开关默认关闭；`decode` 会短暂关闭内存解码并立即恢复，理论上可能触发总线错误。
 若无法正常进系统，在恢复模式终端编辑 ESP `config.plist` 的
