@@ -276,7 +276,25 @@ H7 同时也是「为什么不需要卡物理损坏就能解释 0xF」的最简�
 修正后的 `BOOT_42` HAL 解码与 `620.70.06` 门禁五步判定在真实硬件上一致通过
 （且不再出现旧版从 `BOOT_0` 解出 impl=5 的口径偏差）。
 
-**23:34 对照实验已开启**：`-cmpprobedecodegate` 已写入 ESP `config.plist`
-（备份 `~/Desktop/CMP40HX-config-before--cmpprobedecodegate-20261223-233424.plist`），
-待重启验证 `NVRM,rm-gate-off-status = 15 (0xF)` → `NVRM,rm-gate-on-status = 0`、
-`NVRM,rm-gate-h7-reproduced = Yes`；完成后 `CMP40HX-disp-test.command clear` 并重启。
+**23:39 对照实验实机闭环（`-cmpprobedecodegate`）**：审计日志
+`Logs/CMP40HX-audit-20261223-233942.log`。v0.4.0 在关解码与恢复解码两种状态下
+各跑一次等价门禁：
+
+| 属性 | 实测值 | 含义 |
+|---|---|---|
+| `NVRM,rm-gate-decode-test` | `ran (-cmpprobedecodegate)` | 对照实验命中 |
+| `NVRM,rm-gate-off-status` | `15` (`0xF`) | **解码关闭 → `NV_ERR_GPU_IS_LOST`，与 11-01 日志一致** |
+| `NVRM,rm-gate-off-pmc0/42` | `0xFFFFFFFFFFFFFFFF` / `0xFFFFFFFFFFFFFFFF` | 解码关闭 → BAR0 读全 F |
+| `NVRM,rm-gate-on-status` | `0` | **解码恢复 → `NV_OK`** |
+| `NVRM,rm-gate-on-pmc0/42` | `375390369` (`0x165F0001`) / `376049664` (`0x166A0000`) | 解码恢复 → PMC 复活 |
+| `NVRM,rm-gate-h7-reproduced` | **`Yes`** | **11-01 的 0xF 与 H7 修复对照在自研侧完整复现** |
+| `NVRM,rm-gate` / `rm-gate-status` | `NV_OK` / `0` | 正常启动状态下等价门禁 PASS |
+
+七层审计 `L3 PASS`、`L3b PASS（RM 等价门禁 NV_OK，自研驱动源码等价计算，非真实 RM 日志）`，
+`L1/L2/L7 PASS`、`L4/L5/L6 NOT TESTED`。**3b 主线闭环**：根因 H7 已从 L3 升为 L4 实机证据，
+并在自研驱动侧用等价门禁完整复现 `0xF → NV_OK`。`L4 GSP` 起仍需真实 RM 栈（上游 17.4MB
+kext 的 OC 注入受阻见 §9.2）。
+
+23:40 已执行 `CMP40HX-disp-test.command clear` 移除 `-cmpprobedecodegate`
+（备份 `~/Desktop/CMP40HX-config-before--cmpprobedecodegate-20261223-234005.plist`），
+ESP `config.plist` boot-args 已恢复干净，下次重启刷新 NVRAM。
