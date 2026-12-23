@@ -384,7 +384,29 @@ IORegistry 中 `NVRM=0`、`CMP40HXAccelerator=1`（探针实例化）。原因�
 `rm_is_supported_device` 状态码 / `stage` / `go2-result` / `passdone`），
 不再依赖日志通道。重建链接 SHA
 `ad614790146cf866193382828902b8e20339279039bec2e95c4e6373216896cb`，
-三处一致、三遍核查通过，待重启读取精确失败点。
+  三处一致、三遍核查通过，待重启读取精确失败点。
+
+### 10.5 2026-12-24 07:42 实机：真实 RM 门禁 PASS（L3b 闭环），L4 卡在固件版本目录
+
+`Logs/CMP40HX-audit-20261224-072547.log` 与 `ioreg -r -c NVRM -l -w0` 给出决定性证据：
+
+| 属性 | 实测值 | 含义 |
+|---|---|---|
+| `nvrm-diag-cmd` | `0` | 门禁前 PCI command 内存解码关闭（H7 条件首次在真实 RM 栈上观测到） |
+| `nvrm-diag-decode-fixed` | `Yes` | `0001` 的 `setMemoryEnable(true)` 生效 |
+| `nvrm-diag-pmc0 / pmc42` | `0x165F0001` / `0x166A0000` | 解码恢复后 PMC 活体 |
+| **`nvrm-diag-gate-status`** | **`0` (`NV_OK`)** | **真实 `rm_is_supported_device()` 通过，不再 0xF** |
+| `nvrm-diag-passdone` | `1` | `rm_init_rm` + 私有状态 + GSP 固件请求完成 |
+| `nvrm-diag-stage` | `rm_init_adapter` | Pass 2 失败点 |
+| `nvrm-diag-go2-result` | `0xe00002bc` (`kIOReturnError`) | `rm_init_adapter()` 返回 NV_FALSE |
+
+**L4 根因**：`kexts/NVRM/os-xnu2.cpp:31,36` 硬编码
+`/Library/NullMoth/nvfw/nvidia/620.70.06/`（回退 `/usr/share/nvfw/nvidia/620.70.06/`），
+而本机 `/Library/NullMoth/nvfw/nvidia/` 只有 `615.78.08/`（NullMoth 2.6.5 随包固件），
+`nv_get_firmware()` 的 `vnode_open` 返回 ENOENT → `RmFetchGspRmImages: No firmware image found`
+→ `rm_init_adapter` 失败。上游注释要求「GSP firmware must be the exact release the RM was built
+from」，需补齐 620.70.06 的 `gsp_tu10x.bin` / `ucodes_tu10x.bin`（来源：NVIDIA Linux 驱动
+620.70.06 `.run` 的 `firmware/` 目录）。
 
 ### 10.6 后续路径（待决策）
 
