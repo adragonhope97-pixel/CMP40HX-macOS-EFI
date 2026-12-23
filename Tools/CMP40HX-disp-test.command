@@ -13,12 +13,29 @@
 set -u
 FLAG="-cmpprobedisp"
 GUID="7C436110-AB2A-4BBB-A880-FE41995C9F82"
-CFG="/Volumes/EFI/EFI/OC/config.plist"
+VOLROOT="/Volumes"
 PB="/usr/libexec/PlistBuddy"
 KEY=":NVRAM:Add:${GUID}:boot-args"
 
-[ -f "$CFG" ] || { echo "找不到 ESP 配置: ${CFG}（先挂上 ESP）"; exit 1; }
-[ -w "$CFG" ] || { echo "无写权限: ${CFG}，请以管理员权限挂载 ESP"; exit 1; }
+find_cfg() {
+  local dev out name vol
+  for dev in $(diskutil list | awk '/EFI/ {for(i=1;i<=NF;i++) if($i ~ /^disk[0-9]+s[0-9]+$/) print $i}'); do
+    if [ -f "$VOLROOT/EFI/EFI/OC/config.plist" ]; then echo "$VOLROOT/EFI/EFI/OC/config.plist"; return 0; fi
+    out="$(diskutil mount "$dev" 2>/dev/null || sudo diskutil mount "$dev" 2>/dev/null || true)"
+    name="$(printf '%s\n' "$out" | sed -n 's/^Volume \(.*\) on .* mounted$/\1/p')"
+    for vol in ${name:+"$VOLROOT/$name"} "$VOLROOT/EFI"; do
+      if [ -f "$vol/EFI/OC/config.plist" ]; then echo "$vol/EFI/OC/config.plist"; return 0; fi
+    done
+  done
+  return 1
+}
+
+if [ -f "$VOLROOT/EFI/EFI/OC/config.plist" ]; then
+  CFG="$VOLROOT/EFI/EFI/OC/config.plist"
+else
+  CFG="$(find_cfg)" || { echo "找不到带 OpenCore 的 ESP 配置（需要管理员密码挂载 ESP）"; exit 1; }
+fi
+[ -w "$CFG" ] || { echo "无写权限: ${CFG}，请确认 ESP 以读写方式挂载"; exit 1; }
 
 CUR="$($PB -c "Print ${KEY}" "$CFG" 2>/dev/null)"
 if [ -z "$CUR" ]; then
