@@ -298,3 +298,45 @@ kext 的 OC 注入受阻见 §9.2）。
 23:40 已执行 `CMP40HX-disp-test.command clear` 移除 `-cmpprobedecodegate`
 （备份 `~/Desktop/CMP40HX-config-before--cmpprobedecodegate-20261223-234005.plist`），
 ESP `config.plist` boot-args 已恢复干净，下次重启刷新 NVRAM。
+
+## 10. 真实 NullMoth RM 栈进内核（L4+ 新主线，障碍分析）
+
+3b 等价门禁闭环后，剩余阻断是把真实 RM 栈送进内核。现有两条路径的障碍取证：
+
+### 10.1 OC `Kernel->Add` 注入 17.4MB 上游 kext 受阻（源码级定位）
+
+对照 `acidanthera/OpenCorePkg` master 的 `Library/OcAppleKernelLib/PrelinkedContext.c`
+`PrelinkedInjectKext()`：
+
+```c
+ExecutableSize = MachoExpandImage (&ExecutableContext, &Context->Prelinked[KextOffset],
+                   Context->PrelinkedAllocSize - KextOffset, TRUE, &FileOffset);
+if (... || (NewPrelinkedSize > Context->PrelinkedAllocSize) || (ExecutableSize == 0))
+  return EFI_BUFFER_TOO_SMALL;
+Result = KextFindKmodAddress (&ExecutableContext, LoadAddressOffset, ExecutableSize, &KmodAddress);
+```
+
+- 注入前会把 kext Mach-O **展开**到预链接缓冲区；17.4MB 上游 kext 展开后约 16MB
+  （`__TEXT.vmsize 0xe22000` + `__DATA.vmsize 0x14c000`），而自研 kext 仅 57KB。
+- 若缓冲区余量不足，`EFI_BUFFER_TOO_SMALL` 会**静默跳过**（无用户态日志）。
+- 本机 `OpenCore.efi` 为定制 RELEASE 构建（15:54 更新后 626,688 B；旧版记录为
+  `61ed3a88…` 1401 定制），`Misc->Debug->Target=3` 且已创建 `EFI/OC/Logs` 但**无日志落盘**，
+  无法直接看到 `OCAK:` 诊断。需要临时换用官方同版本 DEBUG `OpenCore.efi` 抓日志。
+
+已排除：bundle ID 冲突、AppleDouble/xattr、ad-hoc 签名、`__kmod_info` 段与
+`_kmod_info` 符号、`start/stop` 指针、`nm -u` 未解析符号、`Kernel->Add[9]` 条目。
+
+### 10.2 `/L/E` 2.6.5 四件套被签名政策拦截
+
+`/Library/Extensions/NVRM.kext`（ad-hoc，SHA 与官方 2.6.5 tarball 一致）11-01 曾成功加载；
+11-28 起 `kernelmanagerd` 报 `invalid codeful kernel extension` /
+`Authenticating extension failed: Bad code signature` 并循环重试。本机 SIP 全开
+（`csr-active-config = 0`），属系统策略变化，与 OC 注入路径独立。
+
+### 10.3 后续路径（待决策）
+
+| 路径 | 做法 | 代价 / 风险 |
+|---|---|---|
+| A. DEBUG OpenCore 抓日志 | 临时替换官方同版本 DEBUG `OpenCore.efi` → 重启读 `EFI/OC/Logs` 的 `OCAK:` 诊断 → 换回原版 | 不动 SIP、可一键还原；需下载 DEBUG 包与一次重启 |
+| B. 放行 `/L/E` | 恢复模式降 SIP + `amfi_get_out_of_my_way=1`，让 2.6.5 四件套恢复 11-01 加载状态 | 改变系统安全态势，需用户明确同意 |
+| C. 瘦身上游 kext | 裁剪 4 个非 Turing 内嵌 shader blobs，把 17.4MB 降到缓冲区可接受范围 | 工程量大，可能破坏 RM 固件加载 |
