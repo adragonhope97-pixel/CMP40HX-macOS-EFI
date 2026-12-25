@@ -4,7 +4,9 @@
 
 **👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁审查(以 15 号报告为准:137 项 / 19 处修复;14 号报告为早期 118 项 / 13 处口径)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
 
-**✅ 最新实机验收:EFI v1.2-LOCAL-VERIFIED(2026-12-23)** —— 本机 stage1 闭环:`GPU_ALIVE` / `PMC_ALIVE`,探针 0.4.3 与自研 NVRM 0.1.0 均已加载;**核显加速问题归类为 EFI 层并已修复**。→ [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
+**🚀 最新实机进展(2026-12-25 16:42):真实 RM 栈 L4 GSP-RM 启动 PASS + L5 GPU 初始化 PASS** —— 上游 `87e524ab` + `620.70.06` 经 `0001`–`0005` 补丁链构建（去 Intel CET external thunk、H7 解码修复、全新 ID `com.cmp40hx.nvrm7`、`IOProbeScore=60000`、620.70.06 同版本 GSP 固件），实测 `nvrm-diag-gate-status = 0`、`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic；L6 待同版本四件套与用户态。→ [16 号计划 §10.8](Docs/research/16-RM-GATE-3B-PLAN.md) · [补丁链说明](Tools/nvrm-patch/README.md) · [审计日志](Logs/CMP40HX-audit-20261225-164256.log)
+
+**✅ 已验收稳定基线:EFI v1.2-LOCAL-VERIFIED(2026-12-23)** —— 本机 stage1 闭环:`GPU_ALIVE` / `PMC_ALIVE`,探针 0.4.3 与自研 NVRM 0.1.0 均已加载;**核显加速问题归类为 EFI 层并已修复**。→ [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
 
 **🧪 历史版本:EFI v1.1-beta-UNTESTED(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
 
@@ -14,7 +16,7 @@
 
 ---
 
-简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究
+简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究 · 二十三 3b RM 门禁主线（[§23.6 最新突破](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass)）
 
 > 本 README 即项目完整文档(开发过程 / 规则 / 技术决策 / Bug / 测试 / 隐私审计全部内联)。
 > 硬件明细单独成页:[HARDWARE.md](HARDWARE.md)。PCI 路径复核方法:[Docs/pci-path-verification.md](Docs/pci-path-verification.md)。
@@ -53,11 +55,11 @@
 |------|------|------|
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
-| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **stage1 自研驱动已加载(2026-12-23)** | `com.cmp40hx.nvrm (0.1.0)` 实例化 `CMP40HXNVRM`,`NVRM,verdict = PMC_ALIVE`;探针 `com.cmp40hx.skeleton.accelerator (0.4.3)` 模块已加载(PCI 设备由 NVRM 接管),`CMP40HX,verdict = GPU_ALIVE`。历史 NullMoth 2.6.5 四组件于 11-01 实测加载,11-28 后受系统签名政策拦截 |
-| 3b. RM 设备门禁 | ✅ **3b 闭环：等价门禁 PASS + 0xF→0x0 对照复现（2026-12-23 23:39，自研 v0.4.0；不等同真实 RM）** | NullMoth `rm_is_supported_device -> 0xf` = `NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）；H9 证伪；自研侧按 `620.70.06` 逐行实现等价门禁（修正 `decodeHAL()` 从 `PMC_BOOT_42` 解 arch/impl），`com.cmp40hx.nvrm (0.4.0)` 实机 `NVRM,rm-gate = NV_OK`、`arch = 0x16`、`impl = 6`、`PMC_ALIVE`；`-cmpprobedecodegate` 对照实测 `off-status = 15 (0xF)` → `on-status = 0 (NV_OK)`、`rm-gate-h7-reproduced = Yes`，完整复现 11-01 与 H7 修复。**真实 RM 栈亦已闭环**：2026-12-24 07:42 H7 修复版 `com.cmp40hx.nvrm7 (0.1)` 实测 `nvrm-diag-cmd = 0` → `decode-fixed = Yes` → `PMC_BOOT_0/42 = 0x165F0001/0x166A0000` → **`nvrm-diag-gate-status = 0 (NV_OK)`**、`passdone = 1`，真实 `rm_is_supported_device()` 不再返回 0xF；12-25 16:06 补齐 620.70.06 固件后触发 Intel CET external thunk（`___x86_return_thunk`）NX fault；`0003-drop-cet-thunk.patch` 覆盖 `-fcf-protection=none -mfunction-return=keep` 根治，**16:42 实机 L4 GSP-RM 启动 PASS、L5 GPU 初始化 PASS**：`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic；L6 待同版本四件套与用户态，见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md) §10.5–10.9 与 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md) |
-| 4. GSP 固件加载 | ❌ NOT TESTED | 依赖 RM 路径 |
-| 5. GPU 初始化 | ❌ NOT TESTED | 依赖层 4 |
-| 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 依赖层 5;Metal 仅枚举到 P630,CMP 40HX 未出现(stage1 预期) |
+| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **真实 RM 栈已加载(2026-12-25 16:42)** | 当前 ESP 为 `com.cmp40hx.nvrm7 (0.1)`（SHA `e2c7a02f…`，上游 `87e524ab` + `620.70.06` 构建，经 OC 注入）；探针 `0.4.3` 模块已加载（PCI 由 NVRM 接管）。已验收稳定基线为自研 `com.cmp40hx.nvrm (0.4.0)`（`PMC_ALIVE` / `GPU_ALIVE` / `NVRM,rm-gate = NV_OK`），备份在 U 盘 `EFI-die` |
+| 3b. RM 设备门禁 | ✅ **真实 RM 门禁 PASS（`NV_OK`）** | 根因 H7：解码关闭时 BAR 读全 F 被误判 `0xF = NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）。真实 RM `nvrm-diag-cmd = 0` → `decode-fixed = Yes` → `PMC_BOOT_0/42 = 0x165F0001/0x166A0000` → **`nvrm-diag-gate-status = 0`**；自研 v0.4.0 等价门禁亦 `0xF → 0x0` 双向复现。详见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass) 与 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md) |
+| 4. GSP 固件加载 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 固件（`gsp_tu10x.bin` `92af243e…`）+ `0003-drop-cet-thunk.patch` 去除 Intel CET external thunk；`nvrm-diag-stage = pass2-ok`，`rm_init_adapter()` 成功，无 panic |
+| 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`nvrm-boot-hold = display PARTIAL`（headless 无物理屏属预期）、`NVRMDisplay` nub 已 registered/matched/active、系统识别 `VRAM (Total): 8 GB` |
+| 6. Metal / Vulkan / OpenCL 计算 | ❌ NOT TESTED | 待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC`（v3.1 素材已备齐）与 `NVMTLDriver.bundle` 用户态；目前 Metal 仅枚举到 P630 |
 | 7. 显示输出 | ✅ 核显正常(**EFI 问题已修复**) | 本卡无显示接口;P630 以完整加速帧缓冲负责显示(2560×1440@60,Metal 3,动态 VRAM 1536MB),详见下文「BUG-P630-001」 |
 
 ### 4.2 设备匹配链(源码级结论)
@@ -131,7 +133,7 @@
 4. OpenCL 在 NullMoth 功能范围内,但 CMP 40HX 上尚未实测;支持程度取决于驱动初始化结果。
 5. 公开版不含任何序列号类身份数据——这是隐私剥离的结果,不是疏漏。
 
-### 实机状态速览（2026-12-23 更新，作者机器实测）
+### 实机状态速览（2026-12-25 16:42 更新，作者机器实测）
 
 | 项目 | 状态 | 等级 |
 |------|------|------|
@@ -141,11 +143,11 @@
 | PCIe 链路 | ✅ Gen1 ×4（设备原生上限，实测） | L4 |
 | **核显图形加速（EFI 层）** | ✅ **已修复**（移除 `-igfxvesa`；P630 Metal 3 / 动态 VRAM 1536MB / 2560×1440@60） | L4 复验 2026-12-23；[BUG-P630-001 FIXED](#十五bug-记录完整表) |
 | NullMoth 驱动安装(官方 2.6.5 包) | ✅ install.sh 全流程成功(预检/完整性/备份/安装) | L4（2026-11-01） |
-| NullMoth 四组件加载 | ⚠️ 11-01 曾四组件全加载；11-28 后受系统 `invalid codeful` 签名政策拦截 | L4（历史证据保留） |
-| **自研 stage1 驱动（新）** | ✅ `NVRM 0.1.0` 已实例化 + 探针 `0.4.3` 模块已加载；`NVRM,verdict = PMC_ALIVE`、`CMP40HX,verdict = GPU_ALIVE`、`is-tu106 = Yes` | L4（2026-12-23 20:58 审计） |
-| **RM 设备门禁** | ❌ **未通过(归因已纠正,待新证据复验)** | L4 日志 + L3 源码 —— `0xF = NV_ERR_GPU_IS_LOST`,非"不支持";12-23 实测 PMC 应答正常,卡并非整体掉线([11 号](Docs/research/11-RM-GATE-CORRECTION.md)) |
-| GSP 加载 / GPU 初始化 | ⏳ NOT TESTED | — |
-| Metal 枚举 / 计算 | ⏳ NOT TESTED（Metal 仅枚举到 P630） | — |
+| NullMoth 四组件加载 | ⚠️ 11-01 曾四组件全加载；11-28 后受系统 `invalid codeful` 签名政策拦截，故改走 OC 注入 | L4（历史证据保留） |
+| **真 RM 内核驱动（H7 版）** | ✅ `com.cmp40hx.nvrm7 (0.1)` 经 OC 注入加载并实例化（`IOProbeScore=60000`，SHA `e2c7a02f…`） | L4（2026-12-25 16:42） |
+| **RM 设备门禁（真实）** | ✅ **`nvrm-diag-gate-status = 0 (NV_OK)`**；H7 解码修复 `decode-fixed = Yes`、`PMC_BOOT_0/42 = 0x165F0001/0x166A0000` | L4（[16 号计划 §10.5](Docs/research/16-RM-GATE-3B-PLAN.md)） |
+| **GSP 固件加载 / GPU 初始化** | ✅ **`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`** | L4（[审计日志](Logs/CMP40HX-audit-20261225-164256.log)） |
+| Metal 枚举 / 计算 | ⏳ NOT TESTED（Metal 仅枚举到 P630；待同版本四件套与用户态） | — |
 
 ## 八、兼容性说明
 
@@ -158,7 +160,7 @@
 1. ~~核显图形加速未生效(桌面帧率低)~~ —— **已修复并划归 EFI 层问题**:根因是 `-igfxvesa` 强制 VESA,2026-11-01 移除,2026-12-23 L4 复验通过(P630 Metal 3 / 1536MB 动态 VRAM / 2560×1440@60)。与 CMP 40HX 驱动/RM 无关。
 2. 板载音频未适配(缺音频补丁组件)。
 3. USB 为通用映射,未做板级端口定制。
-4. NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截;当前实机改用自研 `NVRM 0.1.0` 完成 stage1 PMC 体检,**RM/GSP/Metal 仍 NOT TESTED**。
+4. ~~NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截，RM/GSP 未测~~ —— **已绕开并验证**：用全新 ID `com.cmp40hx.nvrm7` + 620.70.06 固件经 OC 注入，真实 RM 门禁与 GSP-RM 已通过（L4/L5 PASS）；**仅 L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED**（待同版本四件套与用户态）。
 
 完整记录见下文"Bug 记录"。
 
@@ -169,9 +171,9 @@
 | L1 静态检查 | plist 解析 / ocvalidate 零错误 / 语义审计 12 项 | ✅ 全部通过 |
 | L2 自动化测试 | 工具自测 26 项(含故障注入) | ✅ 26/26 |
 | L3 外部硬件证据 | Windows PCI 路径双证据 / NVIDIA 官方支持表 | ✅ 已归档 |
-| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / 名称显示 ✅ / **核显加速 ✅(EFI 层已修复)** / **自研 NVRM stage1 `PMC_ALIVE`+`GPU_ALIVE` ✅** / RM · GSP · Metal · 音频 · USB · 睡眠 ❌ NOT TESTED | 部分 |
+| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / 名称显示 ✅ / **核显加速 ✅(EFI 层已修复)** / **真实 RM 门禁 `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8GB VRAM ✅** / Metal · 音频 · USB · 睡眠 ❌ NOT TESTED | 部分（L1–L5 已通过） |
 
-**声明:L4 未完成项一律 NOT TESTED,不作为已解决宣称。**
+**声明:L4 未完成项（L6 Metal/Vulkan/OpenCL 与平台音频/USB/睡眠）一律 NOT TESTED,不作为已解决宣称。**
 
 ## 十一、开发过程(10 阶段,全部真实发生)
 
@@ -438,7 +440,7 @@ L7 显示输出            : 核显 P630 输出正常（Metal 3 / 1536MB / 2560�
 ### 22.3 结论边界与下一步
 
 - **已证实**:卡在 macOS 下 PMC 寄存器活体应答正常,并非整体 `GPU_IS_LOST`;核显加速为 EFI 层问题且已修复。
-- **未证实**:NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。
+- **未证实（2026-12-23 阶段结论）**:当时 NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。**2026-12-25 后续已突破真实 RM 门禁与 GSP-RM（L4/L5 PASS），见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass)**；L6 计算仍 NOT TESTED。
 - **下一步建议**:① H7 已实机确认（见 [二十三、3b 主线](#二十三3b-rm-设备门禁主线2026-12-23-启动)），以 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch` 为基础构建带 `setMemoryEnable(true)` 门禁前修复与 `__kmod_info` 段的 NullMoth NVRM；② 验证 OC 注入能否绕过 `invalid codeful kernel extension` 签名政策；③ 平台层遗留项(音频 / USB 映射 / Lilu 顺序 / OpenCore 来源)。
 
 ---
@@ -486,15 +488,33 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 
 这直接坐实 `rm_is_supported_device()` 读到全 F 的路径是「解码未开导致 BAR 读全 F」，而非卡掉线；`0001-headless-3d-skip-raster.patch` 中 `nvrmLogPmcRegisters()` 在门禁前 `setMemoryEnable(true)` 的修复点命中根因。
 
-**修复版已构建并部署（22:43，待重启验证 L3b）**：基于上游 `87e524ab` + `open-gpu-kernel-modules 620.70.06`，应用 `0001` 与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info`），RM 1121/1121、KMS 225/225、NVRM 链接 0 warnings。22:35 实机证明沿用 `com.nullmoth.NVRM` 会撞上 `/L/E` 同名 2.6.5 的 `invalid codeful` 受限查找表而整包不加载，故改用**全新等长 bundle ID `com.cmp40hx.nvrm7`**（Info.plist + `__kmod_info.name`），ad-hoc 签名后 SHA `4fa63ba5…f8fde8`；由 `Tools/CMP40HX-deploy-h7-nvrm.command` 部署至 ESP，经三遍核查（二进制一致性 / ESP 配置 / 补丁链）全部通过，一键回滚。构建与部署详见 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。
+**修复版构建起点（22:43）**：基于上游 `87e524ab` + `open-gpu-kernel-modules 620.70.06`，应用 `0001-headless-3d-skip-raster.patch` 与 `0002-oc-kmod-info.patch`（替换 clang 21 下不生成段的 `KMOD_EXPLICIT_DECL`，显式 `__DATA,__kmod_info` 196B + `_kmod_info`），并改用**全新等长 bundle ID `com.cmp40hx.nvrm7`**（Info.plist + `__kmod_info.name`）。早期把注入失败归因于 `com.nullmoth.NVRM` bundle ID 冲突，已在 23:05 换全新 ID 后仍不加载中被证伪；真正根因见 §23.6。完整补丁链与构建步骤见 [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。
 
 实验开关统一由 `Tools/CMP40HX-disp-test.command` 管理（`decode on/off`、`disp on/off`、`clear`、`status`；SIP 全开时自动改 ESP `config.plist` 的 boot-args，无需关 SIP；重启后 ESP 若卸载需管理员密码重新挂载）。`-cmpprobedecode` 已于 22:21 清除。详见 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md)。
+
+### 23.6 2026-12-24 ~ 12-25 真实 RM 栈突破与 L4/L5 PASS
+
+用官方 OpenCore 1.0.8 DEBUG `OpenCore.efi` + `Target=0x43` 抓到 ESP 根目录 OCAK 日志，逐步打通真实 RM 栈：
+
+| 时间 | 卡点 | 根因与修复 |
+|---|---|---|
+| 12-24 07:00 | OC 注入 17.4MB kext 失败 | `OCAK: Symbol ___x86_return_thunk has 0-value` + RIP-relative overflow → 加本地 stub（`0003` 初版） |
+| 12-24 07:10 | 注入成功但不实例化 | `IOProbeScore=1000` < 探针 `40000` → `0004-raise-io-probe-score.patch` 提到 `60000`，`NVRM=1`、探针 `0` |
+| 12-24 07:42 | **真实 RM 门禁 PASS** | `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → **`nvrm-diag-gate-status=0 (NV_OK)`**；H7 在真实 RM 上最终坐实 |
+| 12-24 07:53 | `rm_init_adapter` 失败 | `os-xnu2.cpp` 硬编码 `/Library/NullMoth/nvfw/nvidia/620.70.06/`，本机仅 `615.78.08` → 从官方 `NVIDIA-Linux-x86_64-620.70.06.run` 提取同版本 `gsp_tu10x.bin` / `ucodes_tu10x.bin` |
+| 12-25 16:06 | Kernel NX fault | `_nv_vasprintf ← NVRM::go() + 0xb90`；615.78.08 固件对照不 panic，定位为 NVIDIA Linux Makefile `-fcf-protection=full -mfunction-return=thunk-extern`（Intel CET external thunk）与 XNU 不兼容 |
+| 12-25 16:36 | 根治 | **`0003-drop-cet-thunk.patch`** 覆盖 `-fcf-protection=none -mfunction-return=keep -mno-retpoline`，移除本地 stub；`nm -u`/`nm -m` 中 `___x86_return_thunk` 均为 0，SHA `e2c7a02f…5b32` |
+| **12-25 16:42** | **L4 / L5 PASS** | `nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic |
+
+最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-die`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**边界**：L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED，待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与 `NVMTLDriver.bundle` 用户态（v3.1 素材已备齐）。
 
 ---
 
 ## English
 
-> **✅ Latest L4 verification (2026-12-23): [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** — in-house `NVRM 0.1.0` + probe `0.4.3` loaded, `GPU_ALIVE` / `PMC_ALIVE` measured; **BUG-P630-001 (iGPU acceleration) is classified as an EFI-layer config issue and is FIXED** (`-igfxvesa` removed).
+> **🚀 Latest on-machine result (2026-12-25 16:42): real RM stack L4 GSP-RM PASS + L5 GPU init PASS** — `com.cmp40hx.nvrm7` (`0001`–`0005` patch chain, Intel CET thunk removed, exact 620.70.06 GSP firmware) reports `nvrm-diag-gate-status = 0`, `nvrm-diag-stage = pass2-ok`, `nvrm-autogo = up`, `NVRMDisplay` nub published, `VRAM (Total): 8 GB`, no panic. L6 compute remains NOT TESTED. → [plan §10.8](Docs/research/16-RM-GATE-3B-PLAN.md) · [patch chain](Tools/nvrm-patch/README.md) · [audit log](Logs/CMP40HX-audit-20261225-164256.log)
+>
+> **✅ Verified stable baseline (2026-12-23): [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** — in-house `NVRM 0.1.0` + probe `0.4.3` loaded, `GPU_ALIVE` / `PMC_ALIVE` measured; **BUG-P630-001 (iGPU acceleration) is classified as an EFI-layer config issue and is FIXED** (`-igfxvesa` removed).
 
 ### Tools, scripts and experiment logs
 
@@ -528,15 +548,16 @@ Full details and evidence: [HARDWARE.md](HARDWARE.md).
 
 Seven-layer status (layers must not be conflated):
 
-| Layer | Status |
-|-------|--------|
-| 1. PCI enumeration | ✅ PASS (L4) |
+| Layer | Status | Evidence |
+|-------|--------|----------|
+| 1. PCI enumeration | ✅ PASS (L4) | `10DE:1F0B`, Link Up |
 | 2. Device name display | ✅ **confirmed on machine** | System Information → PCI shows "NVIDIA CMP 40HX" (2026-10-31) |
-| 3. NVIDIA kernel driver (NVRM etc.) | ✅ **installed & loaded** | NullMoth 2.6.5, four components via kmutil (2026-11-01) |
-| 4. GSP firmware load | ❌ NOT TESTED |
-| 5. GPU init | ❌ NOT TESTED |
-| 6. Metal / Vulkan / OpenCL compute | ❌ NOT TESTED — OpenCL is in the upstream feature scope; actual support depends on driver implementation and device init results |
-| 7. Display output | — (card has no outputs; iGPU handles display) |
+| 3. NVIDIA kernel driver (NVRM etc.) | ✅ **real RM stack loaded (2026-12-25)** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` via OC injection; stable self-built baseline `com.cmp40hx.nvrm (0.4.0)` backed up on USB `EFI-die` |
+| 3b. RM device admission gate | ✅ **PASS (`NV_OK`)** | H7 root cause: BAR reads all-F with memory decode off → `0xF = NV_ERR_GPU_IS_LOST`; real RM `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
+| 4. GSP firmware load | ✅ **PASS (2026-12-25 16:42)** | Exact 620.70.06 `gsp_tu10x.bin` + `0003-drop-cet-thunk.patch`; `nvrm-diag-stage = pass2-ok`, no panic |
+| 5. GPU init | ✅ **PASS (2026-12-25 16:42)** | `nvrm-autogo = up`, `NVRMDisplay` nub published, `VRAM (Total): 8 GB` |
+| 6. Metal / Vulkan / OpenCL compute | ❌ NOT TESTED | Needs matching v3.1 `NVAccel` / `NVRMFB` / `NVRMAGDC` + `NVMTLDriver.bundle`; Metal currently enumerates P630 only |
+| 7. Display output | ✅ iGPU normal (EFI-layer fix) | Card has no outputs; P630 Metal 3 / 2560×1440@60 |
 
 Device matching chain (source-level): IOKit probe matches vendor `0x10DE` + class `0x03` → hit; the installer whitelist (247 IDs) excludes CMP SKUs; the fallback gate (`≥0x1E00`) accepts this card; NVIDIA's official supported-chips table lists “NVIDIA CMP 40HX 1F0B”. **No identity spoofing is required anywhere.**
 
@@ -588,13 +609,12 @@ This is a “platform-specific template”, not a ready-to-boot EFI. Skipping an
 | Device name display | ✅ System Information → PCI shows "NVIDIA CMP 40HX" | L4 |
 | PCIe link | ✅ Gen1 ×4 (device-native maximum, measured) | L4 |
 | **iGPU acceleration (EFI layer)** | ✅ **FIXED** — `-igfxvesa` removed; P630 Metal 3 / 1536 MB dynamic VRAM / 2560×1440@60 | L4 re-verified 2026-12-23; BUG-P630-001 FIXED (EFI config issue, not CMP 40HX driver) |
-| **In-house stage1 driver (new)** | ✅ `NVRM 0.1.0` instantiated + probe `0.4.3` module loaded; `NVRM,verdict = PMC_ALIVE`, `CMP40HX,verdict = GPU_ALIVE`, `is-tu106 = Yes` | L4 audit 2026-12-23 20:58 |
-| NullMoth driver install (official 2.6.5 package) | ✅ install.sh full flow succeeded (preflight/integrity/backup/install) | L4 |
-| Driver load (NVRM/NVAccel/NVRMFB/NVRMAGDC) | ✅ all four components loaded (kmutil) | L4 |
-| NVIDIA in display enumeration | ✅ System Information shows CMP 40HX | L4 |
-| **RM device gate** | ❌ **not passed (cause corrected)** | L4 log + L3 source — `0xF = NV_ERR_GPU_IS_LOST` (GPU not responding), **not** "unsupported"; the function does not consult any device-ID table ([doc 11](Docs/research/11-RM-GATE-CORRECTION.md)) |
-| GSP load / GPU init | ⏳ blocked by gate | — |
-| Metal enumeration / compute | ⏳ blocked by gate | — |
+| **Real RM kernel driver (H7 build)** | ✅ `com.cmp40hx.nvrm7 (0.1)` loaded & instantiated via OC injection (`IOProbeScore=60000`, SHA `e2c7a02f…`) | L4 2026-12-25 16:42 |
+| NullMoth driver install (official 2.6.5 package) | ✅ install.sh full flow succeeded (preflight/integrity/backup/install) | L4 (2026-11-01) |
+| Driver load (NVRM/NVAccel/NVRMFB/NVRMAGDC) | ⚠️ 2.6.5 four components loaded on 11-01; blocked by `invalid codeful` policy since 11-28, so real RM now goes through OC injection | L4 (historical + current) |
+| **RM device gate (real)** | ✅ **`nvrm-diag-gate-status = 0 (NV_OK)`**; `decode-fixed=Yes`, `PMC_BOOT_0/42=0x165F0001/0x166A0000` | L4 ([plan §10.5](Docs/research/16-RM-GATE-3B-PLAN.md)) |
+| **GSP load / GPU init** | ✅ **`nvrm-diag-stage = pass2-ok`, `nvrm-autogo = up`, `NVRMDisplay` nub active, `VRAM (Total): 8 GB`**, no panic | L4 ([audit 16:42](Logs/CMP40HX-audit-20261225-164256.log)) |
+| Metal enumeration / compute | ⏳ NOT TESTED (Metal enumerates P630 only; needs matching v3.1 four components + userland) | — |
 
 ### Compatibility
 
@@ -605,7 +625,7 @@ Verified working: Coffee Lake-S + Xeon + iGPU display + CMP 40HX PCI enumeration
 1. ~~iGPU acceleration not working (low desktop FPS)~~ — **FIXED, classified as an EFI-layer configuration issue**: caused by `-igfxvesa` forcing VESA; removed 2026-11-01, L4 re-verified 2026-12-23 (P630 Metal 3 / 1536 MB dynamic VRAM / 2560×1440@60). Unrelated to CMP 40HX driver/RM.
 2. Onboard audio not adapted (no audio patch component).
 3. USB uses a generic mapping, not a board-specific one.
-4. NullMoth's four components are blocked by the system `invalid codeful` signing policy since 11-28; the live machine now uses the in-house `NVRM 0.1.0` for stage1 PMC checks. **RM / GSP / Metal remain NOT TESTED.**
+4. ~~NullMoth's four components are blocked by the system `invalid codeful` signing policy since 11-28; RM / GSP remain NOT TESTED~~ — **Resolved**: fresh ID `com.cmp40hx.nvrm7` + exact 620.70.06 GSP firmware via OC injection; real RM gate (`NV_OK`) and GSP-RM (`pass2-ok`) PASSED on 2026-12-25. **Only L6 Metal/Vulkan/OpenCL compute remains NOT TESTED.**
 
 Full records in the Bug Records section below.
 
@@ -616,9 +636,9 @@ Full records in the Bug Records section below.
 | L1 static | plist parse / ocvalidate zero errors / 12-item semantic audit | ✅ |
 | L2 automated | 26-item self-test incl. fault injection | ✅ 26/26 |
 | L3 external evidence | Windows PCI dual evidence / NVIDIA official table | ✅ archived |
-| L4 on-machine | boot ✅ / PCI enumeration ✅ / **name display ✅** / driver · audio · USB · sleep ❌ NOT TESTED | partial |
+| L4 on-machine | boot ✅ / PCI enumeration ✅ / **name display ✅** / **iGPU acceleration ✅** / **real RM gate `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8 GB VRAM ✅** / Metal · audio · USB · sleep ❌ NOT TESTED | partial (L1–L5 passed) |
 
-**Statement: unfinished L4 items are NOT TESTED and are never claimed as solved.**
+**Statement: unfinished L4 items (L6 compute and platform audio/USB/sleep) are NOT TESTED and are never claimed as solved.**
 
 ### Development Process (10 real stages)
 
@@ -777,7 +797,9 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 > Taiwan Province of China
 
-> **✅ 最新 L4 實機驗收（2026-12-23）：[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** —— 自研 `NVRM 0.1.0` + 探針 `0.4.3` 已載入，實測 `GPU_ALIVE`／`PMC_ALIVE`；**BUG-P630-001（內顯加速）歸類為 EFI 層設定問題並已修復**（移除 `-igfxvesa`）。
+> **🚀 最新實機進展（2026-12-25 16:42）：真實 RM 棧 L4 GSP-RM 啟動 PASS + L5 GPU 初始化 PASS** —— `com.cmp40hx.nvrm7`（`0001`–`0005` 補丁鏈、去除 Intel CET external thunk、620.70.06 同版本 GSP 韌體）實測 `nvrm-diag-gate-status = 0`、`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已發布、`VRAM (Total): 8 GB`、無 panic；L6 仍 NOT TESTED。→ [16 號計劃 §10.8](Docs/research/16-RM-GATE-3B-PLAN.md) · [補丁鏈說明](Tools/nvrm-patch/README.md) · [審計日誌](Logs/CMP40HX-audit-20261225-164256.log)
+>
+> **✅ 已驗收穩定基線（2026-12-23）：[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** —— 自研 `NVRM 0.1.0` + 探針 `0.4.3` 已載入，實測 `GPU_ALIVE`／`PMC_ALIVE`；**BUG-P630-001（內顯加速）歸類為 EFI 層設定問題並已修復**（移除 `-igfxvesa`）。
 
 ### 專案簡介
 
@@ -809,11 +831,12 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 |------|------|------|
 | 1. PCI 列舉 | ✅ PASS（L4） | 10DE:1F0B 出現在系統資訊 → PCI，Link Up |
 | 2. 裝置名稱顯示 | ✅ **實機確認** | 系統資訊 → PCI 顯示 "NVIDIA CMP 40HX"（2026-10-31） |
-| 3. NVIDIA 核心驅動（NVRM 等） | ✅ **已安裝並載入** | NullMoth 2.6.5 四元件 kmutil 實測（2026-11-01） |
-| 4. GSP 韌體載入 | ❌ NOT TESTED | 依賴層 3 |
-| 5. GPU 初始化 | ❌ NOT TESTED | 依賴層 4 |
-| 6. Metal／Vulkan／OpenCL 運算 | ❌ NOT TESTED | 依賴層 5；OpenCL 在上游功能範圍內，CMP 40HX 支援程度取決於驅動實作與裝置初始化結果 |
-| 7. 顯示輸出 | — | 本卡無顯示介面；顯示由內顯負責 |
+| 3. NVIDIA 核心驅動（NVRM 等） | ✅ **真實 RM 棧已載入（2026-12-25）** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` 經 OC 注入；已驗收自研穩定基線 `com.cmp40hx.nvrm (0.4.0)` 備份於 U 盤 `EFI-die` |
+| 3b. RM 裝置門禁 | ✅ **真實 RM 門禁 PASS（`NV_OK`）** | H7 根因：解碼關閉時 BAR 讀全 F → `0xF = NV_ERR_GPU_IS_LOST`；實測 `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
+| 4. GSP 韌體載入 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 韌體 + `0003-drop-cet-thunk.patch` 去除 Intel CET thunk；`nvrm-diag-stage = pass2-ok`，無 panic |
+| 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`NVRMDisplay` nub 已發布、系統識別 `VRAM (Total): 8 GB` |
+| 6. Metal／Vulkan／OpenCL 運算 | ❌ NOT TESTED | 待同版本 `NVAccel`／`NVRMFB`／`NVRMAGDC` 與 `NVMTLDriver.bundle` 使用者態；目前 Metal 僅列舉 P630 |
+| 7. 顯示輸出 | ✅ 內顯正常（EFI 層已修復） | 本卡無顯示介面；P630 Metal 3／2560×1440@60 |
 
 #### 裝置匹配鏈（原始碼級結論）
 
@@ -886,7 +909,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 4. OpenCL 在 NullMoth 功能範圍內，但 CMP 40HX 上尚未實測；支援程度取決於驅動初始化結果。
 5. 公開版不含任何序號類身分資料——這是隱私移除的結果，不是疏漏。
 
-### 實機狀態速覽（2026-11-01 更新，作者機器實測）
+### 實機狀態速覽（2026-12-25 16:42 更新，作者機器實測）
 
 | 項目 | 狀態 | 等級 |
 |------|------|------|
@@ -895,13 +918,12 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | 裝置名稱顯示 | ✅ 系統資訊 → PCI 顯示 "NVIDIA CMP 40HX" | L4 |
 | PCIe 連結 | ✅ Gen1 ×4（裝置原生上限，實測） | L4 |
 | **內顯圖形加速（EFI 層）** | ✅ **已修復**（移除 `-igfxvesa`；P630 Metal 3／動態 VRAM 1536MB／2560×1440@60） | L4 複驗 2026-12-23；BUG-P630-001 FIXED（EFI 設定問題，與 CMP 40HX 驅動無關） |
-| **自研 stage1 驅動（新）** | ✅ `NVRM 0.1.0` 已實例化 + 探針 `0.4.3` 模組已載入；`NVRM,verdict = PMC_ALIVE`、`CMP40HX,verdict = GPU_ALIVE`、`is-tu106 = Yes` | L4 審計 2026-12-23 20:58 |
-| NullMoth 驅動安裝（官方 2.6.5 包） | ✅ install.sh 全流程成功（預檢／完整性／備份／安裝） | L4 |
-| 驅動載入（NVRM／NVAccel／NVRMFB／NVRMAGDC） | ✅ 四元件全部載入（kmutil 實測） | L4 |
-| NVIDIA 出現在顯示裝置列舉 | ✅ 系統資訊顯示 CMP 40HX | L4 |
-| **RM 裝置門檻** | ❌ **未通過（歸因已更正）** | L4 日誌 + L3 原始碼 —— `0xF = NV_ERR_GPU_IS_LOST`（GPU 無回應），非「不支援」；該函式不查裝置 ID 表（[11 號](Docs/research/11-RM-GATE-CORRECTION.md)） |
-| GSP 載入／GPU 初始化 | ⏳ 被門檻阻止 | — |
-| Metal 列舉／運算 | ⏳ 被門檻阻止 | — |
+| **真實 RM 核心驅動（H7 版）** | ✅ `com.cmp40hx.nvrm7 (0.1)` 經 OC 注入載入並實例化（`IOProbeScore=60000`，SHA `e2c7a02f…`） | L4 2026-12-25 16:42 |
+| NullMoth 驅動安裝（官方 2.6.5 包） | ✅ install.sh 全流程成功（預檢／完整性／備份／安裝） | L4（2026-11-01） |
+| 驅動載入（NVRM／NVAccel／NVRMFB／NVRMAGDC） | ⚠️ 11-01 曾四元件全載入；11-28 後受 `invalid codeful` 政策攔截，故改走 OC 注入 | L4（歷史＋現況） |
+| **RM 裝置門檻（真實）** | ✅ **`nvrm-diag-gate-status = 0 (NV_OK)`**；`decode-fixed=Yes`、`PMC_BOOT_0/42=0x165F0001/0x166A0000` | L4（[16 號計劃 §10.5](Docs/research/16-RM-GATE-3B-PLAN.md)） |
+| **GSP 載入／GPU 初始化** | ✅ **`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已發布、`VRAM (Total): 8 GB`** | L4（[審計日誌](Logs/CMP40HX-audit-20261225-164256.log)） |
+| Metal 列舉／運算 | ⏳ NOT TESTED（Metal 僅列舉 P630；待同版本四元件與使用者態） | — |
 
 ### 相容性說明
 
@@ -914,7 +936,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 1. ~~內顯圖形加速未生效（桌面影格率低）~~ —— **已修復並歸類為 EFI 層設定問題**：根因是 `-igfxvesa` 強制 VESA，2026-11-01 移除，2026-12-23 L4 複驗通過（P630 Metal 3／1536MB 動態 VRAM／2560×1440@60）。與 CMP 40HX 驅動／RM 無關。
 2. 板載音效未適配（缺音效補丁元件）。
 3. USB 為通用映射，未做板級埠定制。
-4. 驅動層（NullMoth）全部 NOT TESTED。
+4. ~~驅動層（NullMoth）全部 NOT TESTED~~ —— **已突破**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 同版本 GSP 韌體經 OC 注入，真實 RM 門禁與 GSP-RM 已於 2026-12-25 通過（L4／L5 PASS）；**僅 L6 Metal／Vulkan／OpenCL 運算仍 NOT TESTED**。
 
 完整記錄見下文「Bug 記錄」。
 
@@ -925,9 +947,9 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | L1 靜態檢查 | plist 解析／ocvalidate 零錯誤／語義稽核 12 項 | ✅ 全部通過 |
 | L2 自動化測試 | 工具自測 26 項（含故障注入） | ✅ 26/26 |
 | L3 外部硬體證據 | Windows PCI 路徑雙證據／NVIDIA 官方支援表 | ✅ 已歸檔 |
-| L4 目標機實測 | 啟動 ✅／PCI 列舉 ✅／**名稱顯示 ✅**／驅動層 · 音效 · USB · 睡眠 ❌ NOT TESTED | 部分 |
+| L4 目標機實測 | 啟動 ✅／PCI 列舉 ✅／**名稱顯示 ✅**／**內顯加速 ✅**／**真實 RM 門禁 `NV_OK` ✅／GSP-RM `pass2-ok` ✅／`NVRMDisplay` + 8GB VRAM ✅**／Metal · 音效 · USB · 睡眠 ❌ NOT TESTED | 部分（L1–L5 已通過） |
 
-**聲明：L4 未完成項一律 NOT TESTED，不作為已解決宣稱。**
+**聲明：L4 未完成項（L6 運算與平台音效／USB／睡眠）一律 NOT TESTED，不作為已解決宣稱。**
 
 ### 專案開發過程（10 階段，全部真實發生）
 
