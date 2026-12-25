@@ -288,7 +288,7 @@
 - **禁止**：任何商业使用；未经书面许可在商业广告 / 推广 / 引流带货 / 包装 / 融资材料 / 商业案例中引用本项目名称、作者、截图、日志或结论；暗示合作、赞助、认证或背书。
 - 随包分发的第三方 kext / 组件归其上游所有，适用各自许可（见 [NOTICE](NOTICE)），本许可不改变第三方许可。**禁止**：删除许可与来源声明后再分发。
 
-**借鉴与署名**:本项目文档、脚本与自研代码**欢迎学习、借鉴、修改、二次发布**;唯一要求是在显著位置注明来源——附上本仓库链接(`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`)并注明"基于 CMP 40HX EFI 项目"。不需要事先申请授权。
+**借鉴与署名**:本项目文档、脚本与自研代码欢迎在**非商业**范围内学习、借鉴、修改、二次发布（思路、方法参考不受限）;要求是在显著位置注明来源——附上本仓库链接(`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`)并注明"基于 CMP 40HX EFI 项目"，如经修改注明"已修改"。**商业使用、商业宣传/背书引用**须事先取得作者书面许可（见第十七节与 [LICENSE](LICENSE)）。
 
 ## 十八、免责声明
 
@@ -582,7 +582,7 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 
 Every script executed during this research, plus the from-scratch IOKit probe kext, lives in [`Tools/`](Tools/README.md) — each with its purpose, environment, exact steps and rollback path. Raw (sanitized) execution logs are in [`Logs/`](Logs/), and the analysis documents in [`Docs/research/`](Docs/research/) (notably 11: RM gate correction, 12: 10-plan adjudication, 13: pre-boot audit).
 
-You are welcome to learn from, reuse and improve any of it; if you republish or build on it, please credit this repository and note "based on the CMP 40HX EFI project".
+You are welcome to learn from, reuse and improve any of it under the non-commercial terms of the [LICENSE](LICENSE) (ideas and methods may be referenced freely); if you republish or build on it, please credit this repository (https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI) and note "based on the CMP 40HX EFI project" (and "modified" if changed). Commercial use and commercial promotion/endorsement references require the author's prior written permission.
 
 ### Introduction
 
