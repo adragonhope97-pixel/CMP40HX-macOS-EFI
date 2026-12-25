@@ -439,12 +439,12 @@ RIP = CR2 = 栈地址（RBP `0xffffff8c838b4cc0` 附近），`_nv_vasprintf` 返
 `__x86_return_thunk` stub 与 RM 620.70.06 组合的风险暴露）。**结论：H7 上游 NVRM + 620.70.06
 固件组合不可用于日常开机**，已停在该层，回到已验收的自研 v0.4.0 稳定基线。
 
-**EFI-die 修复**：将 U 盘 `/Volumes/系统/EFI-die`（从崩溃 ESP 拷出的 EFI）恢复为
+**EFI-stable 修复**：将 U 盘 `/Volumes/系统/EFI-stable`（从崩溃 ESP 拷出的 EFI）恢复为
 2026-12-23 23:39 已验收配置：
 - `OC/config.plist` ← 干净 boot-args（无实验开关）、`Target=3`、`Kernel->Add` 10 项
 - `OC/OpenCore.efi` ← 定制稳定版 `9ef21f9d…14d4`（换掉 DEBUG 1.0.8 `11ba0b76…9875`）
 - `OC/Kexts/NVRM.kext` ← 自研 `com.cmp40hx.nvrm (0.4.0)` `51d49fa9…b9250`（换掉 H7 `com.cmp40hx.nvrm7`）
-- 清理 U 盘 FAT32 的 `._*` AppleDouble；崩溃版备份在 `/Volumes/系统/EFI-die-broken-20261225-161135`
+- 清理 U 盘 FAT32 的 `._*` AppleDouble；崩溃版备份在 `/Volumes/系统/EFI-broken-20261225-161135`
 - 三遍核查通过；一键写回 ESP：`Tools/CMP40HX-restore-efi-from-usb.command`
 
 **已闭环成果不受影响**：L3b 真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）、H7 解码关闭读全 F

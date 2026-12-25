@@ -1,8 +1,8 @@
 #!/bin/bash
-# 从 U 盘 /Volumes/系统/EFI-die 恢复 OpenCore EFI 到 ESP（disk1s1）
+# 从 U 盘 /Volumes/系统/EFI-stable 恢复 OpenCore EFI 到 ESP（disk1s1）
 # 用法: bash "/Volumes/系统/CMP40HX-restore-efi-from-usb.command"
 set -e
-SRC="/Volumes/系统/EFI-die"
+SRC="/Volumes/系统/EFI-stable"
 ESP="/Volumes/EFI"
 TS="$(date '+%Y%m%d-%H%M%S')"
 BAK="${HOME}/Desktop/40hx_driver/ESP-OC-backup-${TS}"

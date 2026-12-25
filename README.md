@@ -61,7 +61,7 @@
 |------|------|------|
 | 1. PCI 枚举 | ✅ PASS(L4) | 10DE:1F0B 出现在系统信息 → PCI,Link Up |
 | 2. 设备名称显示 | ✅ **实机确认** | 系统信息 → PCI 显示 "NVIDIA CMP 40HX"(2026-10-31) |
-| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **真实 RM 栈已加载(2026-12-25 16:42)** | 当前 ESP 为 `com.cmp40hx.nvrm7 (0.1)`（SHA `e2c7a02f…`，上游 `87e524ab` + `620.70.06` 构建，经 OC 注入）；探针 `0.4.3` 模块已加载（PCI 由 NVRM 接管）。已验收稳定基线为自研 `com.cmp40hx.nvrm (0.4.0)`（`PMC_ALIVE` / `GPU_ALIVE` / `NVRM,rm-gate = NV_OK`），备份在 U 盘 `EFI-die` |
+| 3. NVIDIA 内核驱动(NVRM 等) | ✅ **真实 RM 栈已加载(2026-12-25 16:42)** | 当前 ESP 为 `com.cmp40hx.nvrm7 (0.1)`（SHA `e2c7a02f…`，上游 `87e524ab` + `620.70.06` 构建，经 OC 注入）；探针 `0.4.3` 模块已加载（PCI 由 NVRM 接管）。已验收稳定基线为自研 `com.cmp40hx.nvrm (0.4.0)`（`PMC_ALIVE` / `GPU_ALIVE` / `NVRM,rm-gate = NV_OK`），备份在 U 盘 `EFI-stable` |
 | 3b. RM 设备门禁 | ✅ **真实 RM 门禁 PASS（`NV_OK`）** | 根因 H7：解码关闭时 BAR 读全 F 被误判 `0xF = NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）。真实 RM `nvrm-diag-cmd = 0` → `decode-fixed = Yes` → `PMC_BOOT_0/42 = 0x165F0001/0x166A0000` → **`nvrm-diag-gate-status = 0`**；自研 v0.4.0 等价门禁亦 `0xF → 0x0` 双向复现。详见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass) 与 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md) |
 | 4. GSP 固件加载 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 固件（`gsp_tu10x.bin` `92af243e…`）+ `0003-drop-cet-thunk.patch` 去除 Intel CET external thunk；`nvrm-diag-stage = pass2-ok`，`rm_init_adapter()` 成功，无 panic |
 | 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`nvrm-boot-hold = display PARTIAL`（headless 无物理屏属预期）、`NVRMDisplay` nub 已 registered/matched/active、系统识别 `VRAM (Total): 8 GB` |
@@ -512,7 +512,7 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 | 12-25 16:36 | 根治 | **`0003-drop-cet-thunk.patch`** 覆盖 `-fcf-protection=none -mfunction-return=keep -mno-retpoline`，移除本地 stub；`nm -u`/`nm -m` 中 `___x86_return_thunk` 均为 0，SHA `e2c7a02f…5b32` |
 | **12-25 16:42** | **L4 / L5 PASS** | `nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic |
 
-最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-die`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**边界**：L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED，待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与 `NVMTLDriver.bundle` 用户态（v3.1 素材已备齐）。
+最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-stable`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**边界**：L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED，待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与 `NVMTLDriver.bundle` 用户态（v3.1 素材已备齐）。
 
 ### 23.7 EFI v2.0 正式版（RM 门禁与 GSP 正式解完，2026-12-25）
 
@@ -572,7 +572,7 @@ Seven-layer status (layers must not be conflated):
 |-------|--------|----------|
 | 1. PCI enumeration | ✅ PASS (L4) | `10DE:1F0B`, Link Up |
 | 2. Device name display | ✅ **confirmed on machine** | System Information → PCI shows "NVIDIA CMP 40HX" (2026-10-31) |
-| 3. NVIDIA kernel driver (NVRM etc.) | ✅ **real RM stack loaded (2026-12-25)** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` via OC injection; stable self-built baseline `com.cmp40hx.nvrm (0.4.0)` backed up on USB `EFI-die` |
+| 3. NVIDIA kernel driver (NVRM etc.) | ✅ **real RM stack loaded (2026-12-25)** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` via OC injection; stable self-built baseline `com.cmp40hx.nvrm (0.4.0)` backed up on USB `EFI-stable` |
 | 3b. RM device admission gate | ✅ **PASS (`NV_OK`)** | H7 root cause: BAR reads all-F with memory decode off → `0xF = NV_ERR_GPU_IS_LOST`; real RM `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
 | 4. GSP firmware load | ✅ **PASS (2026-12-25 16:42)** | Exact 620.70.06 `gsp_tu10x.bin` + `0003-drop-cet-thunk.patch`; `nvrm-diag-stage = pass2-ok`, no panic |
 | 5. GPU init | ✅ **PASS (2026-12-25 16:42)** | `nvrm-autogo = up`, `NVRMDisplay` nub published, `VRAM (Total): 8 GB` |
@@ -855,7 +855,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 |------|------|------|
 | 1. PCI 列舉 | ✅ PASS（L4） | 10DE:1F0B 出現在系統資訊 → PCI，Link Up |
 | 2. 裝置名稱顯示 | ✅ **實機確認** | 系統資訊 → PCI 顯示 "NVIDIA CMP 40HX"（2026-10-31） |
-| 3. NVIDIA 核心驅動（NVRM 等） | ✅ **真實 RM 棧已載入（2026-12-25）** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` 經 OC 注入；已驗收自研穩定基線 `com.cmp40hx.nvrm (0.4.0)` 備份於 U 盤 `EFI-die` |
+| 3. NVIDIA 核心驅動（NVRM 等） | ✅ **真實 RM 棧已載入（2026-12-25）** | `com.cmp40hx.nvrm7 (0.1)` SHA `e2c7a02f…` 經 OC 注入；已驗收自研穩定基線 `com.cmp40hx.nvrm (0.4.0)` 備份於 U 盤 `EFI-stable` |
 | 3b. RM 裝置門禁 | ✅ **真實 RM 門禁 PASS（`NV_OK`）** | H7 根因：解碼關閉時 BAR 讀全 F → `0xF = NV_ERR_GPU_IS_LOST`；實測 `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
 | 4. GSP 韌體載入 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 韌體 + `0003-drop-cet-thunk.patch` 去除 Intel CET thunk；`nvrm-diag-stage = pass2-ok`，無 panic |
 | 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`NVRMDisplay` nub 已發布、系統識別 `VRAM (Total): 8 GB` |
