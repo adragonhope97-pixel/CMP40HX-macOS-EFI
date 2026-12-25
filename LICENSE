@@ -1,23 +1,81 @@
-MIT License
+CMP40HX Non-Commercial Attribution License 1.0（CMP40HX 非商业署名许可 1.0）
 
 Copyright (c) 2026 CMP40HX-EFI Project Contributors
+Project: CMP40HX-macOS-EFI — https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+本许可适用于本仓库内由本项目作者创作的项目内容（源码、脚本、配置模板、文档、图片、日志汇编及自制二进制文件，下称“本项目内容”）。随包分发的第三方组件（如 Lilu、VirtualSMC、WhateverGreen、NullMoth / NVIDIA 组件等）仍归其各自权利人所有，适用其各自许可（见 NOTICE），不属于本许可授权范围。
+This license applies to the project content authored for this repository (source code, scripts, configuration templates, documentation, images, compiled logs and self-built binaries, the “Project Content”). Bundled third-party components (e.g. Lilu, VirtualSMC, WhateverGreen, NullMoth / NVIDIA components) remain the property of their respective owners and are governed by their own licenses (see NOTICE); they are not licensed under this license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+说明：本许可为“源可用（source-available）”许可，因含非商业限制而不属于 OSI 定义的开源许可。
+Note: this is a source-available license; because of its non-commercial restriction it is not an OSI-approved open-source license.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+====================================================================
+一、中文条款（与英文条款不一致时，以中文条款为准）
+====================================================================
 
+1. 授权范围
+   在遵守本许可全部条件的前提下，作者授予你全球范围内、免费、非独占、不可转让的许可，可以为**非商业目的**使用、复制、修改、二次开发、合并、发布、分发本项目内容及其衍生作品。
+
+2. 思路与方法可自由参考
+   你可以在任何目的下参考、学习本项目的思路、方法、架构、排障经验与技术结论（包括独立实现类似方案）；本许可不对思想、方法、原理本身主张限制。本许可所限制的是对本项目内容（表达、代码、文档等）的商业使用及未经署名的传播。
+
+3. 允许二次开发
+   你可以修改本项目内容并发布衍生作品，但衍生作品须继续按本许可（或条件等效/更严格的许可）发布，并保留本许可全文、原作者署名及 NOTICE 中的第三方声明。衍生作品如涉及第三方组件，须同时遵守相应第三方许可。
+
+4. 署名要求（强制）
+   以任何方式公开分享、发布、转述本项目内容或衍生作品，或在个人宣传（文章、视频、帖子、演讲、课程等）中引用本项目时，必须显著标注：
+   - 项目名称：“CMP 40HX macOS / OpenCore EFI 适配工程”
+   - 来源链接：https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI
+   - 如经修改，须注明“已修改 / modified”
+   不得以任何方式暗示作者为你或你的项目背书。
+
+5. 禁止商业使用
+   不得将本项目内容或衍生作品用于任何商业目的，包括但不限于：出售、出租、付费授权、付费产品或服务、商业项目交付、以本项目为核心的付费咨询/培训/社群、商业公司内部生产或运营使用，以及其他直接或间接以营利为目的的使用。
+
+6. 禁止商业宣传与背书式引用
+   未经作者事先书面许可，不得在商业广告、商业推广、付费营销、引流/带货、商品或服务包装、招商/融资材料、商业案例、商业评测或付费推广中引用本项目名称、作者名称、本项目截图、日志、数据指标或任何本项目内容；不得声称或暗示与作者存在合作、赞助、认证、认可或背书关系；不得把本项目的结论（包括但不限于“七层全 PASS”“Metal 打通”等）用作商业产品或服务的卖点、技术背书或宣传素材。
+   个人、非商业性质的技术分享中引用本项目，按第 4 条署名即可，但同样不得暗示作者对商业项目的认可或背书。
+
+7. 保留声明
+   复制、分发本项目内容或衍生作品时，必须完整保留本许可、版权声明与 NOTICE 中的第三方声明，不得删除或修改。
+
+8. 终止
+   违反本许可任一条款，你依本许可获得的全部授权自动终止。授权终止后，你应立即停止使用、复制、修改、分发本项目内容，已发布的衍生作品应停止分发或整改至合规。作者保留依法追究责任的权利。
+
+9. 免责声明
+   本项目内容按“现状”（AS IS）提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性、不侵权、无错误。在任何情况下，作者不对因使用或无法使用本项目内容而产生的任何直接、间接、附带、特殊、惩罚性或后果性损害承担责任。本项目仅用于学习研究；Hackintosh 涉及 Apple EULA 的灰色地带，使用风险自负，作者不对硬件损坏、数据丢失或违反 EULA 的后果负责。本项目与 Apple、NVIDIA、ASUS 无任何关联。
+
+10. 法律适用与条款可分性
+    本许可受中华人民共和国法律（不含冲突法规则）管辖。本许可任何条款被认定无效或不可执行，不影响其余条款的效力；应以最接近原条款意图的有效条款替代。
+
+====================================================================
+II. English Terms (Chinese prevails in case of conflict)
+====================================================================
+
+1. Grant. Subject to all conditions of this license, the author grants you a worldwide, royalty-free, non-exclusive, non-transferable license to use, copy, modify, develop derivative works from, merge, publish and distribute the Project Content and derivative works for NON-COMMERCIAL PURPOSES ONLY.
+
+2. Ideas and methods. You may freely study and reference the ideas, methods, architecture, troubleshooting experience and technical conclusions of this project for any purpose, including independent implementations of similar approaches. This license does not restrict ideas, methods or principles themselves; it restricts commercial use of the Project Content (expression, code, documentation, etc.) and uncredited dissemination.
+
+3. Derivative works. You may modify the Project Content and publish derivative works, provided derivative works are distributed under this license (or a license with equivalent or stricter conditions), retaining the full text of this license, attribution to the author, and the third-party notices in NOTICE. Third-party components remain subject to their own licenses.
+
+4. Attribution (mandatory). Whenever you share, publish, repost or describe the Project Content or derivative works, or cite this project in personal, non-commercial publicity (articles, videos, posts, talks, courses), you must prominently credit:
+   - Project name: “CMP 40HX macOS / OpenCore EFI Adaptation Project”
+   - Source link: https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI
+   - If modified: state “modified / 已修改”.
+   You must not imply that the author endorses you or your project.
+
+5. No commercial use. You may not use the Project Content or derivative works for any commercial purpose, including without limitation selling, renting, paid licensing, paid products or services, commercial project delivery, paid consulting/training/communities centered on this project, internal production or operational use by a for-profit entity, or any other direct or indirect use for monetary advantage.
+
+6. No commercial promotion or endorsement references. Without the author's prior written permission, you may not cite the project name, author name, screenshots, logs, metrics or any Project Content in commercial advertising, commercial promotion, paid marketing, affiliate/带货 content, packaging, fundraising/investment materials, commercial case studies, commercial reviews or paid promotion; you may not claim or imply any partnership, sponsorship, certification, approval or endorsement by the author; and you may not use the project's conclusions (including but not limited to “all seven layers PASS” or “Metal unlocked”) as selling points or technical endorsement for commercial products or services. Personal, non-commercial technical sharing may cite the project with attribution under Section 4, but must not imply endorsement of a commercial project.
+
+7. Notices. Any copy or distribution of the Project Content or derivative works must retain this license, copyright notices and third-party notices in NOTICE without deletion or modification.
+
+8. Termination. Any violation of this license automatically terminates all rights granted to you. Upon termination you must cease use, copying, modification and distribution of the Project Content and stop distributing or remediate non-compliant derivative works. The author reserves the right to pursue legal remedies.
+
+9. Disclaimer. THE PROJECT CONTENT IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT AND ERROR-FREE OPERATION. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, PUNITIVE OR CONSEQUENTIAL DAMAGES ARISING FROM THE USE OR INABILITY TO USE THE PROJECT CONTENT. This project is for study and research only; Hackintoshing sits in a gray area of Apple's EULA and you bear all risks; the author is not responsible for hardware damage, data loss or EULA violations. Not affiliated with Apple, NVIDIA or ASUS.
+
+10. Governing law and severability. This license is governed by the laws of the People's Republic of China (excluding conflict-of-law rules). If any provision is held invalid or unenforceable, the remaining provisions remain in effect and the invalid provision shall be replaced by a valid provision closest to its intent.
+
+====================================================================
 Third-party components are covered by their own licenses. See NOTICE.
+====================================================================

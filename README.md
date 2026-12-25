@@ -281,7 +281,12 @@
 
 ## 十七、许可证
 
-项目文件:MIT([LICENSE](LICENSE))。随包分发的 kext 二进制归其上游所有,各自许可见 NOTICE。**禁止**:删除许可与来源声明后再分发。
+项目文件（源码、脚本、配置模板、文档、图片与自制二进制）：**CMP40HX 非商业署名许可 1.0**（[LICENSE](LICENSE)；源可用 source-available 许可，因含非商业限制，不属于 OSI 定义的开源许可）：
+
+- **允许**：个人 / 研究 / 非商业使用；修改与二次开发；参考本项目思路、方法、架构与经验（含独立实现类似方案）。
+- **要求**：公开分享、发布衍生作品或在个人宣传中引用时，须显著署名（项目名“CMP 40HX macOS / OpenCore EFI 适配工程” + [仓库链接](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI) + 如经修改注明“已修改”）；衍生作品须沿用本许可并保留声明。
+- **禁止**：任何商业使用；未经书面许可在商业广告 / 推广 / 引流带货 / 包装 / 融资材料 / 商业案例中引用本项目名称、作者、截图、日志或结论；暗示合作、赞助、认证或背书。
+- 随包分发的第三方 kext / 组件归其上游所有，适用各自许可（见 [NOTICE](NOTICE)），本许可不改变第三方许可。**禁止**：删除许可与来源声明后再分发。
 
 **借鉴与署名**:本项目文档、脚本与自研代码**欢迎学习、借鉴、修改、二次发布**;唯一要求是在显著位置注明来源——附上本仓库链接(`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`)并注明"基于 CMP 40HX EFI 项目"。不需要事先申请授权。
 
@@ -772,7 +777,12 @@ Docs/research/01 Windows hardware forensics · 02 NullMoth source audit · 03 CM
 
 ### License
 
-Project files: MIT (LICENSE). Bundled kext binaries belong to their upstream authors, licenses listed in NOTICE. **Do not** redistribute after removing license/attribution notices.
+Project files (source, scripts, config templates, docs, images and self-built binaries): **CMP40HX Non-Commercial Attribution License 1.0** ([LICENSE](LICENSE); a source-available license — because of its non-commercial restriction it is not an OSI-approved open-source license):
+
+- **Allowed**: personal / research / non-commercial use; modification and further development; referencing the project's ideas, methods, architecture and experience (including independent implementations of similar approaches).
+- **Required**: visible attribution when sharing, publishing derivative works or citing the project in personal publicity — project name “CMP 40HX macOS / OpenCore EFI Adaptation Project”, link to this repository, and a “modified” note if changed; derivative works must stay under this license and keep the notices.
+- **Prohibited**: any commercial use; citing the project name, author, screenshots, logs or conclusions in commercial ads, promotion, affiliate content, packaging, fundraising materials or commercial case studies without prior written permission; implying partnership, sponsorship, certification or endorsement.
+- Bundled third-party kexts/components remain under their own licenses (see [NOTICE](NOTICE)); this license does not alter them. **Do not** redistribute after removing license/attribution notices.
 
 ### Disclaimer
 
@@ -1105,7 +1115,12 @@ Docs/research/01 Windows 硬體取證 · 02 NullMoth 原始碼稽核 · 03 CMP 4
 
 ### 授權條款
 
-專案檔案：MIT（[LICENSE](LICENSE)）。隨包分發的 kext 二進位檔歸其上游所有，各自授權見 NOTICE。**禁止**：刪除授權與來源聲明後再分發。
+專案檔案（原始碼、腳本、設定範本、文件、圖片與自制二進位檔）：**CMP40HX 非商業署名許可 1.0**（[LICENSE](LICENSE)；源可用 source-available 許可，因含非商業限制，不屬於 OSI 定義的開源許可）：
+
+- **允許**：個人／研究／非商業使用；修改與二次開發；參考本專案思路、方法、架構與經驗（含獨立實作類似方案）。
+- **要求**：公開分享、發布衍生作品或在個人宣傳中引用時，須顯著署名（專案名「CMP 40HX macOS / OpenCore EFI 適配工程」＋[倉庫連結](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI)＋如經修改註明「已修改」）；衍生作品須沿用本許可並保留聲明。
+- **禁止**：任何商業使用；未經書面許可於商業廣告／推廣／導購／包裝／募資材料／商業案例中引用本專案名稱、作者、截圖、日誌或結論；暗示合作、贊助、認證或背書。
+- 隨包分發的第三方 kext／元件歸其上游所有，適用各自授權（見 [NOTICE](NOTICE)），本許可未改變第三方授權。**禁止**：刪除授權與來源聲明後再分發。
 
 ### 免責聲明
 
