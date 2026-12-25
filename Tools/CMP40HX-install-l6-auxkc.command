@@ -58,7 +58,7 @@ install_l6() {
   for b in NVMTLDriver.bundle nvmtl nvmtl-allow.txt; do
     [ -e "$GB/$b" ] && cp -R "$GB/$b" "$BAK/$b"
   done
-  for k in $NAMES; do
+  for k in $NAMES NVRM; do
     [ -d "$EXT/$k.kext" ] && cp -R "$EXT/$k.kext" "$BAK/L-E-$k.kext"
   done
   echo "$TS" > "$BAKROOT-latest"
@@ -70,13 +70,19 @@ install_l6() {
     chown -R root:wheel "$STAGE_REPO/$k.kext"; chmod -R go-w "$STAGE_REPO/$k.kext"
     rm -rf "$EXT/$k.kext"
     ditto "$REPO/$k.kext" "$EXT/$k.kext"
-    chown -R root:wheel "$EXT/$k.kext"; chmod -R go-w "$EXT/$k.kext"
+    chown -R root:wheel "$EXT/$k.kext"; chmod -R go-w,a+rX "$EXT/$k.kext"
   done
+  # The old NullMoth 2.6.5 NVRM in /L/E would enter AuxKC and fight the OC-injected
+  # com.cmp40hx.nvrm7 for the PCI device; move it aside into this run's backup.
+  if [ -f "$EXT/NVRM.kext/Contents/Info.plist" ] && \
+     [ "$(plutil -extract CFBundleIdentifier raw "$EXT/NVRM.kext/Contents/Info.plist" 2>/dev/null)" = "com.nullmoth.NVRM" ]; then
+    mv "$EXT/NVRM.kext" "$BAK/L-E-NVRM-moved.kext"
+  fi
 
   echo "[3/6] install 3.1 userland -> $GB"
   [ -d "$USERLAND" ] || die "missing $USERLAND"
   for b in NVMTLDriver.bundle nvmtl; do
-    rm -rf "$GB/$b"
+    if [ -e "$GB/$b" ]; then mv "$GB/$b" "$BAK/GB-old-$b"; fi
     ditto "$USERLAND/$b" "$GB/$b"
   done
   cp "$USERLAND/nvmtl-allow.txt" "$GB/nvmtl-allow.txt"
@@ -90,12 +96,15 @@ install_l6() {
   echo "[4/6] build AuxKC via kmutil create (Apple kxld)"
   TMPKC="/tmp/l6-aux-${TS}.kc"
   kmutil create -n aux --volume-root / --allow-missing-kdk --kernel "$KERNEL" \
-    -B "$KB" -S "$KS" --repository "$STAGE_REPO" -A "$TMPKC" -z \
+    -B "$KB" -S "$KS" --repository "$EXT" -A "$TMPKC" -z \
     > "/tmp/l6-auxkmutil-${TS}.log" 2>&1 || { tail -30 "/tmp/l6-auxkmutil-${TS}.log"; die "kmutil create failed"; }
   [ -s "$TMPKC" ] || die "kmutil produced empty AuxKC"
   kmutil inspect -a x86_64 -A "$TMPKC" 2>/dev/null | grep -q "com.cmp40hx.NVAccel" || die "NVAccel missing from AuxKC"
   kmutil inspect -a x86_64 -A "$TMPKC" 2>/dev/null | grep -q "com.cmp40hx.NVRMFB" || die "NVRMFB missing from AuxKC"
   kmutil inspect -a x86_64 -A "$TMPKC" 2>/dev/null | grep -q "com.cmp40hx.NVRMAGDC" || die "NVRMAGDC missing from AuxKC"
+  if kmutil inspect -a x86_64 -A "$TMPKC" 2>/dev/null | grep -q "com.nullmoth"; then
+    die "old com.nullmoth.* leaked into AuxKC (conflicts with com.cmp40hx.nvrm7)"
+  fi
 
   echo "[5/6] publish AuxKC -> $KC"
   mv -f "$TMPKC" "$KC"
@@ -119,9 +128,10 @@ rollback_l6() {
     rm -rf "$GB/$b"
     [ -e "$BAK/$b" ] && { cp -R "$BAK/$b" "$GB/$b"; chown -R root:wheel "$GB/$b"; }
   done
-  for k in $NAMES; do
+  for k in $NAMES NVRM; do
     [ -d "$BAK/L-E-$k.kext" ] && { rm -rf "$EXT/$k.kext"; cp -R "$BAK/L-E-$k.kext" "$EXT/$k.kext"; chown -R root:wheel "$EXT/$k.kext"; }
   done
+  [ -d "$BAK/L-E-NVRM-moved.kext" ] && { rm -rf "$EXT/NVRM.kext"; mv "$BAK/L-E-NVRM-moved.kext" "$EXT/NVRM.kext"; chown -R root:wheel "$EXT/NVRM.kext"; }
   rm -rf "$STAGE_REPO"
   status
   echo "回滚完成，重启后回到 v2.0（L4/L5 PASS，无 L6）。"
