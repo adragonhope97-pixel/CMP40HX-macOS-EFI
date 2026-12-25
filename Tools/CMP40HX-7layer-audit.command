@@ -173,9 +173,9 @@ else L5="NOT TESTED"; fi
 L6="NOT TESTED"
 if [ -n "$METAL_OUT" ]; then
   if has "$METAL_OUT" 'CMP 40HX'; then
-    L6="Metal 枚举到 CMP 40HX（见明细）"
+    L6="PASS（Metal 枚举到 CMP 40HX；compute 用 Tools/CMP40HX-metal-compute-test.swift 另行验证）"
   else
-    L6="Metal 未枚举到 CMP 40HX（见明细）"
+    L6="FAIL（Metal 未枚举到 CMP 40HX，见明细）"
   fi
 fi
 
