@@ -89,6 +89,17 @@ def main():
         data[kmod_fileoff + 16:kmod_fileoff + 80] = new_id.ljust(64, b"\0")
         print(f"  renamed kmod_info.name -> {new_id.decode()}")
 
+    # --rename-only: prebuilt v3.1 kexts already have a valid _kmod_info symbol
+    # (OpenCore's KextFindKmodAddress only needs that symbol, not a dedicated
+    # __DATA,__kmod_info section). Growing the Mach-O header to append a section
+    # shifts section file offsets without updating relocation r_address values,
+    # which breaks OC injection. Keep the original Mach-O layout untouched.
+    if "--rename-only" in sys.argv:
+        with open(path, "wb") as f:
+            f.write(data)
+        print(f"  rename-only: Mach-O layout unchanged -> {path}")
+        return
+
     # Find the __DATA section containing _kmod_info (typically __data) and split
     # it into: [prefix] [__kmod_info 196B] [tail]. This keeps the _kmod_info
     # address, its local start/stop relocations, and every symbol address unchanged.

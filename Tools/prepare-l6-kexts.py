@@ -6,8 +6,9 @@ For each NVAccel / NVRMFB / NVRMAGDC:
   2. rename CFBundleIdentifier + IOKitPersonalities.*.CFBundleIdentifier
      from com.nullmoth.<Name> to com.cmp40hx.<Name> (avoid /L/E ID collisions)
   3. patch the name[] field inside the existing _kmod_info payload in place
-  4. add __DATA,__kmod_info section (inject-kmod-info.py)
-  5. ad-hoc codesign
+     (--rename-only: keep prebuilt Mach-O layout untouched; OpenCore only needs
+     the _kmod_info symbol, which v3.1 already exports)
+  4. ad-hoc codesign
 """
 import os
 import plistlib
@@ -44,9 +45,10 @@ def main():
             subprocess.run(["/usr/libexec/PlistBuddy", "-c",
                             "Set :IOKitPersonalities:NVAccel:MetalPluginName "
                             "/Library/NullMoth/GPUBundles/NVMTLDriver", plist], check=True)
-        # 3) rename kmod_info.name in place + add __DATA,__kmod_info section
-        subprocess.run([sys.executable, INJECT, binp, old_id, "--rename-id", new_id], check=True)
-        # 5) ad-hoc sign
+        # 3) rename kmod_info.name in place, keep Mach-O layout untouched
+        subprocess.run([sys.executable, INJECT, binp, old_id, "--rename-id", new_id,
+                        "--rename-only"], check=True)
+        # 4) ad-hoc sign
         subprocess.run(["codesign", "-s", "-", "--force", "--deep", dst], check=True)
         print(f"OK {name}: {new_id} sha={subprocess.check_output(['shasum','-a','256',binp], text=True).split()[0]}")
 
