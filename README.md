@@ -4,15 +4,17 @@
 
 **👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁审查(以 15 号报告为准:137 项 / 19 处修复;14 号报告为早期 118 项 / 13 处口径)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
 
+**🏆 正式版 EFI v2.0(2026-12-25):RM 门禁与 GSP 正式解完** —— 真实 RM 门禁 `NV_OK`(`nvrm-diag-gate-status = 0`)、GSP-RM 启动 `pass2-ok`、`NVRMDisplay` 发布、`VRAM 8 GB`、无 panic;L6 计算仍未包含/NOT TESTED。→ [v2.0 版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [完整 EFI 树](EFI-v2.0-RM-GSP-VERIFIED) · [zip 下载](EFI-v2.0-RM-GSP-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
+
 **🚀 最新实机进展(2026-12-25 16:42):真实 RM 栈 L4 GSP-RM 启动 PASS + L5 GPU 初始化 PASS** —— 上游 `87e524ab` + `620.70.06` 经 `0001`–`0005` 补丁链构建（去 Intel CET external thunk、H7 解码修复、全新 ID `com.cmp40hx.nvrm7`、`IOProbeScore=60000`、620.70.06 同版本 GSP 固件），实测 `nvrm-diag-gate-status = 0`、`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic；L6 待同版本四件套与用户态。→ [16 号计划 §10.8](Docs/research/16-RM-GATE-3B-PLAN.md) · [补丁链说明](Tools/nvrm-patch/README.md) · [审计日志](Logs/CMP40HX-audit-20261225-164256.log)
 
 **✅ 已验收稳定基线:EFI v1.2-LOCAL-VERIFIED(2026-12-23)** —— 本机 stage1 闭环:`GPU_ALIVE` / `PMC_ALIVE`,探针 0.4.3 与自研 NVRM 0.1.0 均已加载;**核显加速问题归类为 EFI 层并已修复**。→ [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
 
 **🧪 历史版本:EFI v1.1-beta-UNTESTED(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
 
-**⚠️ IMPORTANT (EN): full bug audit → [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · NEW: EFI v1.1-beta-UNTESTED (v1.0 untouched, for testing only)**
+**🏆 OFFICIAL RELEASE (EN): EFI v2.0 — RM device gate & GSP officially resolved (NV_OK / `pass2-ok` / `NVRMDisplay` / 8 GB VRAM; L6 compute NOT TESTED) → [v2.0 notes](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [zip](EFI-v2.0-RM-GSP-VERIFIED.zip) · [full bug audit](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)**
 
-**⚠️ 重要 (繁):全專案 Bug 稽核 → [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · 新版本 EFI v1.1-beta-UNTESTED(僅供測試)**
+**🏆 正式版（繁）：EFI v2.0 —— RM 裝置門檻與 GSP 正式解完（NV_OK／`pass2-ok`／`NVRMDisplay`／VRAM 8 GB；L6 運算 NOT TESTED）→ [v2.0 說明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [zip](EFI-v2.0-RM-GSP-VERIFIED.zip) · [全專案 Bug 稽核](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)**
 
 ---
 
@@ -511,6 +513,16 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 | **12-25 16:42** | **L4 / L5 PASS** | `nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic |
 
 最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-die`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**边界**：L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED，待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与 `NVMTLDriver.bundle` 用户态（v3.1 素材已备齐）。
+
+### 23.7 EFI v2.0 正式版（RM 门禁与 GSP 正式解完，2026-12-25）
+
+将 12-25 16:42 实机通过的 EFI 树（L6 三件套部署前的稳定版）固化为正式版 **v2.0**，与旧版本并列发布：
+
+- 目录：[EFI-v2.0-RM-GSP-VERIFIED](EFI-v2.0-RM-GSP-VERIFIED) · 打包：[EFI-v2.0-RM-GSP-VERIFIED.zip](EFI-v2.0-RM-GSP-VERIFIED.zip) · [版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [116 项 SHA-256 清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
+- **正式结论**：RM 设备门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）+ GSP 固件加载 `pass2-ok` + GPU 初始化 `NVRMDisplay` / `VRAM 8 GB`，无 panic；L6 计算 NOT TESTED 且未包含在本版本
+- `NVRM.kext` = `com.cmp40hx.nvrm7`（`e2c7a02f…`），`Kernel>Add` 10 项，`boot-args` 无实验开关，`Target=3`
+- 依赖 `/Library/NullMoth/nvfw/nvidia/620.70.06/` 同版本 GSP 固件（`gsp_tu10x.bin` `92af243e…`）
+- 隐私口径：`PlatformInfo` 身份字段全清、`DeviceProperties` 仅留 CMP 40HX 节点（`PciRoot(0x0)/Pci(0x1,0x0)/Pci(0x0,0x0)`，对应当前 PRIME Z370M-PLUS II 主板）
 
 ---
 
