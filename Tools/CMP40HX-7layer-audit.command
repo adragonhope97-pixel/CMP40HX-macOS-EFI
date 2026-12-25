@@ -133,6 +133,8 @@ rm_gate_hex=$(printf '%s' "$rm_gate_hex_line" | sed -E 's/.*= *//; s/[<>"]//g' |
 diag_gate=$(printf '%s\n' "$IOREG" | grep -i '"nvrm-diag-gate-status"' | head -1 | sed -E 's/.*= *//; s/[<>"]//g' | tr -d '[:space:]')
 diag_stage=$(printf '%s\n' "$IOREG" | grep -i '"nvrm-diag-stage"' | head -1 | sed -E 's/.*= *//; s/[<>"]//g' | tr -d '[:space:]')
 diag_pass=$(printf '%s\n' "$IOREG" | grep -i '"nvrm-diag-passdone"' | head -1 | sed -E 's/.*= *//; s/[<>"]//g' | tr -d '[:space:]')
+# pass2-ok is set after fPassDone=2; 0005 only published passdone on the failure path
+if [ "${diag_stage}" = "pass2-ok" ] && [ -z "${diag_pass}" ]; then diag_pass=2; fi
 if [ -n "${diag_gate}" ]; then
   if [ "${diag_gate}" = "0" ]; then L3B="PASS（真实 RM 门禁 NV_OK，IORegistry nvrm-diag-*；passdone=${diag_pass}, stage=${diag_stage}）"
   else L3B="FAIL（真实 rm_is_supported_device -> ${diag_gate} / stage=${diag_stage}）"; fi
@@ -151,14 +153,19 @@ else
 fi
 
 # ---------------- L4: GSP 固件加载 ----------------
+# -v 下 kprintf 不进 unified log，以 nvrm-diag-stage=pass2-ok 作为真实 GSP-RM 启动证据
 gsp_hits=$(printf '%s\n' "$LOG" | grep -c 'GSP')
-if [ "$nv_n" -lt 1 ]; then L4="NOT TESTED（依赖 L3）"
+nub_n=$(printf '%s\n' "$IOREG" | grep -c '+-o NVRMDisplay')
+if [ "${diag_stage}" = "pass2-ok" ]; then L4="PASS（真实 GSP-RM 启动：rm_init_adapter=OK，nvrm-diag-stage=pass2-ok）"
+elif [ "$nv_n" -lt 1 ]; then L4="NOT TESTED（依赖 L3）"
 elif [ "$gsp_hits" -ge 1 ]; then L4="有 GSP 日志（见明细，需人工判定）"
 else L4="NOT TESTED（无 GSP 日志）"; fi
 
 # ---------------- L5: GPU 初始化 ----------------
 init_hits=$(printf '%s\n' "$LOG" | grep -icE 'GSP.*(ready|loaded|init|success)|gpu.*initiali[sz]ed|gpuInit|rm_init_rm.*ok')
-if [ "$nv_n" -lt 1 ]; then L5="NOT TESTED（依赖 L3）"
+if [ "${diag_stage}" = "pass2-ok" ] && [ "$nub_n" -ge 1 ]; then L5="PASS（GPU adapter up + NVRMDisplay nub 已发布，见 VRAM 识别）"
+elif [ "${diag_stage}" = "pass2-ok" ]; then L5="PASS（GPU adapter up，NVRMDisplay nub 未发布）"
+elif [ "$nv_n" -lt 1 ]; then L5="NOT TESTED（依赖 L3）"
 elif [ "$init_hits" -ge 1 ]; then L5="有初始化日志（见明细，需人工判定）"
 else L5="NOT TESTED"; fi
 

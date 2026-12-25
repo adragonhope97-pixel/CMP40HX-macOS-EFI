@@ -475,11 +475,29 @@ NVIDIA Linux Makefile 自带 `-fcf-protection=full -mfunction-return=thunk-exter
 彻底移除本地 stub：RM 1121/1121、KMS 225/225、链接 0 warnings，
 `nm -u` / `nm -m` 中 `___x86_return_thunk` 均为 0，SHA
 `e2c7a02f224a3949a2a920b922499e19a5250484a8ede9d66f290df341519b32`。
-已切回 620.70.06 同版本固件并部署 ESP，三遍核查通过，待重启验证 `pass2-ok` 与无 panic。
+已切回 620.70.06 同版本固件并部署 ESP，三遍核查通过。
 
-### 10.8 后续路径（待决策）
+### 10.8 2026-12-25 16:42 实机：L4 GSP-RM 启动 PASS，L5 GPU 初始化 PASS
+
+`Logs/CMP40HX-audit-20261225-164256.log` 与 `ioreg -r -c NVRM -l -w0`：
+
+| 证据 | 实测值 | 含义 |
+|---|---|---|
+| `nvrm-diag-gate-status` / `decode-fixed` | `0` / `Yes` | H7 修复在真实 RM 生效 |
+| `nvrm-diag-pmc0 / pmc42` | `0x165F0001` / `0x166A0000` | 活体 |
+| **`nvrm-diag-stage`** | **`pass2-ok`** | **`rm_init_adapter()` 返回 OK，GSP-RM 已在 macOS 下启动** |
+| `nvrm-autogo` / `nvrm-boot-hold` | `up` / `display PARTIAL` | 自动启动完成，显示 arm 部分完成（headless 无物理屏，属预期） |
+| `NVRMDisplay` nub | `1` 实例（registered, matched, active） | display nub 已向 IOKit 发布 |
+| `system_profiler SPDisplaysDataType` | **`VRAM (Total): 8 GB`** | RM 已向系统报告真实显存 |
+| 内核 panic | 无 | CET thunk 根治生效 |
+
+**结论**：L1/L2/L3/L3b/L4/L5 全部通过，真 RM 栈进入内核并驱动 GSP；L6（Metal/Vulkan 枚举）
+仍缺同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与用户态 `NVMTLDriver.bundle`
+（NullMoth v3.1 tarball 已备齐 3.1 四件套 + GPUBundles，待 OC 注入路径与用户态切换）。
+
+### 10.9 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|
-| A. 非 retpoline 重建（当前） | `-mno-retpoline` 重编 RM/KMS 1121+225 单元 + 620.70.06 固件验证 `pass2-ok` | 需 1 次受控重启；已可用一键脚本恢复 |
-| B. 停留在自研基线 | 维持自研 v0.4.0（`L1/L2/L3/L3b 等价/L7 PASS`），不再冲真实 GSP | 零风险，CMP 40HX 算力不启用 |
+| A. 冲 L6 | 3.1 四件套换新 ID + `__kmod_info` 经 OC 注入，替换 `/Library/GPUBundles` 为 3.1 用户态 | 改动大；需保留备份与一键回滚 |
+| B. 停留在 L5 | 维持当前已验收 H7 NVRM（`e2c7a02f…`），CMP 40HX 算力暂不启用 | 零风险，系统稳定 |
