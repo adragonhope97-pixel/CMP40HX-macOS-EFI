@@ -421,10 +421,39 @@ from」，需补齐 620.70.06 的 `gsp_tu10x.bin` / `ucodes_tu10x.bin`（来源�
 三遍核查通过（三处 SHA、权限与 615.78.08 保留 / ESP kext UUID 与源码路径 / 审计脚本同步）。
 待重启验证 `nvrm-diag-stage = pass2-ok` 与 `NVRMDisplay` nub 发布。
 
-### 10.6 后续路径（待决策）
+### 10.6 2026-12-25 16:06 实机崩溃（Kernel NX fault）与 EFI 回退
+
+补齐 620.70.06 GSP 固件后重启，启动约 103 秒（100 s auto-go settle 之后）内核 panic：
+
+```
+panic(cpu 2): Kernel trap at 0xffffff8c838b4dd0, type = 14=page fault
+Fault CR2: 0xffffff8c838b4dd0, Kernel NX fault, PL: 0
+0xffffff8c838b4cc0 : com.cmp40hx.nvrm7 : _nv_vasprintf + 0x21
+0xffffff8c838b4dd0 : com.cmp40hx.nvrm7 : __ZN4NVRM2goEj + 0xb90
+0xffffff8c838b4e70 : com.cmp40hx.nvrm7 : __ZN4NVRM6autoGoEPvi + 0x678
+Boot args: -v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm
+```
+
+RIP = CR2 = 栈地址（RBP `0xffffff8c838b4cc0` 附近），`_nv_vasprintf` 返回时跳到 NX 栈页：
+固件就绪后 RM 在 `go()` 中走格式化/日志路径时返回地址被破坏（`0003` 的 clang 21 retpoline /
+`__x86_return_thunk` stub 与 RM 620.70.06 组合的风险暴露）。**结论：H7 上游 NVRM + 620.70.06
+固件组合不可用于日常开机**，已停在该层，回到已验收的自研 v0.4.0 稳定基线。
+
+**EFI-die 修复**：将 U 盘 `/Volumes/系统/EFI-die`（从崩溃 ESP 拷出的 EFI）恢复为
+2026-12-23 23:39 已验收配置：
+- `OC/config.plist` ← 干净 boot-args（无实验开关）、`Target=3`、`Kernel->Add` 10 项
+- `OC/OpenCore.efi` ← 定制稳定版 `9ef21f9d…14d4`（换掉 DEBUG 1.0.8 `11ba0b76…9875`）
+- `OC/Kexts/NVRM.kext` ← 自研 `com.cmp40hx.nvrm (0.4.0)` `51d49fa9…b9250`（换掉 H7 `com.cmp40hx.nvrm7`）
+- 清理 U 盘 FAT32 的 `._*` AppleDouble；崩溃版备份在 `/Volumes/系统/EFI-die-broken-20261225-161135`
+- 三遍核查通过；一键写回 ESP：`Tools/CMP40HX-restore-efi-from-usb.command`
+
+**已闭环成果不受影响**：L3b 真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）、H7 解码关闭读全 F
+已在真实 RM 与自研等价门禁双向证实；L4/L5/L6 仍待解决 retpoline/固件 ABI 后重开。
+
+### 10.7 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|
-| A. DEBUG OpenCore 抓日志 | 临时替换官方同版本 DEBUG `OpenCore.efi` → 重启读 `EFI/OC/Logs` 的 `OCAK:` 诊断 → 换回原版 | 不动 SIP、可一键还原；需下载 DEBUG 包与一次重启 |
-| B. 放行 `/L/E` | 恢复模式降 SIP + `amfi_get_out_of_my_way=1`，让 2.6.5 四件套恢复 11-01 加载状态 | 改变系统安全态势，需用户明确同意 |
-| C. 瘦身上游 kext | 裁剪 4 个非 Turing 内嵌 shader blobs，把 17.4MB 降到缓冲区可接受范围 | 工程量大，可能破坏 RM 固件加载 |
+| A. 修 retpoline/NX | 用 `-fno-ret-protector` 或非 retpoline 的 clang 重建 RM/KMS，消除 `_nv_vasprintf` 返回地址破坏 | 需重编 1121+225 单元并重新验证 |
+| B. 固件回退对照 | 用 615.78.08 固件 + 620.70.06 RM 复测是否仍 NX fault，区分固件 ABI 与 retpoline | 需 1 次受控重启，有再次 panic 风险 |
+| C. 停留在自研基线 | 维持自研 v0.4.0（`L1/L2/L3/L3b 等价/L7 PASS`），不再冲真实 GSP | 零风险，CMP 40HX 算力不启用 |
