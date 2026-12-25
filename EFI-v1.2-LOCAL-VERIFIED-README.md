@@ -12,7 +12,7 @@
 |----|--------|------|
 | 系统 | macOS 26.7.2 (build 25G332) | `sw_vers` |
 | 机型 | iMac20,1 | 系统报告 |
-| 主板 / CPU | ASUS ROG STRIX Z370-F GAMING / Intel Xeon E-2124G | HARDWARE.md |
+| 主板 / CPU | ASUS PRIME Z370M-PLUS II / Intel Xeon E-2174G（EFI v1.1-beta 之前为 Z370-F / E-2124G） | HARDWARE.md |
 | 显示输出 | Intel UHD Graphics P630，2560×1440 @ 60Hz | `system_profiler SPDisplaysDataType` |
 | CMP 40HX | `10DE:1F0B`（系统报告显示 `0x1f02` 系 `device-id` 注入生效）、Rev `0x00A1`、Subsystem `1043:8804`、PCIe x16 / 2.5 GT/s | `system_profiler SPPCIDataType` |
 | 本次启动 | 2026-12-23 20:56:25 | `sysctl -n kern.boottime` |

@@ -40,10 +40,14 @@
 
 明细与证据来源见 [HARDWARE.md](HARDWARE.md)。
 
+**平台沿革**:EFI v1.1-beta 之前为旧硬件平台;自 EFI v1.1-beta 起更换为主板 ASUS PRIME Z370M-PLUS II + CPU Intel Xeon E-2174G,其余硬件不变。
+
 | 类别 | 型号 | 证据 |
 |------|------|------|
-| 主板 | ASUS ROG STRIX Z370-F GAMING | 实测环境 |
-| CPU | Intel Xeon E-2124G(Coffee Lake-S) | 实测环境 |
+| 主板(EFI v1.1-beta 之前,旧硬件) | ASUS ROG STRIX Z370-F GAMING | 历史实测环境 |
+| CPU(EFI v1.1-beta 之前,旧硬件) | Intel Xeon E-2124G(Coffee Lake-S) | 历史实测环境 |
+| 主板(EFI v1.1-beta 起,当前) | ASUS PRIME Z370M-PLUS II | 用户声明 + 当前实测环境 |
+| CPU(EFI v1.1-beta 起,当前) | Intel Xeon E-2174G(Coffee Lake-S) | 用户声明 + 当前实测环境 |
 | NVIDIA GPU | CMP 40HX — `10DE:1F0B`,Rev `0x00A1` | macOS 系统报告实测 |
 | 内存 / Wi-Fi | BLOCKED(无实测证据,不填写) | — |
 
@@ -127,7 +131,7 @@
 
 ## 七、使用限制(逐条)
 
-1. 本包以"作者机器(Coffee Lake-S + Xeon + Z370-F)"为参照;其他平台逐项评估,不可照搬。
+1. 本包以"作者机器(Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II;EFI v1.1-beta 之前为 E-2124G + Z370-F)"为参照;其他平台逐项评估,不可照搬。
 2. `model` 注入路径必须按你自己的 IORegistry 复核。
 3. 本包**不提供** NVIDIA 驱动;NullMoth 为独立第三方项目,其许可(PolyForm Noncommercial)与系统要求自行评估。
 4. OpenCL 在 NullMoth 功能范围内,但 CMP 40HX 上尚未实测;支持程度取决于驱动初始化结果。
@@ -537,10 +541,14 @@ This project explores macOS / OpenCore EFI adaptation and driver compatibility f
 
 Full details and evidence: [HARDWARE.md](HARDWARE.md).
 
+**Platform history**: before EFI v1.1-beta the platform used the older hardware; starting with EFI v1.1-beta the motherboard was changed to ASUS PRIME Z370M-PLUS II and the CPU to Intel Xeon E-2174G. All other hardware is unchanged.
+
 | Category | Model | Evidence |
 |----------|-------|----------|
-| Motherboard | ASUS ROG STRIX Z370-F GAMING | verified environment |
-| CPU | Intel Xeon E-2124G (Coffee Lake-S) | verified environment |
+| Motherboard (before EFI v1.1-beta, old hardware) | ASUS ROG STRIX Z370-F GAMING | historical verified environment |
+| CPU (before EFI v1.1-beta, old hardware) | Intel Xeon E-2124G (Coffee Lake-S) | historical verified environment |
+| Motherboard (EFI v1.1-beta onward, current) | ASUS PRIME Z370M-PLUS II | author statement + current verified environment |
+| CPU (EFI v1.1-beta onward, current) | Intel Xeon E-2174G (Coffee Lake-S) | author statement + current verified environment |
 | NVIDIA GPU | CMP 40HX — `10DE:1F0B`, Rev `0x00A1` | measured on target machine |
 | Memory / Wi-Fi | BLOCKED (no measurement evidence; left blank) | — |
 
@@ -594,7 +602,7 @@ This is a “platform-specific template”, not a ready-to-boot EFI. Skipping an
 
 ### Usage Restrictions
 
-1. Authored against Coffee Lake-S + Xeon + Z370-F; evaluate other platforms item by item.
+1. Authored against Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II (before EFI v1.1-beta: E-2124G + Z370-F); evaluate other platforms item by item.
 2. Re-verify the injection path on your own hardware.
 3. No NVIDIA driver is bundled; NullMoth is a separate third-party project (PolyForm Noncommercial license — evaluate yourself).
 4. OpenCL is listed in the NullMoth feature scope but is unverified on the CMP 40HX; actual support depends on driver init results.
@@ -816,10 +824,14 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 明細與證據來源見 [HARDWARE.md](HARDWARE.md)。
 
+**平台沿革**：EFI v1.1-beta 之前為舊硬體平台；自 EFI v1.1-beta 起更換為主機板 ASUS PRIME Z370M-PLUS II ＋ CPU Intel Xeon E-2174G，其餘硬體不變。
+
 | 類別 | 型號 | 證據 |
 |------|------|------|
-| 主機板 | ASUS ROG STRIX Z370-F GAMING | 實測環境 |
-| CPU | Intel Xeon E-2124G（Coffee Lake-S） | 實測環境 |
+| 主機板（EFI v1.1-beta 之前，舊硬體） | ASUS ROG STRIX Z370-F GAMING | 歷史實測環境 |
+| CPU（EFI v1.1-beta 之前，舊硬體） | Intel Xeon E-2124G（Coffee Lake-S） | 歷史實測環境 |
+| 主機板（EFI v1.1-beta 起，現行） | ASUS PRIME Z370M-PLUS II | 使用者聲明 ＋ 現行實測環境 |
+| CPU（EFI v1.1-beta 起，現行） | Intel Xeon E-2174G（Coffee Lake-S） | 使用者聲明 ＋ 現行實測環境 |
 | NVIDIA GPU | CMP 40HX — `10DE:1F0B`，Rev `0x00A1` | macOS 系統資訊實測 |
 | 記憶體／Wi-Fi | BLOCKED（無實測證據，不填寫） | — |
 
@@ -903,7 +915,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 ### 使用限制（逐條）
 
-1. 本包以「作者機器（Coffee Lake-S + Xeon + Z370-F）」為參照；其他平台逐項評估，不可照搬。
+1. 本包以「作者機器（Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II；EFI v1.1-beta 之前為 E-2124G + Z370-F）」為參照；其他平台逐項評估，不可照搬。
 2. `model` 注入路徑必須按你自己的 IORegistry 複核。
 3. 本包**不提供** NVIDIA 驅動；NullMoth 為獨立第三方專案，其授權（PolyForm Noncommercial）與系統要求自行評估。
 4. OpenCL 在 NullMoth 功能範圍內，但 CMP 40HX 上尚未實測；支援程度取決於驅動初始化結果。
