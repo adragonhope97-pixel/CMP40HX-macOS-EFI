@@ -71,8 +71,9 @@ nm -m "$UP/out-h7/NVRM.kext/Contents/MacOS/NVRM" | grep '_kmod_info$'
 - `build_nvrm.sh`：0 warnings，产物 17,256,272 B
 - `__DATA,__kmod_info` 段 `0xc4`（196 B）存在、`_kmod_info` external 符号存在、`start=0x570/stop=0x580`
 - **bundle ID 改用全新 `com.cmp40hx.nvrm7`**（Info.plist 两处 + `__kmod_info.name`，与旧 ID 同为 17 字符以保持 196B 布局）；注意 23:05 实机已证伪「旧 ID bundle ID 冲突」这一早期归因，真正注入失败根因见下方 `0003`
-- 补丁链：`0001-headless-3d-skip-raster.patch`（H7 修复）+ `0002-oc-kmod-info.patch`（显式 `__DATA,__kmod_info`）+ `0003-define-x86-return-thunk.patch`（消除 clang 21 retpoline 的 `___x86_return_thunk 0-value`）+ `0004-raise-io-probe-score.patch`（`IOProbeScore 1000 → 60000`，压过自研探针 40000）+ `0005-go2-ioreg-diag.patch`（`-v` 下 unified log 不捕获 kprintf，改由 `nvrm-diag-*` IORegistry 属性暴露 `go(2)` 失败点）
-- 最终 ad-hoc 签名后 SHA-256：`ad614790146cf866193382828902b8e20339279039bec2e95c4e6373216896cb`（`nm -u` 中 undefined `___x86_return_thunk` = 0）
+- 补丁链（`0001`–`0005` 零 fuzz 复现构建树 EXACT）：
+  `0001-headless-3d-skip-raster.patch`（H7 修复）+ `0002-oc-kmod-info.patch`（显式 `__DATA,__kmod_info`）+ `0003-drop-cet-thunk.patch`（覆盖 NVIDIA Linux Makefile 的 `-fcf-protection=full -mfunction-return=thunk-extern`，从源头消除 `___x86_return_thunk`；旧 `0003-define-x86-return-thunk.patch` 本地 stub 已弃用，因会在 `NVRM::go() → _nv_vasprintf` 触发 Kernel NX fault）+ `0004-raise-io-probe-score.patch`（`IOProbeScore 1000 → 60000`，压过自研探针 40000）+ `0005-go2-ioreg-diag.patch`（`-v` 下 unified log 不捕获 kprintf，改由 `nvrm-diag-*` IORegistry 属性暴露 `go(2)` 失败点）
+- 最终 ad-hoc 签名后 SHA-256：`e2c7a02f224a3949a2a920b922499e19a5250484a8ede9d66f290df341519b32`（`nm -u` 与 `nm -m` 中 `___x86_return_thunk` 均为 0；RM 1121/1121 + KMS 225/225 + 链接 0 warnings）
 - 产物放在 U 盘 `/Volumes/系统/CMP40HX-NVRM-H7/NVRM.kext`，由
   [CMP40HX-deploy-h7-nvrm.command](../CMP40HX-deploy-h7-nvrm.command) 部署与回滚；
   07:34 已部署至 ESP（备份 `~/Desktop/40hx_driver/CMP40HX-NVRM-backup-h7-probe60k-20261224-073414.kext`），

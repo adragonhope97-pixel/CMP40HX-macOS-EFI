@@ -450,10 +450,36 @@ RIP = CR2 = 栈地址（RBP `0xffffff8c838b4cc0` 附近），`_nv_vasprintf` 返
 **已闭环成果不受影响**：L3b 真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）、H7 解码关闭读全 F
 已在真实 RM 与自研等价门禁双向证实；L4/L5/L6 仍待解决 retpoline/固件 ABI 后重开。
 
-### 10.7 后续路径（待决策）
+### 10.7 2026-12-25 16:28 固件对照结论与 retpoline 根治
+
+**对照实验（路径 3）**：保持 H7 `com.cmp40hx.nvrm7` (`ad614790…`) 与稳定 config 不变，仅把
+`620.70.06` 固件槽换成 615.78.08（`gsp_tu10x.bin` `0c6124c1…`），重启结果
+（`Logs/CMP40HX-audit-20261225-162815.log`）：
+
+```
+nvrm-diag-gate-status = 0, decode-fixed = Yes, pmc0/42 = 0x165F0001/0x166A0000
+nvrm-diag-passdone = 1, stage = rm_init_adapter, go2-result = 0xe00002bc
+```
+
+**无 panic**：与 620.70.06 固件时完全相同的功能结果，但不再触发 `NVRM::go() → _nv_vasprintf`
+NX fault。说明 620.70.06 固件让 RM 走到了格式化/日志路径，而 clang 21 默认 retpoline
+（`___x86_return_thunk` / `0003` 本地 stub）在该路径破坏返回地址；615.78.08 固件在更早处
+被 RM 拒绝，绕过了该路径，但也无法启动 GSP。
+
+**根治（路径 4，16:36 已完成构建与部署）**：`___x86_return_thunk` 的真正来源是
+NVIDIA Linux Makefile 自带 `-fcf-protection=full -mfunction-return=thunk-extern`
+（CET external thunk），`-mno-retpoline` 单独无效；XNU 不支持 CET，导致 `0003` 本地 stub
+在 `NVRM::go() → _nv_vasprintf` 返回路径上触发 NX fault。新
+`0003-drop-cet-thunk.patch` 在 `build_rm620.sh` / `build_kms620.sh` 的 compile_cmds
+末尾（KMS 在 `-c` 前）覆盖 `-fcf-protection=none -mfunction-return=keep -mno-retpoline`，
+彻底移除本地 stub：RM 1121/1121、KMS 225/225、链接 0 warnings，
+`nm -u` / `nm -m` 中 `___x86_return_thunk` 均为 0，SHA
+`e2c7a02f224a3949a2a920b922499e19a5250484a8ede9d66f290df341519b32`。
+已切回 620.70.06 同版本固件并部署 ESP，三遍核查通过，待重启验证 `pass2-ok` 与无 panic。
+
+### 10.8 后续路径（待决策）
 
 | 路径 | 做法 | 代价 / 风险 |
 |---|---|---|
-| A. 修 retpoline/NX | 用 `-fno-ret-protector` 或非 retpoline 的 clang 重建 RM/KMS，消除 `_nv_vasprintf` 返回地址破坏 | 需重编 1121+225 单元并重新验证 |
-| B. 固件回退对照 | 用 615.78.08 固件 + 620.70.06 RM 复测是否仍 NX fault，区分固件 ABI 与 retpoline | 需 1 次受控重启，有再次 panic 风险 |
-| C. 停留在自研基线 | 维持自研 v0.4.0（`L1/L2/L3/L3b 等价/L7 PASS`），不再冲真实 GSP | 零风险，CMP 40HX 算力不启用 |
+| A. 非 retpoline 重建（当前） | `-mno-retpoline` 重编 RM/KMS 1121+225 单元 + 620.70.06 固件验证 `pass2-ok` | 需 1 次受控重启；已可用一键脚本恢复 |
+| B. 停留在自研基线 | 维持自研 v0.4.0（`L1/L2/L3/L3b 等价/L7 PASS`），不再冲真实 GSP | 零风险，CMP 40HX 算力不启用 |

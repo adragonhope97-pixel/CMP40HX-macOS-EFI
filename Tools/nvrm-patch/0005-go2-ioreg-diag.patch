@@ -95,3 +95,8 @@
          fPassDone = 2;
          enableAspmL1();
          rtd3Arm();
+@@ -3029,3 +3054,4 @@
+ 
+ extern "C" kern_return_t _start(kmod_info_t *ki, void *d) { return KERN_SUCCESS; }
+ extern "C" kern_return_t _stop(kmod_info_t *ki, void *d)  { return KERN_SUCCESS; }
++

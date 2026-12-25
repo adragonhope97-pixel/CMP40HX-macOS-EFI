@@ -1,0 +1,30 @@
+--- a/build/build_rm620.sh
++++ b/build/build_rm620.sh
+@@ -61,8 +61,12 @@
+ for l in sys.stdin:
+     l = l.rstrip("\n")
+     assert l.startswith("cc "), l[:40]
+-    l = "clang -arch x86_64 -mmacosx-version-min=15.0 -mkernel -DNV_DARWIN -fcf-protection=branch " + l[3:]
++    l = "clang -arch x86_64 -mmacosx-version-min=15.0 -mkernel -DNV_DARWIN " + l[3:]
+     l = l.replace(" -mcmodel=kernel", "").replace(" -fno-pic", "")
++    # XNU does not support Intel CET; NVIDIA Linux Makefile emits
++    # -fcf-protection=full -mfunction-return=thunk-extern which makes clang emit
++    # jmp ___x86_return_thunk instead of retq. Override at the end of the command line.
++    l += " -fcf-protection=none -mfunction-return=keep -mno-retpoline"
+     print(l)' > "$O/compile_cmds.sh"
+ n=$(wc -l < "$O/compile_cmds.sh"); echo "compile commands: $n"
+ rm -rf "$O/.err"; mkdir -p "$O/.err"
+--- a/build/build_kms620.sh
++++ b/build/build_kms620.sh
+@@ -14,7 +14,10 @@
+     l = l.rstrip("\n")
+     cc, rest = l.split(" ", 1)
+     tool = {"cc": "clang", "c++": "clang++"}[cc]   # the DisplayPort library is C++
+-    print(tool + " -arch x86_64 -mmacosx-version-min=15.0 -mkernel -DNV_DARWIN -fcf-protection=branch " + rest.replace(" -mcmodel=kernel", "").replace(" -fno-pic", ""))' > "$O/compile_cmds.sh"
++    # XNU does not support Intel CET; override NVIDIA Linux Makefile flags right before -c.
++    r = rest.replace(" -mcmodel=kernel", "").replace(" -fno-pic", "")
++    r = r.replace(" -c ", " -fcf-protection=none -mfunction-return=keep -mno-retpoline -c ", 1)
++    print(tool + " -arch x86_64 -mmacosx-version-min=15.0 -mkernel -DNV_DARWIN " + r)' > "$O/compile_cmds.sh"
+ n=$(wc -l < "$O/compile_cmds.sh" | tr -d " "); echo "modeset compile commands: $n"
+ # the identity string is a make step (user@host and the date); write the shipped wording instead
+ printf '%s\n' 'const char  NV_KMS_ID[] = "nvidia id: NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64 '"$V"' Release Build (NullMoth Systems)";' \
