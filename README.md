@@ -780,7 +780,57 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
 - **NVIDIA `open-gpu-kernel-modules` 620.70.06 公开头文件**（`cl00de.h`、`ctrl00de.h`、`ctrl2080perf.h`、`nv_escape.h` 等）：RUSD 布局、映射结构与命令常量来源；NVML 公开 `nvml.h` 接口语义参考。
 - **Apple IOKit / Metal / SwiftUI 文档与公开 ABI**：用户客户端通信、`IOSurface` 跨设备纹理共享与图形渲染基础。
 
+
+<a id="release-v3-55beta"></a>
+## 二十五、v3.55Beta 与 40hxGen3 v0.15Beta：实验性视频输出解锁 + 信号输出切换（供技术人员二次完善）
+
+> **⚠️ 重要使用声明（EFI 与软件均适用）**
+> 本次发行的 **EFI `v3.55Beta`** 与 **`40hxGen3 v0.15Beta`** **均供技术人员二次完善或修改使用，不建议普通用户使用**。
+
+### 25.1 本次新增与完成状态
+- **新增功能：解锁视频输出**（40HX J1 DP / J5 DVI-D 视频输出解锁，实验性 EFI `40HXDISP.EFI`）。
+- **当前完成度：暂时未完成（Beta）**。该入口目前只做 PDISP 前端熔丝/时钟/UPHY 部分的实验性初始化，**尚未完成视频输出全链路**（TMDS 输出级、Head 输出使能、VBIOS DCB 显示表与驱动显示栈闭环均未打通），接上 DP 或 DVI 显示器**不保证出画面**。
+
+### 25.2 GSP 与 Metal 的硬冲突（必读）
+- **因为关闭 GSP 无法启用 Metal**：40HX 在 macOS 下的 Metal 3D 加速依赖 GSP 固件（macOS 宿主 RM 强制加载 GSP 且不允许回退 monolithic RM）。关闭 GSP 的显示解锁路线在 macOS 下**无法启用 40HX 的 Metal**；在开启 GSP 的情况下强行干预显示初始化，实测也可能影响 40HX Metal 的稳定性。
+- 因此不要指望“视频输出点亮”和“40HX Metal 加速”在当前 Beta 阶段同时兼得。
+
+### 25.3 日常用还是测试视频输出？开机怎么选
+| 你的目的 | 开机在 OpenCore 菜单选择 | 说明 |
+|---|---|---|
+| **不想跑视频输出**（正常使用 Gen3 + Metal 3D） | **`CMP40HX Gen3 Unlock (EFI)`** | 走原 `40HXUNLK.EFI` Gen3 解锁，正常启用 40HX Metal 加速，正常使用 `40hxGen3` 的调速/风扇/监控/信号切换功能 |
+| **测试视频输出解锁**（仅技术人员） | 显示解锁测试入口（如 `CMP40HX Display Unlock Test (EFI)`） | 运行 `40HXDISP.EFI`，参数 `--return-to-bootloader --experimental-display`，退回 OC 后直接进系统 |
+
+- 注意：**同一上电周期内不要连续点多个解锁 EFI**（实测先显示解锁再点 Gen3 EFI 会报 `NOT_READY` 中止）。每次换测试项请**完全关机断电后冷启动**，且每次只运行一个解锁 EFI。
+
+### 25.4 `40hxGen3 v0.15Beta` 更新内容
+- 新增第 10 个页签 **「信号输出切换」**（`Sources/SignalOutput.swift`）：
+  - 通过核显 I2C/DDC/CI 通道给显示器发指令切换物理输入源，不拔线、不用按显示器实体键；
+  - 独立配置 **核显输入**（默认 `0x11`）、**40HX DVI（J5 DVI-D）**（默认 `0x03`）、**40HX DP（J1）**（默认 `0x0F`），支持“记当前”自学习编号；**移除 HDMI 按钮**（本卡出厂只有 J1 DP 与 J5 DVI-D，无原生 HDMI 母座）；
+  - **安全试切**：试切到 DVI 或 DP 后默认 **30 秒自动切回核显**，倒计时**可自由输入（3–600 秒）**或选 `10/30/60/120s`；支持“保持（取消切回）”；
+  - 支持在 macOS 识别双屏后用 CoreGraphics 切换主桌面（菜单栏所在屏）。
+- 版本号已更新为 `0.15Beta`（`CFBundleShortVersionString = 0.15Beta`，`CFBundleVersion = 15`）。源码位于 [`Tools/40hxGen3/`](Tools/40hxGen3/)。
+
+### 25.5 下载与校验（EFI 与软件同 Release 发行）
+两者已一同发布到 GitHub Release **[`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)**：
+
+| 资产 | 内容 | 下载链接 | SHA-256 |
+|---|---|---|---|
+| `CMP40HX-EFI-v3.55Beta.zip` | EFI 包：含 `40HXDISP.EFI`（实验视频解锁）+ `40HXUNLK.EFI`（原 Gen3 解锁）+ OC 配置示例与说明 + Bug 审计文档 | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/CMP40HX-EFI-v3.55Beta.zip) | `195de87aa1bedba985fb7b82218a40871f033f4b41748e6fe1b665a7401b14fc` |
+| `40hxGen3-v0.15Beta.dmg` | `40hxGen3` v0.15Beta 安装镜像（ad-hoc 签名，含源码说明） | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/40hxGen3-v0.15Beta.dmg) | `23a555f62fe41d86fb090d13a03b44c7c623da0de7d4f5dc11f54a4e6ca3141e` |
+
+- 仓库内 EFI 目录：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/)（含单独文件、SHA-256 与二次开发说明）。
+- **给二次修改者的资料**：我们对官方显示解锁 EFI 二进制与对应源码做了深度审计（PDISP/TMDS/Head 寄存器覆盖验证、AUX 状态掩码错误、J5 假阳性 Ready、GPIO HPD 路由错位、PLM 恢复放水、Above-4G/BAR 与 VT-d 跨机门槛等），已整理在 **[`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md)**，便于技术人员在此基础上修改完善。
+
+### 25.6 署名
+- 实验显示解锁 EFI 二进制来自第三方开源项目 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) Release v3.2.0（MIT License，`40HXUNLK.EFI` 原文件，SHA-256 `f2fb02a6…`），其显示研究参考自 [cat3399/cmp40hx-display-unlock](https://github.com/cat3399/cmp40hx-display-unlock)。
+
+---
+
 ## English
+
+> **⚠️ v3.55Beta & 40hxGen3 v0.15Beta (for developers/technicians only — NOT recommended for general users):** Adds experimental **video output unlock** (`40HXDISP.EFI --experimental-display`), which is **currently unfinished** and may not drive DP/DVI outputs. **Turning off GSP disables Metal** on macOS because 40HX Metal 3D acceleration depends on GSP. **If you do not want to run video output unlock, choose `CMP40HX Gen3 Unlock (EFI)` at the OpenCore boot menu.** Both the EFI and `40hxGen3 v0.15Beta` (adds DDC/CI DVI/DP signal-source switching, HDMI removed, 30s user-configurable auto-revert timer) are published together in Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta) for further modification/research by technical users. Full details in [Chapter 25](#release-v3-55beta) and [EFI display audit](Docs/40HX-DISPLAY-EFI-AUDIT.md). 
+
 
 > **🏆 Official release EFI v3.0 (2026-12-25 20:24): L6 Metal/Vulkan compute unlocked — L1–L7 all PASS** — Metal enumerates 2 devices: `Intel(R) UHD Graphics 630` + **`NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`** (`command-queue-OK`); real Metal compute **1024/1024 readback PASS**. Built with AuxKC aux kexts (`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`, source-built 3.1) + NullMoth 3.1 `GPUBundles` + `boot-args` `nvaccel=1 nvfb=1`. → [v3.0 notes](EFI-v3.0-METAL-VERIFIED-README.md) · [tree](EFI-v3.0-METAL-VERIFIED) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [checksums](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [full journey](Docs/research/17-L6-METAL-JOURNEY.md)
 >
@@ -1097,6 +1147,9 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 ---
 
 ## 繁體中文（中国台湾省）
+
+> **⚠️ v3.55Beta 與 40hxGen3 v0.15Beta（僅供技術人員二次完善或修改，不建議一般使用者使用）**：新增**視訊輸出解鎖**（實驗性 `40HXDISP.EFI`），**目前尚未完成**，不保證點亮 DP/DVI；**因為關閉 GSP 無法啟用 Metal**（macOS 下 40HX 的 Metal 加速依賴 GSP）。**若不想跑視訊輸出，開機時在 OpenCore 選單選擇 `CMP40HX Gen3 Unlock (EFI)`**。EFI 與軟體（新增 DDC/CI DVI/DP 輸入源切換、移除 HDMI、預設 30 秒可自訂自動切回倒數）已同步發布於 Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)，詳見[第二十五章](#release-v3-55beta)與[顯示 EFI 稽核文件](Docs/40HX-DISPLAY-EFI-AUDIT.md)。
+
 
 > Taiwan Province of China
 

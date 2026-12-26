@@ -1167,6 +1167,7 @@ struct ContentView: View {
                 case 6: gpuControlTab
                 case 7: gpuMonitorTab
                 case 8: gpuBurnTab
+                case 9: signalTab
                 default: switchTab
                 }
             }
@@ -1196,7 +1197,7 @@ struct ContentView: View {
                 .font(.system(size: 26)).foregroundStyle(.blue)
             VStack(alignment: .leading, spacing: 2) {
                 Text("40hxGen3").font(.system(size: 20, weight: .bold))
-                Text("Gen2→Gen3 切换 · 开机自动 · 带宽基准 · 环境体检 · 温度风扇与自定义曲线 · 显卡主控/监控日志/烤机 · \(vm.osVersion)")
+                Text("Gen2→Gen3 切换 · 开机自动 · 带宽基准 · 环境体检 · 温度风扇与自定义曲线 · 显卡主控/监控日志/烤机 · 信号输出切换 · \(vm.osVersion)")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             if vm.thermal.tempOk || vm.thermal.fanOk {
@@ -1255,6 +1256,7 @@ struct ContentView: View {
                 Text("显卡主控面板").tag(6)
                 Text("硬件监控与日志").tag(7)
                 Text("满载烤机与基准").tag(8)
+                Text("信号输出切换").tag(9)
             }
             .pickerStyle(.segmented)
             .labelsHidden()

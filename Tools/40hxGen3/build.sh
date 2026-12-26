@@ -25,7 +25,7 @@ xcrun swiftc -O -parse-as-library -target x86_64-apple-macos15.0 \
   "$HERE/Sources/FanFeature.swift" "$HERE/Sources/FanRenderTabs.swift" \
   "$HERE/Sources/RUSDBridge.swift" "$HERE/Sources/GPUBurnEngine.swift" "$HERE/Sources/GlobalHotKeys.swift" \
   "$HERE/Sources/HUDWindow.swift" "$HERE/Sources/GPUControlFeature.swift" "$HERE/Sources/GPUControlViews.swift" \
-  "$HERE/Sources/main.swift" \
+  "$HERE/Sources/SignalOutput.swift" "$HERE/Sources/main.swift" \
   -framework SwiftUI -framework AppKit -framework IOKit -framework Metal -framework QuartzCore -framework IOSurface -framework UniformTypeIdentifiers -framework Carbon
 
 echo "[3/4] 写入 Info.plist…"
@@ -42,8 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>40hxGen3</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>0.15Beta</string>
+  <key>CFBundleVersion</key><string>15</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Misc.Tools[0] 单项示例</key>
+	<dict>
+		<key>Arguments</key>
+		<string>--return-to-bootloader --experimental-display</string>
+		<key>Auxiliary</key>
+		<false/>
+		<key>Enabled</key>
+		<true/>
+		<key>Name</key>
+		<string>CMP40HX Display Unlock Test (EFI)</string>
+		<key>Path</key>
+		<string>40HXDISP.EFI</string>
+		<key>RealPath</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
