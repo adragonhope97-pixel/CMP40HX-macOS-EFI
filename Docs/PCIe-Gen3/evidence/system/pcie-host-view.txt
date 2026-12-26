@@ -1,0 +1,18 @@
+--- system_profiler SPDisplaysDataType (excerpt)
+    NVIDIA CMP 40HX:
+
+      Chipset Model: NVIDIA CMP 40HX
+      Type: GPU
+      Bus: PCIe
+      Slot: Slot-1
+      PCIe Lane Width: x16
+      VRAM (Total): 8 GB
+      Vendor: NVIDIA (0x10de)
+      Device ID: 0x1f02
+      Revision ID: 0x00a1
+      Metal Support: Metal 4
+
+--- ioreg GFX0 IOPCIExpress properties (cached at probe)
+  |   "IOPCIExpressLinkCapabilities" = 4537603
+  |   "IOPCIExpressLinkCapabilities2" = 14
+  |   "IOPCIExpressLinkStatus" = 4353

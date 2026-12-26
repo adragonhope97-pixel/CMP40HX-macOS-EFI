@@ -1,0 +1,20 @@
+# Transcribed terminal output from session (2026-12-26 02:13-02:22 CST), BEFORE the os_strtoul fix.
+# NVRM then: e2c7a02f... (os_strtoul stub => nvregdwords values parsed as 0 => RMPcieLinkSpeed=0)
+
+$ bash Tools/CMP40HX-gen3-pcie-tool.command status        # after cold boot #2 (EFI RealPath=true, unlock OK)
+before: LCAP=0x00453d02 (max Gen2 x16)  LNKSTA=0x11010140 (Gen1 x16)  genInfo=0x00001000 (cap=Gen2 cur=Gen1 gpu=Gen1 speedChangesDisabled=0)
+
+$ bash Tools/CMP40HX-gen3-pcie-tool.command gen3          # non-root
+SET_PCIE_SPEED(2) -> status=0x1b
+SET_PCIE_SPEED(3) -> status=0x1b
+
+$ osascript ... with administrator privileges: CMP40HX-gen3-pcie-tool.command gen3   # root
+before: LCAP=0x00453d02 (max Gen2 x16)  LNKSTA=0x11010140 (Gen1 x16)  genInfo=0x00001000 (cap=Gen2 cur=Gen2 gpu=Gen1 ...)
+SET_PCIE_SPEED(2) -> status=0x0                                # link trained: LNKSTA=0x11020140 (Gen2 x16)
+gen3tool: SET_PCIE_SPEED(3) transient status=0x56; retry 1/15 in 1s
+... (retry 2/15 .. 15/15) ...
+SET_PCIE_SPEED(3) -> status=0x56
+after: LCAP=0x00453d02 (max Gen2 x16)  LNKSTA=0x11020140 (Gen2 x16)  genInfo=0x00011000 (cap=Gen2 cur=Gen2 gpu=Gen1 speedChangesDisabled=0)
+
+Host PCIe view at that time (ioreg GFX0): IOPCIExpressLinkCapabilities = 4537603 = 0x00453d03 (Gen3-capable hardware,
+RM clamped its reported capability to Gen2 because RMPcieLinkSpeed was 0).

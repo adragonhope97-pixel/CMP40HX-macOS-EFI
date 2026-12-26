@@ -1,0 +1,8 @@
+# CMP 40HX PCIe Gen3 verification — 2026-12-26 07:50:34 CST
+uptime:  7:50  up 7 mins, 1 user, load averages: 5.16 11.81 6.60
+
+## RM status after EFI unlock + root SET_PCIE_SPEED(2)->(3) + Metal compute PASS (idle 5s later)
+gpu: id=0x100 pci=0000:01:00.0
+before: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+after: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+exit=0

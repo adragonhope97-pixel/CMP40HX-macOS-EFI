@@ -2,7 +2,7 @@
  CMP 40HX 七层状态审查    2026-12-23 23:39:42
  macOS: macOS 26.7.2 (build 25G332)
  机型:  iMac20,1
- 报告:  /Users/macos_dragon/Desktop/CMP40HX-audit-20261223-233942.log
+ 报告:  ~/Desktop/CMP40HX-audit-20261223-233942.log
 ================================================================
   [1/6] 读取 PCI 设备表 system_profiler SPPCIDataType ...
   [2/6] 读取 显示/GPU 信息 system_profiler SPDisplaysDataType ...
@@ -102,5 +102,5 @@ METAL_DEVICE=Intel(R) UHD Graphics 630|headless=false|command-queue-OK
 ──── 证据 · 探针内核日志（尾部 15 行） ────
 2026-12-23 23:37:30.177 Df kernel[0:18d] (IOPCIFamily) [PCIe:0 2177887831 ns] [childPublished()] child CMP40HXNVRM(0x1000002cf) published
 
-报告已保存: /Users/macos_dragon/Desktop/CMP40HX-audit-20261223-233942.log
+报告已保存: ~/Desktop/CMP40HX-audit-20261223-233942.log
 判定口径: PASS/FAIL/NOT TESTED 仅代表本脚本自动采集的证据，不等于算力验证。

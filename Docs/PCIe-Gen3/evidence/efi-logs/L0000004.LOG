@@ -1,0 +1,79 @@
+CMPUNLOCKER_LOG_V3 generation=0000004 control=full
+CMPUNLOCKER: BEGIN Full; FLR=off
+LOG_FORMAT version=2 image_version=3.1.5 trace_requested=false
+CMPUNLOCKER-REBAR: POLICY requested=false
+CMPUNLOCKER-GEN3: POLICY requested=true
+TARGET 0000:01:00.0 route=Standard
+PINNED_ASSETS
+{
+  "v67_payload.bin": {
+    "bytes": 64000,
+    "sha256": "de7288bcfb80c2d4b259a59e823c926ba0a9adcab594219cc6802c94257ce271"
+  },
+  "booter_ucode_prod.bin": {
+    "bytes": 59136,
+    "sha256": "e0f0fc93da097b5b68e5af3adb58b2235ed1fad5fce0b23592d3895af44cb743"
+  },
+  "gsp_rm_boot_dbg.bin": {
+    "bytes": 131072,
+    "sha256": "fa43239bcee7b97ca62f007cc68487560a39e19f74f3dde7486db3f98df8e471"
+  },
+  "fwsec_40hx_prod.bin": {
+    "bytes": 40432,
+    "sha256": "4e39b01bf057d5f7e4a25567b6d3dbd0fd3d672a78e1a86f36d68e255558306c"
+  },
+  "bl_gsp_tu102.bin": {
+    "bytes": 768,
+    "sha256": "f21f1cfbb8fffa8067685314367fc4c50f3f84dd99eda7c19db4292d9269b9d9"
+  },
+  "boot_runtime.bin": {
+    "bytes": 24576,
+    "sha256": "de676bae28a480011d3d012db14bef539324e62a841a9627863c689bea168af3"
+  },
+  "payload_zero.bin": {
+    "bytes": 64000,
+    "sha256": "6e1f97567bc75b7389782226c73d52c07ae51d04c00fc7df975e5ec325463262"
+  },
+  "booter_sig.bin": {
+    "bytes": 16,
+    "sha256": "eac2f717515ed7b336d2bd26215757d6ea73b87fdcfe09c67ceb07ae75a9c9b6"
+  },
+  "booter_runtime": {
+    "bytes": 59136,
+    "sha256": "1de31591beae01d3a59778d9066532c6e808029258927d270c31193265c3305f"
+  }
+}
+CMPUNLOCKER: HANDOFF_PREPARED parent=true source=None
+IOMMU 0000:01:00.0 active=false
+ENTRY BOOT0=166000a1 SS=00000000:00000005 WPR2=00000000:1ffffe00
+GEN3_PAYLOAD 4gate=true sha256=a5d1baafc80287aa6ec13ea3fe8cf8a76b1b5b7d0fc504909cf7791426c70878
+MEMORY_LAYOUT zero_image=in_radix saved_reserved_bytes=29339648 image_bytes=29339080 table_bytes=65536 radix_bytes=29405184
+BUFFERS payload=0000000110000000 booter=0000000111010000 boot=000000011201f000 radix=0000000113025000 meta=0000000115c30000
+META 00 b3601a3721ae3adc01000000000000000050021301000000c8adbf0100000000
+META 20 00f0011201000000006000000000000000180000000000000008000000000000
+META 40 0000000000000000000000100100000000fa0000000000000000f0fd01000000
+META 60 0000f0fd010000000000100000000000000000fe01000000000010fe01000000
+META 80 00000f000000000000001ffe0100000000a0dfff010000000000e0ff01000000
+META a0 00001000000000000000f0ff0100000000000000020000000000f0ff01000000
+META c0 0000100000000000000000000000000000000000000000000000000000000000
+META e0 0000000000000000000000000000000000010000000000000000000000000000
+CMPUNLOCKER: TRANSACTION_BEGIN; trace buffered until completion
+FWSEC_COMPLETION CPUCTL=00000010 waited_us=99000 registers=Some(FwsecRegisters { mailbox0: 00000000, mailbox1: 00000000, scratch0e: 00000000, wpr2_lo: 01ffe000, wpr2_hi: 01ffee00 })
+BOOTER_WAIT mode=PollHalt CPUCTL=00000010 waited_us=33000 polls=33 first_halt_us=Some(33000) saw_running=true
+CMPUNLOCKER: TRANSACTION Ready failed_at=None result=Ok(())
+NATIVE_STATE SS0=Some(88888888) SS1=Some(00000008) WPR2_HI=Some(00000000) WPR2_LO=Some(1ffffe00) PLM=Some(ffffff8f) SEC2_CPU=Some(00000010) MBOX0=Some(00000000) GSP_CPU=Some(00000010)
+CMPUNLOCKER: NATIVE_READY Full
+CMPUNLOCKER-GEN3: BEGIN volatile fuse-shadow unlock; FUSEWDATA=0; no OTP write
+GEN3_SHADOWS restored=8 en=1 g3=0 g23=0 bg3=0 ttu=1 ss_or=0 tpc_unlk=1 sms=36 devid_swap=false devid=1f0b priv_sec=1 gsp_dbg=1 scp_sec2=00000002 scp_gsp=00000002 wdata=0
+GEN3_GATE DEBUGCTRL_PLM addr=000210e0 before=ffffff8f post=ffffffff restore=ffffff8f after=ffffffef status=RestoredPartial
+GEN3_GATE FLOORSWEEP_PLM addr=000210dc before=ffffff8f post=ffffffff restore=ffffff8f after=ffffffef status=RestoredPartial
+GEN3_GATE XVE_B_PLM addr=00088ab4 before=ffffff8f post=ffffffff restore=ffffff8f after=ffffffef status=RestoredPartial
+GEN3_GATE XP3G_PLM0 addr=0008e1b0 before=ffffff8f post=ffffffff restore=ffffff8f after=ffffffef status=RestoredPartial
+CMPUNLOCKER-GEN3: RESULT Ok(()) LCAP=00453d03 LCAP2=0000000e VSEC=00001801 XP0=00000000 gpu_tls=true port_tls=true
+CMPUNLOCKER-REBAR: SKIPPED no effective opt-in; stock BARs retained
+CMPUNLOCKER: HANDOFF_READY Full
+LOG_DETAIL mode=summary requested=false failed=false diagnostic=false
+TRACE_SUMMARY version=2 phase=UNLOCK records=20562 operations=20657 omitted_data_ports=14943 dropped=0
+TRACE_SUMMARY version=2 phase=GEN3 records=1889 operations=1889 omitted_data_ports=0 dropped=0
+LOG_IO batches_before_seal=14 buffer_bytes=4096
+CMPUNLOCKER_END_V3 kind=S bytes=00000000000000004428 fnv=042c780c6dc1d7c2

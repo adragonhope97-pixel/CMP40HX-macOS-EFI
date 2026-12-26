@@ -23,6 +23,9 @@
 | `mac-99-do-everything.command` | **一键全流程**：编译 → 复制 → 备份 config → 加 Kernel>Add → 校验 → 双 ESP 同步 | macOS |
 | `mac-99-revert.command` | 一键回滚：用最新备份恢复 config + 删除 kext + 校验 SHA | macOS |
 | `efi-switch.sh` | OpenCore 配置方案切换器（status / switch / rollback / backup-efi / validate） | Windows Git Bash |
+| `CMP40HX-gen3-pcie-tool.c` / `CMP40HX-gen3-pcie-tool.command` | **v3.5 新增**：PCIe 链路实时读回 + 调速 CLI（`status` / `gen3` / `gen2` / `gen1` / `speed N…`）；读 `BUS_GET_INFO_V2`，写 `SET_PCIE_SPEED` | macOS（`xcrun clang`）；调速需 root |
+| `CMP40HX-install-gen3-efi.command` | **v3.5 新增**：安装 Cyridd/cmpunlocker `40HXUNLK.EFI` 为 OC `Misc->Tools` 条目（`RealPath=true`）、追加 `nvregdwords` boot-arg、开 OC 文件日志；`install` / `rollback` / `status` | macOS（sudo） |
+| `nvrm-patch/0006-os-strtoul-registry-dword.patch` | **v3.5 新增**：NVRM `os_strtoul` 真实实现（`nvregdwords` 的 `RMPcieLinkSpeed=0x5` 才能生效） | 补丁（相对 `87e524ab`） |
 
 ---
 
@@ -126,6 +129,49 @@ bash mac-99-revert.command
 ```
 
 > 注意：脚本内部路径使用 POSIX 风格（`/f/...`），Windows 下需用 Git Bash 运行。
+
+---
+
+## 7. PCIe Gen2/Gen3 切换工具（v3.5，2026-12-26 新增）
+
+对应实测：[`Docs/PCIe-Gen3/`](../Docs/PCIe-Gen3/README.md)（报告 + 脱敏证据 + SHA-256）。核心事实：普通用户读状态随时可跑；**调速（`gen3/gen2/gen1`）必须 root**；**每次冷启动**都要先在 OC 选择器运行 `CMP40HX Gen3 Unlock (EFI)`，否则 RM 不承认 Gen3（`SET_PCIE_SPEED(3)` → `0x56`）。
+
+### 7.1 `CMP40HX-gen3-pcie-tool`（读回 + 调速 CLI）
+
+- 源码 `CMP40HX-gen3-pcie-tool.c`；包装脚本 `CMP40HX-gen3-pcie-tool.command`（首次运行 `xcrun clang -arch x86_64 -O2` 编到 `/tmp/CMP40HX-gen3-pcie-tool`，可用 `CMP_GEN3_BIN` 覆盖）。
+- 实现：IOKit `IOConnectCallMethod` → `NVAccel`/`NVRM` user client 的 `SEL_ESC`（selector 1）+ `SEL_BINDFD`（selector 3）→ `NV_ESC_RM_ALLOC (NV01_ROOT_CLIENT → NV01_DEVICE_0 → NV20_SUBDEVICE_0)`、`GPU_ATTACH_IDS / GET_ATTACHED_IDS / GET_ID_INFO / GET_PCI_INFO`；`BUS_GET_INFO_V2 (0x20801823)` 读索引 `0x03 LCAP`、`0x07 LNKSTA`、`0x2D GEN_INFO`；`BUS_SET_PCIE_SPEED (0x20801805)` 写 `1/2/3`（对 `0x56/0x53/0x0c/0x5e` 自动重试 ≤15 次、间隔 1 s）。
+- 用法：
+
+```bash
+bash CMP40HX-gen3-pcie-tool.command status          # 只读：gpu/before/after 三行，无需 root
+bash CMP40HX-gen3-pcie-tool.command gen3            # root：SET_PCIE_SPEED(2) → (3)，各打印 status
+bash CMP40HX-gen3-pcie-tool.command gen2            # root：只请求 Gen2（5.0 GT/s）
+bash CMP40HX-gen3-pcie-tool.command gen1            # root：回落 Gen1（验证 LNKSTA 是实时值）
+bash CMP40HX-gen3-pcie-tool.command speed 2 3       # root：自定义序列
+```
+
+- 无 root 调 `gen3/gen2/gen1`：`SET_PCIE_SPEED(...) -> status=0x1b`（`NV_ERR_INSUFFICIENT_PERMISSIONS`）；用 `osascript -e 'do shell script "bash …/CMP40HX-gen3-pcie-tool.command gen3 2>&1" with administrator privileges'` 弹密码框即可。
+- 成功判据：`SET_PCIE_SPEED(2) -> 0x0`、`(3) -> 0x0`；`after: LCAP=0x00454d03`、`LNKSTA=0x11030140`（`(sta>>16)&0xF==3` Gen3、`(sta>>20)&0x3F==16`）、`genInfo=0x00022000 (cap=Gen3 cur=Gen3)`。`gen2`：`LNKSTA=0x11020140`。
+- 误读提醒：`system_profiler`/`ioreg` 的 `Link Speed: 2.5 GT/s`、`IOPCIExpressLinkStatus=0x1101` 是开机枚举缓存；`genInfo` 的 `gpu=Gen1` 是静态字段。实时值以 `LNKSTA` 为准。
+- 边界：需要在已加载 `com.cmp40hx.nvrm7` 的 macOS 内运行（`--bdf` 多卡选择见 `PCIeLinkMonitor` 派生版；本仓库版取第一张已附加 NVIDIA GPU）；不写配置空间、不联网。
+
+### 7.2 `CMP40HX-install-gen3-efi.command`（安装 / 回滚 / 状态）
+
+- 把 `40HXUNLK.EFI`（Cyridd/cmpunlocker v3.1.5 FULL，SHA-256 钉住 `43fd2722…`；默认从上游 Release 下载，或 `CMP_GEN3_EFI_SRC=/path` 指定）装到 `EFI/OC/Tools/`、建 `EFI/40HX/LOGS/`，在 `Misc->Tools` 增加 `CMP40HX Gen3 Unlock (EFI)` 条目（`Arguments=--return-to-bootloader`、`Enabled=true`、**`RealPath=true`**）、在 `boot-args` 追加 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5`、并把 OC 文件日志打开（`Debug.Target |= 0x42`、`DisplayLevel |= 0x40`）。改前自动备份 `config.plist`；有 `CMP_OCVALIDATE` 时跑 `ocvalidate`。
+- 用法：
+
+```bash
+sudo bash CMP40HX-install-gen3-efi.command install    # 部署（幂等；自动备份）
+sudo bash CMP40HX-install-gen3-efi.command status     # 查看条目 / boot-arg 状态（可非 root 只读）
+sudo bash CMP40HX-install-gen3-efi.command rollback   # 恢复最新 config-before-gen3-*.plist
+```
+
+- 关键点：`RealPath=true` 必填（`RealPath=false` → OC 1.0.8 给 dummy storage handle → `LOG_FAILED` 秒退，见 [报告 §3](../Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)）。`EFI/40HX/LOGS/L*.LOG` 里出现 `CMPUNLOCKER-GEN3: RESULT Ok(()) … gpu_tls=true port_tls=true` 才是解锁成功；屏幕无滚动输出属正常。
+
+### 7.3 `nvrm-patch/0006-os-strtoul-registry-dword.patch`
+
+- 给 `kexts/NVRM/nv_xnu_stubs.cpp` 的 `os_strtoul` 弱桩（return 0）换成真实解析器（base 0/8/10/16、`0x` 前缀、越界停）；否则 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` 被写成 0 → RM 钳 Gen2 → `SET_PCIE_SPEED(3)=0x56`。
+- 应用到 NullMoth 上游 `87e524ab` 后按 `nvrm-patch/README.md` 构建；实测新产物 SHA-256 `2dca2511…`（17,357,984 B，`com.cmp40hx.nvrm7`，UUID `8980B7D8-…`）。该 NVRM 已随 [EFI v3.5](../EFI-v3.5-GEN2-GEN3-VERIFIED/OC/Kexts/NVRM.kext) 发布；详情见 [nvrm-patch/README.md](nvrm-patch/README.md) §6。
 
 ---
 

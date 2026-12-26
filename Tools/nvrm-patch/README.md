@@ -7,6 +7,8 @@
 > 本目录保留可复现的上游补丁链与构建、部署、回滚步骤。
 > 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Logs/CMP40HX-audit-20261223-221457.log)
 > 与 [Docs/research/16-RM-GATE-3B-PLAN.md](../../Docs/research/16-RM-GATE-3B-PLAN.md) §9。
+>
+> **2026-12-26 追加（EFI v3.5 / PCIe Gen3）**：补丁链第 6 枚 `0006-os-strtoul-registry-dword.patch` —— 实现真实 `os_strtoul`，使 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` 生效；重建产物 SHA-256 `2dca2511…` 随 EFI v3.5 发布。详见 §6。
 
 ## 1. 根因回顾（H7）
 
@@ -108,3 +110,31 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"
 
 恢复第 1 步备份的 `NVRM.kext` 与 `config.plist` 即可回到已验收的
 `com.cmp40hx.nvrm (0.3.0)` + `PMC_ALIVE` / `GPU_ALIVE` 状态。
+
+
+---
+
+## 6. 0006 — `os_strtoul` 真实实现（v3.5 / PCIe Gen2·Gen3，2026-12-26）
+
+**问题**：NullMoth `87e524ab` 的 `kexts/NVRM/nv_xnu_stubs.cpp` 里 `os_strtoul` 是弱桩，固定 `return 0`（运行时会打 `NVRM-xnu: STUB os_strtoul`）。NVRM 在 `go()` 里对 `boot-args` 的 `nvregdwords` 调 `rm_parse_option_string`：每个 `Key=Value` 的值都经 `os_strtoul(value, NULL, 0)`（`osapi.c`）解析。于是 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` 的两个值都被写成 **0** → RM 注册表 `RMPcieLinkSpeed=0`（未许可 Gen3）→ RM 把能力/`LCAP` 钳回 Gen2（`0x00453d02`、`genInfo cap=Gen2`），root `SET_PCIE_SPEED(3)` 返回 `0x56 NV_ERR_NOT_SUPPORTED`。
+
+**修复**（`0006-os-strtoul-registry-dword.patch`，`kexts/NVRM/nv_xnu_stubs.cpp`）：
+
+- 按 `NvU32 os_strtoul(const char *str, char **endp, NvU32 base)` 语义实现：跳过前导空白；`base == 0` 时按 `0x/0X` → 16、`0` → 8、否则 10；`base == 16` 时跳过 `0x/0X`；`0-9a-fA-F`（须 `< base`）累加，遇到越界字符停止；写 `*endp`（若非 NULL）；`str == NULL` 返回 0。无新依赖。
+- 本机同逻辑单测：`"0x5"→5`、`"1"→1`、`"5"→5`、`"10"→10`、`"0X0A"→10`、`"  0x2d"→45`、`"0"→0`、`"8"→8`、`"abc"→0`。
+
+**重建与校验**（2026-12-26 02:15–02:27，本机 CLT clang 21）：
+
+| 项 | 值 |
+|---|---|
+| 构建命令 | `build-nvrm-h7/build/build_nvrm.sh <kexts/NVRM> rm620-nocet2/ogkm-620.70.06 <out>` |
+| 可复现性（未改源码重建 + `codesign -s - --force --deep`） | SHA-256 `e2c7a02f224a3949a2a920b922499e19a5250484a8ede9d66f290df341519b32`，与旧部署逐字节一致 |
+| 改后（0006）签名产物 | **SHA-256 `2dca251197e27e1538edbdbb094abd92c20c0cabb45035bbc2f1ca4db1d8aff1`**，17,357,984 B，BundleID `com.cmp40hx.nvrm7`，UUID `8980B7D8-DA73-3B2B-8BBA-897318F98A41` |
+| 断言 | `__kmod_info` 段 1；`nm -u` 导入符号与旧版完全一致；`___x86_return_thunk` 0；`STUB os_strtoul` 字符串 0 |
+| 实机结果（第三次冷启动） | `LCAP=0x00454d03`，`genInfo cap=Gen3`；root `SET_PCIE_SPEED(2)/(3)` 均 `0x0`；`LNKSTA=0x11030140`（Gen3 x16）；Gen3 下 Metal compute PASS 1024/1024 |
+
+**部署**：替换 ESP `EFI/OC/Kexts/NVRM.kext`（旧版备份 `e2c7a02f…` 本地留存）；该产物已随 [EFI v3.5](../../EFI-v3.5-GEN2-GEN3-VERIFIED/OC/Kexts/NVRM.kext) 发布（SHA 见 [Checksums/CMP40HX-v3.5-20261226-files.sha256](../../Checksums/CMP40HX-v3.5-20261226-files.sha256)）。**完整实验记录**：[Docs/PCIe-Gen3 报告](../../Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) 与 `Docs/PCIe-Gen3/evidence/build/build-and-verify.txt`。
+
+**回滚**：恢复旧 `NVRM.kext`（`e2c7a02f…`）并删除 `boot-args` 的 `nvregdwords=…`、`40HXUNLK.EFI` 条目，即回到 v3.0 状态（Gen1/Gen2 受 RM 钳制）。
+
+**许可提醒**：NVRM 衍生自 NullMoth（PolyForm Noncommercial 等，仅非商业研究）；本补丁与构建产物只随本项目非商业发布，遵循上游许可与 [NOTICE](../../NOTICE)。

@@ -4,9 +4,11 @@
 
 **👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁审查(以 15 号报告为准:137 项 / 19 处修复;14 号报告为早期 118 项 / 13 处口径)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
 
-**🏆 正式版 EFI v3.0（2026-12-25 20:24）：L6 Metal/Vulkan 计算打通，L1–L7 全 PASS** —— Metal 枚举 `NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，真实 compute 1024/1024 回读 PASS；AuxKC 三件套（`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`）+ NullMoth 3.1 `GPUBundles` + `boot-args` 增 `nvaccel=1 nvfb=1`。→ [v3.0 版本说明](EFI-v3.0-METAL-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.0-METAL-VERIFIED) · [zip 下载](EFI-v3.0-METAL-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [全部曲折与思路](Docs/research/17-L6-METAL-JOURNEY.md)
+**🏆 正式版 EFI v3.5（2026-12-26）：PCIe Gen2/Gen3 x16 解锁打通（Gen3 x16 实测 + Metal compute PASS）** —— 冷启动选 `CMP40HX Gen3 Unlock (EFI)`（Cyridd/cmpunlocker v3.1.5 FULL，易失熔丝 shadow）→ macOS 内以管理员下发 `SET_PCIE_SPEED(2)` → **Gen2 x16（`LNKSTA=0x11020140`）** 再 `(3)` → **Gen3 x16（`LNKSTA=0x11030140` · 8.0 GT/s）**；Gen3 下 Metal compute **PASS（1024/1024）**。两处关键修复：OC 工具条目 `RealPath=true`；NVRM `os_strtoul` 真实实现（新 SHA `2dca2511…`）。→ [v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.5-GEN2-GEN3-VERIFIED) · [zip 下载](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v3.5-20261226-files.sha256) · [实测报告与证据](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) · [Gen2/Gen3 工具](Tools/README.md) · [原理/证据/利弊/实现](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)
 
-**🧭 第一阶段收官 / 第二阶段企划**：第一阶段（识别 → RM 门禁 → GSP → GPU 初始化 → Metal 计算）按现状收尾；下一步企划——尝试解锁 **PCIe Gen2/Gen3 链路速率**，并评估 **DP 接口/显示限制**能否解除 → [ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md)
+**📦 历史正式版 EFI v3.0（2026-12-25 20:24）：L6 Metal/Vulkan 计算打通，L1–L7 全 PASS** —— Metal 枚举 `NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，真实 compute 1024/1024 回读 PASS；AuxKC 三件套（`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`）+ NullMoth 3.1 `GPUBundles` + `boot-args` 增 `nvaccel=1 nvfb=1`。→ [v3.0 版本说明](EFI-v3.0-METAL-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.0-METAL-VERIFIED) · [zip 下载](EFI-v3.0-METAL-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [全部曲折与思路](Docs/research/17-L6-METAL-JOURNEY.md)
+
+**🧭 第二阶段进展**：A 项 **PCIe Gen2/Gen3 链路速率已解锁并实测**（EFI v3.5，见 [§23.9](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)）；B 项 **DP 接口/显示限制**仍待评估 → [ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md)
 
 **📦 历史正式版 EFI v2.0（2026-12-25 16:42）：RM 门禁与 GSP 正式解完** —— 真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）、GSP-RM 启动 `pass2-ok`、`NVRMDisplay` 发布、`VRAM 8 GB`、无 panic。→ [v2.0 版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [完整 EFI 树](EFI-v2.0-RM-GSP-VERIFIED) · [zip 下载](EFI-v2.0-RM-GSP-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
 
@@ -22,7 +24,7 @@
 
 ---
 
-简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究 · 二十三 3b RM 门禁主线（[§23.8 L6 Metal 打通与 EFI v3.0](#238-l6-metal-打通与-efi-v30第一阶段收尾2026-12-25)）
+简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究 · 二十三 3b RM 门禁主线（[§23.8 L6 Metal 打通与 EFI v3.0](#238-l6-metal-打通与-efi-v30第一阶段收尾2026-12-25) · [§23.9 PCIe Gen2/Gen3 与 EFI v3.5](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)）
 
 > 本 README 即项目完整文档(开发过程 / 规则 / 技术决策 / Bug / 测试 / 隐私审计全部内联)。
 > 硬件明细单独成页:[HARDWARE.md](HARDWARE.md)。PCI 路径复核方法:[Docs/pci-path-verification.md](Docs/pci-path-verification.md)。
@@ -150,9 +152,10 @@
 | macOS Tahoe 26.7.2 启动（P630 负责显示） | ✅ 正常进桌面 | L4 |
 | CMP 40HX PCI 枚举 | ✅ 真实 `10DE:1F0B`（本配置注入 `device-id=0x1F02` → 系统信息显示 `0x1f02`）· Rev A1 · Subsystem 1043:8804 · x16 Link Up | L4 |
 | 设备名称显示 | ✅ 系统信息 → PCI / 图形卡："NVIDIA CMP 40HX"、`VRAM (Total): 8 GB`、`Metal 支持: Metal 4` | L4 |
-| PCIe 链路 | ✅ x16 @ **2.5 GT/s（Gen1）**；Gen2/Gen3 解锁列入第二阶段（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)） | L4 |
+| **PCIe 链路（v3.5）** | ✅ **x16 @ 8.0 GT/s（Gen3）**：冷启动选 `CMP40HX Gen3 Unlock (EFI)` 后，macOS 内 root `SET_PCIE_SPEED(2)` → `(3)`；实时 `LNKSTA=0x11030140`（Gen3 x16）；单独 `(2)` 为 `0x11020140`（Gen2 x16）；空闲保持 Gen3（易失，每次冷启动重做）。`system_profiler/ioreg` 的 2.5 GT/s 为开机缓存 | L4（[§23.9](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)） |
 | **核显图形加速（EFI 层）** | ✅ **已修复**（移除 `-igfxvesa`；P630 Metal 3 / 动态 VRAM 1536MB / 2560×1440@60） | L4 复验 2026-12-23；[BUG-P630-001 FIXED](#十五bug-记录完整表) |
 | **真 RM 内核驱动（H7 版）** | ✅ `com.cmp40hx.nvrm7 (0.1)` 经 OC 注入加载并实例化（`IOProbeScore=60000`，SHA `e2c7a02f…`） | L4（2026-12-25 16:42） |
+| **NVRM（v3.5 Gen3 版）** | ✅ `com.cmp40hx.nvrm7` SHA-256 `2dca2511…`（`os_strtoul` 真实实现，可解析 `nvregdwords`）+ OC `Misc->Tools` 的 `40HXUNLK.EFI`（`RealPath=true`） | L4（2026-12-26） |
 | **L6 辅助 kext（AuxKC）** | ✅ `com.cmp40hx.NVAccel` / `NVRMFB` / `NVRMAGDC`（0.1，源码版 3.1）由 AuxKC 加载；旧 `com.nullmoth.NVRM` 已移出（AuxKC `db615456…` / 1.72 MB） | L4（2026-12-25 20:24） |
 | **RM 设备门禁（真实）** | ✅ **`nvrm-diag-gate-status = 0 (NV_OK)`**；`passdone=2`、`stage=pass2-ok` | L4（[16 号计划 §10.5](Docs/research/16-RM-GATE-3B-PLAN.md)） |
 | **GSP 固件加载 / GPU 初始化** | ✅ **`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`** | L4（[审计日志](Logs/CMP40HX-audit-20261225-164256.log)） |
@@ -170,7 +173,7 @@
 2. 板载音频未适配(缺音频补丁组件)。
 3. USB 为通用映射,未做板级端口定制。
 4. ~~NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截，RM/GSP 未测~~ —— **已全部打通**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 固件经 OC 注入完成真实 RM 门禁与 GSP-RM（L4/L5 PASS）；源码版 3.1 三件套经 AuxKC + 3.1 `GPUBundles` 打通 L6，**Metal 枚举 + compute 实测 PASS**（§23.8）。
-5. Vulkan / OpenCL 计算尚未单独实测；板载音频、USB 定制、睡眠仍 NOT TESTED；PCIe 当前 Gen1（2.5 GT/s），Gen2/Gen3 与 DP 限制列为第二阶段（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
+5. Vulkan / OpenCL 计算尚未单独实测；板载音频、USB 定制、睡眠仍 NOT TESTED；**PCIe 已可到 Gen2/Gen3 x16（v3.5，每次冷启动需 EFI 解锁 + root 调速，详见 §23.9）**，DP 限制仍待评估（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
 
 完整记录见下文"Bug 记录"。
 
@@ -243,10 +246,11 @@
 | SMBIOS 身份(Serial/MLB/UUID/ROM) | 字段保留、**值清空**;使用者自行生成 |
 | 核显 DeviceProperties | **整条移除**(核显用户按 Dortania 自补) |
 | bootloader 二进制 | **全部排除**(官方渠道获取,见安装步骤) |
-| 全树扫描 | 未验证硬件字面值:**零命中**（本地用户名路径 `/Users/macos_dragon` 与既有日志口径一致保留） |
+| 全树扫描 | 未验证硬件字面值:**零命中**（本机用户名与家目录路径已清理） |
 | ACPI/kext 二进制 | ASCII 扫描零隐私命中 |
 | 历史日志残留（2026-12-25 补） | 2 份 OpenCore 调试日志中的 SMBIOS Serial/MLB 已替换为 `REDACTED-*` 占位符 |
 | 桌面证据归档（2026-12-25 补） | [`Archive/CMP40HX-project-archive-20261225.zip`](Archive/CMP40HX-project-archive-20261225.zip)（6.7 MB）：12 份 config 快照结构化清空 + 日志/zip 内文本全量替换；原始字节与 zip 双重扫描 0 命中；说明见 [Archive/README.md](Archive/README.md) |
+| **EFI v3.5 / Gen3 报告与证据（2026-12-26 补）** | `PlatformInfo->Generic` 四字段清空（`SystemSerialNumber`/`MLB`/`SystemUUID`/`ROM`）；`Docs/PCIe-Gen3/` 报告与证据去除本机用户名、家目录/工作区路径、主机名、ESP 卷标；`opencore-*.txt` 与含真实 SMBIOS 的 `config-*.plist` 备份**未上传**；上传前对两目录全树按真实 SMBIOS/主机名/用户名/路径做字节扫描 **0 命中**；说明见 [报告 §9](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) |
 
 ## 十五、Bug 记录(完整表)
 
@@ -276,6 +280,7 @@
 | NVIDIA supportedchips(570.153.02) | https://us.download.nvidia.com/XFree86/Linux-x86_64/570.153.02/README/supportedchips.html | 官方表含 CMP 40HX |
 | 1401 项目 | https://github.com/nullmoth/1401 | 安装器形态 |
 | pci.ids | https://pci-ids.ucw.cz/ | 10DE:1F0B = TU106 [CMP 40HX] |
+| Cyridd/cmpunlocker v3.1.5 | https://github.com/Cyridd/cmpunlocker | `40HXUNLK.EFI`（EFI 4-gate 熔丝 shadow 解锁）、`RMPcieLinkSpeed` 语义、RM 调速 ABI 与字段解码（`rm_wire.go`） |
 
 第三方 kext 上游与许可:见 [NOTICE](NOTICE)。
 
@@ -315,6 +320,9 @@
 | [`Tools/efi-switch.sh`](Tools/efi-switch.sh) | OpenCore 配置方案切换(status/switch/rollback/backup-efi/validate) | Windows Git Bash |
 | [`Tools/CMP40HX-metal-compute-test.swift`](Tools/CMP40HX-metal-compute-test.swift) | **新增**:Metal compute 真实计算验证（runtime 编译 kernel、1024 线程 dispatch、回读 1024/1024） | macOS 26 / swift |
 | [`Tools/CMP40HX-l6-auxkc-install.command`](Tools/CMP40HX-l6-auxkc-install.command) | **新增**:v3.0 L6 AuxKC 安装器（三件套 + 3.1 GPUBundles → AuxKC；含备份/回滚/校验） | macOS（sudo） |
+| [`Tools/CMP40HX-gen3-pcie-tool.c`](Tools/CMP40HX-gen3-pcie-tool.c) / [`.command`](Tools/CMP40HX-gen3-pcie-tool.command) | **v3.5 新增**：PCIe 链路实时读回（`BUS_GET_INFO_V2`：`LCAP/LNKSTA/GEN_INFO`）与调速（`BUS_SET_PCIE_SPEED`）CLI：`status`（只读）/ `gen3`（2→3）/ `gen2` / `gen1` / `speed N…` | macOS（`xcrun clang`；调速需 root） |
+| [`Tools/CMP40HX-install-gen3-efi.command`](Tools/CMP40HX-install-gen3-efi.command) | **v3.5 新增**：把 `40HXUNLK.EFI` 装为 OC `Misc->Tools` 条目（`RealPath=true`）、追加 `boot-args nvregdwords=…`、开 OC 文件日志；`install` / `rollback` / `status`（SHA 钉住上游 v3.1.5） | macOS（sudo） |
+| [`Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch`](Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch) | **v3.5 新增**：给 NullMoth NVRM 补上真实 `os_strtoul`（让 `nvregdwords` 的 `RMPcieLinkSpeed=0x5` 不再被解析成 0）；见 [nvrm-patch/README](Tools/nvrm-patch/README.md) | 补丁（相对上游 `87e524ab`） |
 | [`Tools/CMP40HX-install-l6-auxkc.command`](Tools/CMP40HX-install-l6-auxkc.command) | L6 AuxKC 安装脚本（U 盘版路径，12-25 实机安装所用） | macOS（sudo） |
 
 **典型执行顺序**:
@@ -566,6 +574,60 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 - 第一阶段（设备识别 → 真实 RM 门禁 → GSP → GPU 初始化 → Metal 计算）**以 L1–L7 全 PASS 收尾**。未单独验证项照实保留：Vulkan / OpenCL 计算、板载音频、USB 定制、睡眠。
 - 第二阶段：[Docs/ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md) —— **A. 尝试解锁 PCIe Gen2/Gen3 链路速率**（现状 x16 @ 2.5 GT/s；先做 BIOS/GPU-Z/lspci/vBIOS Capability 只读普查，再评估 UEFI 写 Link Control 2；vBIOS 刷写为高风险后备）；**B. 评估解除 DP 接口/显示限制**（先 PCB 实物勘查与 vBIOS DCB 只读解析，再 `debug.nvrmfb_agdc=1` 驱动侧小步实验；无物理焊盘则明确不可行）。
 
+### 23.9 PCIe Gen2/Gen3 x16 解锁与 EFI v3.5（2026-12-26）
+
+**结果（2026-12-26 07:43–07:55，L4 实机）**：冷启动 → OpenCore 选择器选 **`CMP40HX Gen3 Unlock (EFI)`** → macOS 内以管理员下发 `SET_PCIE_SPEED(2)` → `(3)`：
+
+| 阶段 | `LCAP` | `LNKSTA`（实时） | `genInfo` | 结论 |
+|---|---|---|---|---|
+| EFI 解锁后 / 调速前 | `0x00453d03`（max Gen3 x16） | `0x11010140`（Gen1 x16） | `0x00002000`（cap=Gen3 cur=Gen1） | RM 已承认 Gen3 能力 |
+| root `SET_PCIE_SPEED(2)` 后 | `0x00453d03` | `0x11020140`（**Gen2 x16** · 5.0 GT/s） | `0x00012000`（cap=Gen3 cur=Gen2） | 中间档 Gen2 达成 |
+| **root `SET_PCIE_SPEED(3)` 后** | **`0x00454d03`** | **`0x11030140`（Gen3 x16 · 8.0 GT/s）** | **`0x00022000`（cap=Gen3 cur=Gen3）** | **Gen3 达成** |
+
+- **Gen3 下 Metal compute PASS（1024/1024）**（`device: NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，`p[0],p[10],p[1023]=7,37,3076`），算后、空闲后链路保持 `LNKSTA=0x11030140`。
+- 权限：非 root 调 `SET_PCIE_SPEED` → `0x1b NV_ERR_INSUFFICIENT_PERMISSIONS`；root 才可调速。
+- **证据**：[实测报告 + 证据索引](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)；原始文件在 [`Docs/PCIe-Gen3/evidence/`](Docs/PCIe-Gen3/evidence)（`L0000004.LOG`：`CMPUNLOCKER-GEN3: RESULT Ok(()) LCAP=00453d03 LCAP2=0000000e VSEC=00001801 gpu_tls=true port_tls=true`；`outputs/gen3-root-run.txt`：`SET_PCIE_SPEED(2)=0x0`、`(3)=0x0`、`after LNKSTA=0x11030140`；`outputs/metal-compute-and-link.txt`：`compute readback: PASS (1024/1024)`；`build/build-and-verify.txt`：可复现性 + 新 NVRM 校验）。
+- **发布物**：[EFI v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [目录](EFI-v3.5-GEN2-GEN3-VERIFIED) · [zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验](Checksums/CMP40HX-v3.5-20261226-files.sha256) · GitHub Release **v3.5**。
+
+**原理（三步，缺一不可）**
+
+1. **Pre-driver（EFI，每次冷启动重做，不写 OTP）**：`40HXUNLK.EFI`（Cyridd/cmpunlocker v3.1.5 FULL，SHA-256 `43fd2722…`）以 Booter payload 置 `DEBUGCTRL=0x20` + `FUSECTRL=CMD_SENSE_CTRL` 使 Row0/1 重新感知，`EN_SW_OVERRIDE=1`，把三道 Gen3 禁用熔丝 shadow（`OPT_DISABLE_GEN3_SPEED 0x021250`、`OPT_PCIE_BOOT_GEN23_DISABLE 0x02157c`、`OPT_PCIE_BOOT_GEN3_DISABLE 0x021580`）写 0，应用 Gen3 XVE / XP_PL / XP3G 策略、`LnkCtl2.TLS=3`，关闭 PLM gate（含 `FLOORSWEEP_PLM`）；`FUSEWDATA=0`，无 OTP 写入；工具自检输出 `CMPUNLOCKER-GEN3: RESULT Ok(()) … gpu_tls=true port_tls=true`。
+2. **Runtime 注册表许可（NVRM 启动时）**：`boot-args` 带 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5`；NVRM `rm_parse_option_string` 写入 RM 注册表：`RMPcieLinkSpeed` bits[1:0] = Gen2 许可、bits[3:2] = Gen3 许可，`0x5` = 两档都许可 → RM 不再把 `LnkCap` 钳回 Gen2。**需要本版 NVRM 的 `os_strtoul` 真实实现**，否则 `0x5` 被解析为 0。
+3. **Runtime 调速（macOS 内，root）**：经 `NVAccel`/`NVRM` user client 的 `SEL_ESC` 转发 `NV_ESC_RM_CONTROL`：`NV2080_CTRL_CMD_BUS_SET_PCIE_SPEED (0x20801805)` 依次请求 `2`、`3`；`NV2080_CTRL_CMD_BUS_GET_INFO_V2 (0x20801823)` 索引 `0x03/0x07/0x2D` 读 `LCAP/LNKSTA/GEN_INFO`。解码（与 `rm_wire.go` 一致）：`LNKSTA` 的 `(>>16)&0xF`=当前代、`(>>20)&0x3F`=当前宽度；`genInfo` 的 cap=`(>>12)&0xF+1`、cur=`(>>16)&0xF+1`、gpu=`(>>20)&0xF+1`（**非当前速度**）、bit24=`speedChangesDisabled`。
+
+**两处关键修复（没有它们 Gen3 起不来）**
+
+| # | 失败现象 | 根因（源码/反汇编级） | 修复 |
+|---|---|---|---|
+| ① | 选 `CMP40HX Gen3 Unlock (EFI)` 后无输出 / 报错回到选择器；`EFI/40HX/LOGS` 为空 | OC 1.0.8：`Misc->Tools` 条目 `RealPath=false` → `OcStorageGetInfo` 返回只有 DevicePath 协议的 `DummyStorageHandle`，`InternalLoadBootEntry` 把它当 `LoadedImage.DeviceHandle`；`40HXUNLK` 写日志打不开 SimpleFileSystem → `LOG_FAILED` | 条目改 **`RealPath=true`**（`Tools/CMP40HX-install-gen3-efi.command` 已同步并断言）；开 OC 日志 `Debug.Target=67`、`DisplayLevel=0x80000042` |
+| ② | EFI 解锁成功但 RM `LCAP=0x00453d02 (Gen2)`、`genInfo cap=Gen2`；root `SET_PCIE_SPEED(2)=0x0`（真到 Gen2 x16）、`SET_PCIE_SPEED(3)=0x56 NV_ERR_NOT_SUPPORTED` | 部署的 NVRM（旧 SHA `e2c7a02f…`）`_os_strtoul` 是弱桩固定 `return 0`；`rm_parse_option_string` 对每个值调 `os_strtoul(value,NULL,0)` → `1` 与 `0x5` 都变 0 → `RMPcieLinkSpeed=0` → RM 钳 Gen2 | `nv_xnu_stubs.cpp` 实现真实 `os_strtoul`（base 0/8/10/16、`0x` 前缀），补丁 `0006`；重建 + ad-hoc 签名 → **NVRM SHA-256 `2dca2511…`**（17,357,984 B，UUID `8980B7D8-…`）。可复现性：未改源码重建签名与旧 `e2c7a02f…` 逐字节一致 |
+
+**利弊**
+
+- **利**：PCIe 链路 2.5 → 8.0 GT/s（Gen1 → Gen3 x16）真实生效，突破矿卡 vBIOS/UEFI 默认低速训练；Gen2 x16 中间档同样可用；Gen3 下 Metal 计算实测通过；**不刷 vBIOS、不写 OTP**（熔丝 shadow 易失，重启即恢复，风险可控、可回退）；工具只读部分无需 root，`gen1/gen2/gen3` 可随时互切验证实时性；两处修复都有源码/反汇编与可复现证据。
+- **弊 / 限制**：**易失**——每次完全关机后必须重新走一次 EFI 选择器（`CMP40HX Gen3 Unlock (EFI)`）+ 进入 macOS 后管理员调速，尚未做自动 LaunchDaemon；`SET_PCIE_SPEED` **必须 root**（否则 `0x1b`）；依赖第三方 `40HXUNLK.EFI`（上游 v3.1.5，注意版本/SHA 对齐）与自行签名 NVRM；`system_profiler`/`ioreg` 仍显示开机缓存 2.5 GT/s，易误判；未做 Gen3 带宽量化、Vulkan/OpenCL Gen3 实测、睡眠行为；只在本机一平台验证；操作熔丝/策略寄存器属非官方研究用途，风险自负。
+- **未随仓库发布**：图形化（GUI）工具暂不随仓库/发行上传；本版只发布 CLI 工具、EFI v3.5、报告与证据。
+
+**思路与如何实现**
+
+1. 沿 [ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md) A 项：先用 `ioreg` 看硬件 `IOPCIExpressLinkCapabilities=0x00453d03`（硬件本来支持 Gen3），排除 vBIOS 能力上限 → 瓶颈在「开机阶段策略 + RM 许可」。
+2. 借用 Cyridd/cmpunlocker 的 4-gate 熔丝 shadow 解锁方案做 EFI 阶段；第一轮失败后读 OC 1.0.8 源码定位 `RealPath` 语义（工具拿到 dummy storage handle → `LOG_FAILED`），修好并开 OC 文件日志。
+3. 第二轮 EFI 成功但 RM 仍报 Gen2：用 `ioreg`（IOPCI cap=Gen3）+ RM `genInfo cap=Gen2` 对照 → 怀疑 RM 注册表许可未生效；反汇编已部署 NVRM 发现 `_os_strtoul` 为 return-0 弱桩 → 在 `nv_xnu_stubs.cpp` 实现真实 `os_strtoul`，以「未改源码重建 = 旧 SHA」证明构建树与工具链一致，打入 `0006` 重建签名 → 第三轮冷启动 Gen3 达成；再以 `gen1/gen2/gen3` 单步、空闲复核、Gen3 下 Metal compute 交叉验证。
+4. 工具侧（`Tools/CMP40HX-gen3-pcie-tool.c`）用 IOKit `IOConnectCallMethod(SEL_ESC→SEL_BINDFD)` 直连 `NVAccel`/`NVRM` user client：`NV_ESC_RM_ALLOC` 建 `NV01_ROOT_CLIENT` → `GPU_ATTACH_IDS`/`GET_ATTACHED_IDS`/`GET_ID_INFO` → `NV01_DEVICE_0` / `NV20_SUBDEVICE_0` → `BUS_GET_INFO_V2` 读 / `BUS_SET_PCIE_SPEED` 写（对 `0x56/0x53/0x0c/0x5e` 最多重试 15 次）；`CMP40HX-install-gen3-efi.command` 幂等写入 OC 条目（`RealPath=true`）、追加 `nvregdwords` 到 `boot-args`、开文件日志，并用 ocvalidate 校验（可选）。
+
+**借用的项目与感谢声明**
+
+| 项目 / 作者 | 用到的部分 | 说明 |
+|---|---|---|
+| [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) v3.1.5 | **`40HXUNLK.EFI`（FULL EFI 变体）**、4-gate 熔丝 shadow 解锁原理、`RMPcieLinkSpeed` 语义、RM 调速 ABI / 字段解码（`rm_wire.go`） | 本仓库不含其源码；`40HXUNLK.EFI` 按上游原样（SHA `43fd2722…`，由安装脚本从上游 Release 下载或随 EFI v3.5 分发），遵循其上游许可与署名 |
+| [NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver) @ `87e524ab` | NVRM 源码与 620.70.06 RM/GSP 栈；补丁 0001–0005 + 本版 `0006` | 遵循 PolyForm Noncommercial 等上游许可 |
+| [NVIDIA/open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) 620.70.06 | RM 源码（`rmapi_utils.c`/`osapi.c`/`registry.c` 等）核对 `nvregdwords` 解析、`os_strtoul` 调用链与错误码 | NVIDIA 开源许可 |
+| [Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 1.0.8 及 kext 生态 | OpenCore 引导器 / `ocvalidate`；源码核对 `RealPath`/`OcStorageGetInfo`；Lilu/VirtualSMC/WhateverGreen 等 kext | BSD-3-Clause 等各自许可（见 [NOTICE](NOTICE)） |
+
+**感谢**：Cyridd 的 cmp unlocker 公开了完整的 4-gate 解锁与 RM 调速链路，是本工作能落地实机的关键；NullMoth 的驱动工程与 620.70.06 栈让 CMP 40HX 在 macOS 上有了真实 RM/GSP/Metal；Acidanthera 的 OpenCore 与 kext 生态、以及所有上游开源作者是本项目的基础。也感谢本项目 v1.0–v3.0 阶段留下的审计、补丁链与 L6 路线。
+
+---
+
 ---
 
 ## English
@@ -577,6 +639,16 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 > **📦 Previous release EFI v2.0 (2026-12-25 16:42): RM gate & GSP resolved** — real RM gate `NV_OK`, GSP-RM `pass2-ok`, `NVRMDisplay`, 8 GB VRAM, no panic. → [v2.0 notes](EFI-v2.0-RM-GSP-VERIFIED-README.md)
 >
 > **✅ Earlier baseline (2026-12-23): [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** — in-house `NVRM 0.1.0` + probe `0.4.3` loaded, `GPU_ALIVE` / `PMC_ALIVE` measured; **BUG-P630-001 (iGPU acceleration) FIXED** (`-igfxvesa` removed).
+
+### PCIe Gen2 / Gen3 x16 unlock — EFI v3.5 (2026-12-26)
+
+**PASS.** Cold boot → pick `CMP40HX Gen3 Unlock (EFI)` in the OpenCore picker (Cyridd/cmpunlocker v3.1.5 FULL EFI, volatile fuse-shadow unlock, no OTP write) → in macOS as **root** send `NV2080_CTRL_CMD_BUS_SET_PCIE_SPEED(2)` (link trains to **Gen2 x16**, `LNKSTA=0x11020140`) then `(3)` → **Gen3 x16 (8.0 GT/s, `LNKSTA=0x11030140`, `LCAP=0x00454d03`, `genInfo=0x00022000`)**; Metal compute at Gen3 **PASS (1024/1024)**; link stays Gen3 when idle.
+
+- **Mechanism**: (1) EFI fuse-shadow unlock (`OPT_DISABLE_GEN3_SPEED` / `OPT_PCIE_BOOT_GEN23_DISABLE` / `OPT_PCIE_BOOT_GEN3_DISABLE` → 0, Gen3 XVE/XP_PL/XP3G strategies, `LnkCtl2.TLS=3`, PLM gate closed; `FUSEWDATA=0`, nothing written to OTP); (2) NVRM writes the RM registry from `boot-args nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` (`RMPcieLinkSpeed` bits[1:0] = Gen2 permission, bits[3:2] = Gen3 permission); (3) root `SET_PCIE_SPEED(2→3)` over the NVAccel/NVRM user-client ESC bridge.
+- **Two fixes**: OpenCore `Misc->Tools` entry must have **`RealPath=true`** — with `RealPath=false`, OC 1.0.8 hands the tool a DevicePath-only dummy storage handle and `40HXUNLK` exits with `LOG_FAILED` before touching the GPU; NullMoth NVRM's `os_strtoul` was a return-0 weak stub, so `RMPcieLinkSpeed=0x5` was parsed as 0 → RM clamped capability to Gen2 (`SET_PCIE_SPEED(3)` → `0x56`). Implemented a real `os_strtoul` (patch `0006`), rebuilt and ad-hoc signed NVRM → SHA-256 `2dca2511…`.
+- **Evidence**: [report + evidence index](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) (`L0000004.LOG`, `gen3-root-run.txt`, `metal-compute-and-link.txt`, `build-and-verify.txt`) · **Release**: [EFI v3.5 notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [EFI-v3.5-GEN2-GEN3-VERIFIED.zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [checksums](Checksums/CMP40HX-v3.5-20261226-files.sha256) · **Tools**: [Tools/README.md](Tools/README.md) (`CMP40HX-gen3-pcie-tool`, `CMP40HX-install-gen3-efi.command`, patch `0006`).
+- **Pros / cons**: (+) real 2.5 → 8.0 GT/s link, Gen2 x16 intermediate also works, Metal compute verified at Gen3, no vBIOS flash and no OTP write (volatile, reboot reverts), reversible via `gen1/gen2/gen3`. (−) volatile: every cold boot needs the EFI picker entry + a root speed request (no boot automation yet); root required for `SET_PCIE_SPEED` (`0x1b` otherwise); `system_profiler`/`ioreg` still show the cached 2.5 GT/s snapshot; depends on third-party `40HXUNLK.EFI` (SHA `43fd2722…`) and a self-built signed NVRM; no bandwidth benchmark / Vulkan-OpenCL-at-Gen3 / sleep testing; measured on one platform; research use at your own risk. The GUI tools are **not** uploaded in this repository/release.
+- **Credits**: [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) v3.1.5 — `40HXUNLK.EFI`, the 4-gate fuse-shadow method, `RMPcieLinkSpeed` semantics and RM wire decoding; [NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver) @ `87e524ab` — NVRM base; NVIDIA open-gpu-kernel-modules 620.70.06 — RM source reference; [Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 1.0.8 and kext ecosystem. Many thanks to all upstream authors.
 
 ### Tools, scripts and experiment logs
 
@@ -878,6 +950,10 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 >
 > **✅ 先前基線（2026-12-23）：[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** —— 自研 `NVRM 0.1.0` + 探針 `0.4.3` 已載入，實測 `GPU_ALIVE`／`PMC_ALIVE`；**BUG-P630-001（內顯加速）已修復**（移除 `-igfxvesa`）。
 
+### PCIe Gen2／Gen3 x16 解鎖與 EFI v3.5（2026-12-26）
+
+**PASS。** 冷啟動 → OpenCore 選擇器選 `CMP40HX Gen3 Unlock (EFI)`（Cyridd/cmpunlocker v3.1.5 FULL EFI，易失熔絲 shadow 解鎖、不寫 OTP）→ macOS 內以 **root** 下發 `SET_PCIE_SPEED(2)`（到 **Gen2 x16**，`LNKSTA=0x11020140`）再 `(3)` → **Gen3 x16（8.0 GT/s，`LNKSTA=0x11030140`、`LCAP=0x00454d03`、`genInfo=0x00022000`）**；Gen3 下 Metal compute **PASS（1024/1024）**；閒置後保持 Gen3。兩處關鍵修復：OC 工具條目 `RealPath=true`（否則 `LOG_FAILED`）、NVRM `os_strtoul` 真實實作（`2dca2511…`）。原理、證據、利弊、思路與實作、借用項目與致謝詳見 [EFI v3.5 說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) 與 [實測報告](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)。感謝 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker)、[NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver)、[Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 與各上游作者。
+
 ### 專案簡介
 
 本專案是一個面向 **NVIDIA CMP 40HX** 的 macOS／OpenCore EFI 適配與驅動研究專案，旨在探索 CMP 40HX 在 macOS 環境中的裝置識別、驅動初始化與 GPU 運算能力適配。本專案不做任何優先權宣傳；所有結論以分級測試證據為準（L1 靜態／L2 自動化／L3 外部硬體證據／L4 目標機實測）。
@@ -1073,7 +1149,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | SMBIOS 身分（Serial／MLB／UUID／ROM） | 欄位保留、**值清空**；使用者自行產生 |
 | 內顯 DeviceProperties | **整條移除**（內顯使用者依 Dortania 自補） |
 | bootloader 二進位檔 | **全部排除**（官方管道取得，見安裝步驟） |
-| 全樹掃描 | 未驗證硬體字面值：**零命中**（本地使用者路徑 `/Users/macos_dragon` 與既有日誌口徑一致保留） |
+| 全樹掃描 | 未驗證硬體字面值：**零命中**（本機使用者名稱與家目錄路徑已清理） |
 | ACPI／kext 二進位檔 | ASCII 掃描零隱私命中 |
 | 歷史日誌殘留（2026-12-25 補） | 2 份 OpenCore 除錯日誌中的 SMBIOS Serial／MLB 已替換為 `REDACTED-*` 佔位符 |
 | 桌面證據歸檔（2026-12-25 補） | [`Archive/CMP40HX-project-archive-20261225.zip`](Archive/CMP40HX-project-archive-20261225.zip)（6.7 MB）：12 份 config 快照結構化清空 + 日誌／zip 內文本全量替換；原始位元組與 zip 雙重掃描 0 命中；說明見 [Archive/README.md](Archive/README.md) |

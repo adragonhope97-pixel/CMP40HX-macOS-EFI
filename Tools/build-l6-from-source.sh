@@ -3,7 +3,7 @@
 # Prebuilt v3.1 binaries fail OpenCore 26 prelink injection (Invalid Parameter);
 # source-built kexts with explicit __DATA,__kmod_info match the working NVRM.kext.
 set -e
-UP="${UP:-/Users/macos_dragon/WorkBuddy/2026-12-23-18-49-57/.workbuddy/upstream}"
+UP="${UP:-$HOME/.workbuddy/upstream}"
 S="$UP/verify-chain-0005"
 B="$UP/l6-src"
 OGKM="$UP/rm620-nocet2/ogkm-620.70.06"

@@ -1,0 +1,22 @@
+# NVRM H7 rebuild with os_strtoul fix — build record (2026-12-26 02:15-02:27 CST)
+
+Source tree : build-nvrm-h7/kexts/NVRM  (nullmoth/nvidia-macos-driver @ 87e524ab + patches 0001..0005)
+RM archive  : rm620-nocet2/ogkm-620.70.06  (built 2026-12-25 16:34, .nm-patches match SRC/patches)
+Build cmd   : bash build-nvrm-h7/build/build_nvrm.sh "$PWD/build-nvrm-h7/kexts/NVRM" "$PWD/rm620-nocet2/ogkm-620.70.06" <out>
+Sign        : codesign -s - --force --deep <out>/NVRM.kext   (adhoc)
+
+Reproducibility check (unmodified source, out=/tmp/nvrm-verify, before signing):
+  NVRM 3edd3f4ec135380e 17205320 B uuid CDB234AC-5711-3B40-9C53-EBCE0E4A9791
+  after codesign -> SHA-256 e2c7a02f224a3949a2a920b922499e19a5250484a8ede9d66f290df341519b32 (identical to previously deployed kext)
+
+With 0006 (os_strtoul real implementation in kexts/NVRM/nv_xnu_stubs.cpp):
+  pre-sign : NVRM 4b40913d479a8c40 17205272 B uuid 8980B7D8-DA73-3B2B-8BBA-897318F98A41
+  signed   : SHA-256 2dca251197e27e1538edbdbb094abd92c20c0cabb45035bbc2f1ca4db1d8aff1  (17357984 B)
+  bundle id: com.cmp40hx.nvrm7 ; __kmod_info section count: 1
+  nm -u diff vs old build: identical imports
+  strings "STUB os_strtoul": 0 ; nm -m "___x86_return_thunk": 0
+  os_strtoul host unit test (same logic): 0x5->5, 1->1, 5->5, 10->10, 0X0A->10, "  0x2d"->45, 0->0, 8->8, abc->0
+
+Deployed to ESP EFI/OC/Kexts/NVRM.kext; readback SHA-256 = 2dca2511... (see evidence/efi-kext/sha256.txt)
+Previous kext (e2c7a02f...) backup: local only (nvrm-backup-e2c7a02f/NVRM.kext, not uploaded)
+Runtime UUID loaded after reboot (kextstat): 8980B7D8-DA73-3B2B-8BBA-897318F98A41  -> matches new kext

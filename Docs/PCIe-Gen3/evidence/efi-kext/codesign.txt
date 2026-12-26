@@ -1,0 +1,4 @@
+Identifier=com.cmp40hx.nvrm7
+Format=bundle with Mach-O thin (x86_64)
+Signature=adhoc
+TeamIdentifier=not set

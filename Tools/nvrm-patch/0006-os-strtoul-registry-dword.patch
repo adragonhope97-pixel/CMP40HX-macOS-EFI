@@ -1,0 +1,48 @@
+Subject: [PATCH 0006] nv_xnu_stubs: implement os_strtoul (RM registry dwords parsed as 0)
+
+--- a/kexts/NVRM/nv_xnu_stubs.cpp
++++ b/kexts/NVRM/nv_xnu_stubs.cpp
+@@ -1597,10 +1597,40 @@
+     return (NvU32)0;
+ }
+ 
+-__attribute__((weak)) NvU32 NV_API_CALL os_strtoul(const char *, char **, NvU32)
++__attribute__((weak)) NvU32 NV_API_CALL os_strtoul(const char *str, char **endp, NvU32 base)
+ {
+-    NV_XNU_STUB_HIT("os_strtoul");
+-    return (NvU32)0;
++    // Real parser instead of the old always-0 stub: RM's rm_parse_option_string() (the
++    // nvregdwords= boot-arg path) converts every value with os_strtoul(str, NULL, 0).
++    // While this returned 0, RMPcieLinkSpeed=0x5 was written as 0 and RM clamped the
++    // PCIe capability to Gen2 (SET_PCIE_SPEED(3) -> 0x56).
++    const char *p = str;
++    NvU32 value = 0;
++    NvU32 b = base;
++    if (p == NULL) {
++        if (endp != NULL) *endp = NULL;
++        return 0;
++    }
++    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
++    if (b == 0) {
++        if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) { b = 16; p += 2; }
++        else if (p[0] == '0') { b = 8; }
++        else { b = 10; }
++    } else if (b == 16 && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
++        p += 2;
++    }
++    for (;;) {
++        char c = *p;
++        NvU32 d;
++        if (c >= '0' && c <= '9') d = (NvU32)(c - '0');
++        else if (c >= 'a' && c <= 'f') d = (NvU32)(c - 'a' + 10);
++        else if (c >= 'A' && c <= 'F') d = (NvU32)(c - 'A' + 10);
++        else break;
++        if (d >= b) break;
++        value = value * b + d;
++        p++;
++    }
++    if (endp != NULL) *endp = (char *)p;
++    return value;
+ }
+ 
+ __attribute__((weak)) NvBool NV_API_CALL os_supports_kernel_suspend_notifiers(void)

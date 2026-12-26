@@ -1,0 +1,16 @@
+--- nvram boot-args
+boot-args	-v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm nvaccel=1 nvfb=1 nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5
+--- kextstat (NVRM/CMP40HX)
+Executing: /usr/bin/kmutil showloaded
+No variant specified, falling back to release
+   76    0 0xffffff800453f000 0x117c000  0x117c000  com.cmp40hx.nvrm7 (0.1) 8980B7D8-DA73-3B2B-8BBA-897318F98A41 <19 17 9 7 6 3 1>
+   77    0 0xffffff800452f000 0x10000    0x10000    com.cmp40hx.skeleton.accelerator (0.4.3) A192C84A-4AED-369B-A74D-DB13F4126EB7 <19 7 6 3 1>
+  140    0 0xffffff7f96de4000 0x2fb5     0x2fb5     com.cmp40hx.NVRMAGDC (0.1) 8886D875-0235-3469-9AF2-2461E6400FC8 <112 7 6 3 1>
+  141    0 0xffffff7f96de9000 0x34a22    0x34a22    com.cmp40hx.NVRMFB (0.1) 8ED06253-DB25-3FC6-A0EC-AAE52A60C4FB <111 19 7 6 3 1>
+  151    0 0xffffff7f96dbc000 0x1b878    0x1b878    com.cmp40hx.NVAccel (0.1) 804CBDCC-3A74-303F-B7F6-03C7E3373783 <113 111 87 19 7 6 3 1>
+--- ioreg NVRM class
+  |   "IOClass" = "NVRM"
+  |   "IOProviderClass" = "IOPCIDevice"
+  |   "IOProbeScore" = 60000
+  |   "CFBundleIdentifierKernel" = "com.cmp40hx.nvrm7"
+  |   "CFBundleIdentifier" = "com.cmp40hx.nvrm7"

@@ -1,0 +1,7 @@
+boot-args: -v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm nvaccel=1 nvfb=1 nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5
+Debug.Target: 67 DisplayLevel: 0x80000042
+Tools entry: {'Arguments': '--return-to-bootloader', 'Auxiliary': False, 'Comment': 'Cyridd cmp unlocker v3.1.5 FULL EFI: volatile fuse shadows (compute/RT/PCIe Gen3), returns to OpenCore', 'Enabled': True, 'Flavour': 'Auto', 'FullNvramAccess': False, 'Name': 'CMP40HX Gen3 Unlock (EFI)', 'Path': '40HXUNLK.EFI', 'RealPath': True, 'TextMode': False}
+Kernel.Add entries: ['Lilu.kext', 'VirtualSMC.kext', 'WhateverGreen.kext', 'AppleALC.kext', 'IntelMausi.kext', 'NVMeFix.kext', 'RestrictEvents.kext', 'AMFIPass.kext', 'CMP40HXAccelerator.kext', 'NVRM.kext']
+Misc.Tools enabled: ['CMP40HX Gen3 Unlock (EFI)']
+PlatformInfo.Generic (sanitized): MLB="" SystemSerialNumber="" SystemUUID="" ROM=<empty> SystemProductName=iMac20,1
+Text excerpts only; full config.plist ships sanitized in EFI-v3.5-GEN2-GEN3-VERIFIED (no real SMBIOS).
