@@ -1,0 +1,132 @@
+=== Kernel Extensions Loaded (NVIDIA/CMP40HX) ===
+   89    0 0xffffff800453f000 0x117c000  0x117c000  com.cmp40hx.nvrm7 (0.1) 8980B7D8-DA73-3B2B-8BBA-897318F98A41 <19 17 9 7 6 3 1>
+   90    0 0xffffff800452f000 0x10000    0x10000    com.cmp40hx.skeleton.accelerator (0.4.3) A192C84A-4AED-369B-A74D-DB13F4126EB7 <19 7 6 3 1>
+  131    0 0xffffff7f96de9000 0x34a22    0x34a22    com.cmp40hx.NVRMFB (0.1) 8ED06253-DB25-3FC6-A0EC-AAE52A60C4FB <116 19 7 6 3 1>
+  147    0 0xffffff7f96de4000 0x2fb5     0x2fb5     com.cmp40hx.NVRMAGDC (0.1) 8886D875-0235-3469-9AF2-2461E6400FC8 <117 7 6 3 1>
+  149    0 0xffffff7f96dbc000 0x1b968    0x1b968    com.cmp40hx.NVAccel (0.1) FA4EA4CA-C8B8-3135-9E1D-FC4E5F8835F4 <118 116 79 19 7 6 3 1>
+=== NVAccel services in IORegistry ===
++-o NVAccel  <class NVAccel, id 0x1000004d9, registered, matched, active, busy 0 (148 ms), retain 80>
+  | {
+  |   "IOClass" = "NVAccel"
+  |   "IOVARendererID" = 16908288
+  |   "NVAccelEnabledFrom" = "start"
+  |   "IOPersonalityPublisher" = "com.cmp40hx.NVAccel"
+  |   "NVAccelSurfaceWait" = 1
+  |   "IOReportLegendPublic" = Yes
+  |   "AGCInfo" = {"fBusyCount"=0,"poweredOffByAGC"=No,"fSubmissionsSinceLastCheck"=0,"fLastSubmissionPID"=0}
+  |   "IOProviderClass" = "IOPCIDevice"
+  |   "NVAccelEnableCount" = 1
+  |   "MetalPluginName" = "../../../Library/GPUBundles/NVMTLDriver"
+  |   "IOProbeScore" = 100
+  |   "SurfaceList" = ()
+  |   "PerformanceStatisticsAccum" = {"orphanedReusableVidMemoryHitRate"=0,"texturePageOutBytes"=0,"swapCompleteVideoWaitTime"=0,"orphanedReusableSysMemoryHitRate"=0,"dataBufferCount"=0,"oolTexturePageInBytes"=0,"textureCount"=0,"iosurfaceTextureCreationCount"=0,"surfaceReadLockIdleWaitTime"=0,"freeDataBufferWaitTime"=0,"orphanedReusableSysMemoryBytes"=0,"ioSurfaceReadOutBytes"=0,"agprefTextureCreationCount"=0,"orphanedReusableSysMemoryCount"=0,"finishAll2DWaitTime"=0,"orphanedNonReusableSysMemoryCount"=0,"ioSurfacePageOutBytes"=0,"surfaceBufferReadOutBytes"=0,"surfaceTextureCreationCount"=0,"textureReadOutBytes"=0,"gartMapInBytesPerSample"=0,"swapBytesPerSample"=0,"dataBytesPerSample"=0,"surfaceCount"=0,"clientGLWaitTime"=0,"surfaceCopyInWaitTime"=0,"clientSharedAllocatedBytes"=258048,"surfaceCopyOutWaitTime"=0,"gartMapOutBytesPerSample"=0,"ioSurfacePageInBytes"=0,"gartCacheBytes"=33554432,"volatileSurfaceCount"=0,"vramEvictionWaitTime"=0,"oolTextureCreationBytes"=0,"freeToAllocGPUAddressWaitTime"=0,"oolTextureCreationCount"=0,"orphanedReusableVidMemoryCount"=0,"orphanedReusableVidMemoryBytes"=0,"context2DCount"=0,"inUseSysMemoryBytes"=0,"bufferSwapCount"=0,"orphanedNonReusableVidMemoryBytes"=0,"contextGLCount"=0,"finish2DWaitTime"=0,"gartSizeBytes"=5726625792,"recoveryCount"=0,"stdTexturePageInBytes"=0,"agprefTextureCreationBytes"=0,"gartUsedBytes"=0,"surfaceWriteLockIdleWaitTime"=0,"surfaceBufferPageInBytes"=0,"finishGLWaitTime"=0,"iosurfaceTextureCreationBytes"=0,"finishCLWaitTime"=0,"finishVideoWaitTime"=0,"contextCLCount"=0,"freeSurfaceBackingWaitTime"=0,"swapCompleteGLWaitTime"=0,"orphanedNonReusableSysMemoryBytes"=0,"inUseVidMemoryBytes"=0,"agpTextureCreationBytes"=0,"stdTextureCreationBytes"=0,"agpTextureCreationCount"=0,"stdTextureCreationCount"=0,"surfaceSetShapeIdleWaitTime"=0,"gartFreeBytes"=5726625792,"textureVolunteerUnloadBytes"=0,"bufferFlipCount"=0,"hardwareSubmitWaitTime"=0,"swapComplete2DWaitTime"=0,"surfaceBufferPageOutBytes"=0,"surfaceBufferTextureCreationCount"=0,"hardwareWaitTime"=0,"contextVideoCount"=0,"freeSurfaceSwapBufferWaitTime"=0,"orphanedNonReusableVidMemoryCount"=0}
+  |   "IOAccelRevision" = 2
+  |   "NVAccelHeadless" = Yes
+  |   "MetalPluginClassName" = "NVMTLDevice"
+  |   "IOCFPlugInTypes" = {"ACCF0000-0000-0000-0000-000a2789904e"="IOAccelerator2D.plugin"}
+  |   "CFBundleIdentifierKernel" = "com.cmp40hx.NVAccel"
+  |   "IOPCIPrimaryMatch" = "0x000010de&0x0000ffff"
+  |   "InternalStatisticsAccm" = {}
+  |   "IOMatchCategory" = "IOAccelerator"
+  |   "CFBundleIdentifier" = "com.cmp40hx.NVAccel"
+  |   "PerformanceStatistics" = {"GPU Video Engine Utilization %"=0,"GPU Memory Utilization %"=0,"Device Utilization %"=0,"GPU Core Utilization %"=0,"GPU Video Decode Utilization %"=0,"Temperature(C)"=31}
+  |   "InternalStatistics" = {}
+  |   "IOGeneralInterest" = "IOCommand is not serializable"
+  |   "IOReportLegend" = ({"IOReportChannels"=((0,6442450945,"Command Buffer Bytes"),(1,6442450945,"GL Command Buffer Bytes"),(2,6442450945,"CL Command Buffer Bytes"),(3,6442450945,"2D Command Buffer Bytes"),(4,6442450945,"Video Command Buffer Bytes"),(5,6442450945,"Out-Of-Line Texture Creation Bytes"),(6,6442450945,"Shared System Memory Texture Creation Bytes"),(7,6442450945,"Private Video Memory Texture Creation Bytes"),(8,6442450945,"Private System Memory Texture Creation Bytes"),(9,6442450945,"IOSurface Backed Texture Creation Bytes"),(10,6442450945,"Out-Of-Line Texture Creation Count"),(11,6442450945,"Private Video Memory Texture Creation Count"),(12,6442450945,"Private System Memory Texture Creation Count"),(13,6442450945,"Shared System Memory Texture Creation Count"),(14,6442450945,"IOAccelSurfaceRef Texture Creation Count"),(15,6442450945,"IOAccelSurfaceBufferRef Texture Creation Count"),(16,6442450945,"IOSurface Backed Texture Creation Count"),(17,6442450945,"Texture Count"),(20,6442450945,"Bytes mapped into the GPU"),(21,6442450945,"Bytes unmapped from the GPU"),(82,6442450945,"IOAccelClientShared allocated bytes"),(22,6442450945,"Private textures bytes paged on"),(23,6442450945,"Out of line texture bytes paged on"),(24,6442450945,"IOAccelSurface bytes paged on"),(25,6442450945,"IOSurface bytes paged on"),(26,6442450945,"IOSurface bytes evicted"),(27,6442450945,"IOAccelSurface bytes evicted"),(28,6442450945,"Texture bytes evicted"),(29,6442450945,"IOSurface bytes paged off"),(30,6442450945,"IOAccelSurface bytes paged off"),(31,6442450945,"Texture bytes paged off"),(32,6442450945,"Texture bytes voluntarily paged off"),(33,6442450945,"IOAccelSurface count"),(34,6442450945,"Volatile IOAccelSurface count"),(35,6442450945,"2D context count"),(36,6442450945,"Video context count"),(37,6442450945,"OpenGL context count"),(38,6442450945,"OpenCL context count"),(39,6442450945,"Buffer swap count"),(40,6442450945,"Buffer flip count"),(41,6442450945,"Databuffer count"),(42,6442450945,"VRAM eviction wait time"),(43,6442450945,"CPU wait on GPU"),(44,6442450945,"CPU wait to submit to GPU"),(45,6442450945,"GL Client wait on GPU"),(46,6442450945,"CL Client wait on GPU"),(47,6442450945,"CPU Wait to evict resource"),(49,6442450945,"CPU wait for free databuffer"),(53,6442450945,"GL Client wait for swap complete"),(55,6442450945,"CPU Wait to copy in surface"),(56,6442450945,"CPU Wait to copy out surface"),(59,6442450945,"CPU Wait for surface idle"),(60,6442450945,"CPU Wait for resource read"),(61,6442450945,"CPU Wait for resource write"),(62,6442450945,"CPU Wait for all 2D finish"),(63,6442450945,"CPU Wait for 2D finish"),(64,6442450945,"CPU Wait for video finish"),(65,6442450945,"CPU Wait for GL finish"),(66,6442450945,"CPU Wait for CL finish"),(106,6442450945,"In use system memory"),(105,6442450945,"In use video memory"),(103,6442450945,"Command Queue Count"),(104,6442450945,"GPU Restart Count")),"IOReportGroupName"="Internal Statistics","IOReportChannelInfo"={"IOReportChannelUnit"=0}})
+  |   "AccelCaps" = 15
+  |   "IOPCIClassMatch" = "0x03000000&0xff000000"
+  | }
+  | 
+  +-o IOAccelNVRMCarrier  <class IOAccelNVRMCarrier, id 0x1000004de, !registered, !matched, active, busy 0 (2 ms), retain 12>
+  | | {
+  | | }
+  | | 
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x100000787, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 565, com.apple.dock.e"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x1000007bd, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 610, avconferenced"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x100000821, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 638, TextInputSwitche"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x1000008e3, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 446, iconservicesagen"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x100000940, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 797, WorkBuddy Helper"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x1000009b8, !registered, !matched, active, busy 0, retain 5>
+  | |   {
+  | |     "IOUserClientCreator" = "pid 533, SCIM_Extension"
+  | |     "IOUserClientDefaultLocking" = Yes
+  | |   }
+  | |   
+  | +-o IOAccelNVRMBridge  <class IOAccelNVRMBridge, id 0x100000a4b, !registered, !matched, active, busy 0, retain 5>
+  |     {
+  |       "IOUserClientCreator" = "pid 1231, 40hxGen3"
+  |       "IOUserClientDefaultLocking" = Yes
+  |     }
+  |     
+  +-o IOAccelNVRMCarrier  <class IOAccelNVRMCarrier, id 0x1000004df, !registered, !matched, active, busy 0 (2 ms), retain 12>
+  | | {
+=== PCIe Link Status (cmp40hx-gen3-helper status) ===
+gpu: id=0x100 pci=0000:01:00.0
+before: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+after: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+=== system_profiler SPDisplaysDataType ===
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+2026-12-27 00:54:19.306 system_profiler[1929:14748] Device PreExisted [00000001000004c4] Intel(R) UHD Graphics 630
+2026-12-27 00:54:19.306 system_profiler[1929:14748] Device PreExisted [00000001000004d9] NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))
+Graphics/Displays:
+
+    Intel UHD Graphics P630:
+
+      Chipset Model: Intel UHD Graphics P630
+      Type: GPU
+      Bus: Built-In
+      VRAM (Dynamic, Max): 1536 MB
+      Vendor: Intel
+      Device ID: 0x3e9b
+      Revision ID: 0x0000
+      Metal Support: Metal 3
+      Displays:
+        H27D9S:
+          Resolution: 2560 x 1440 (QHD/WQHD - Wide Quad High Definition)
+          UI Looks like: 2560 x 1440 @ 60.00Hz
+          Framebuffer Depth: 30-Bit Color (ARGB2101010)
+          Main Display: Yes
+          Mirror: Off
+          Online: Yes
+          Rotation: Supported
+          Connection Type: Thunderbolt/DisplayPort
+
+    NVIDIA CMP 40HX:
+
+      Chipset Model: NVIDIA CMP 40HX
+      Type: GPU
+      Bus: PCIe
+      Slot: Slot-1
+      PCIe Lane Width: x16
+      VRAM (Total): 8 GB
+      Vendor: NVIDIA (0x10de)
+      Device ID: 0x1f02
+      Revision ID: 0x00a1
+      Metal Support: Metal 4
+

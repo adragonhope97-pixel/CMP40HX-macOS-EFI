@@ -1,0 +1,18 @@
+--- a/nvrm-accel.cpp
++++ b/nvrm-accel.cpp
+@@ -944,6 +944,15 @@
+                     ALOG("MetalPluginName withheld -- nothing will load the Metal plugin until "
+                          "`sysctl -w debug.nvaccelfb=1` puts it back, and a reboot takes it away again");
+                     armHeadlessCheck();
++                    // CMP40HX headless Metal compute patch: publish MetalPluginName immediately so compute apps
++                    // get the NVIDIA device right after NVAccel start. WindowServer stays excluded by
++                    // /Library/GPUBundles/nvmtl-allow.txt (!WindowServer) and plugin policy.
++                    if (!getProperty("MetalPluginName")) {
++                        setProperty("MetalPluginName", fMetalPlugin);
++                    }
++                    setProperty("NVAccelHeadless", kOSBooleanTrue);
++                    gNvHeadless = 1;
++                    ALOG("CMP40HX patch: MetalPluginName published immediately for headless Metal compute");
+                 }
+             } else ALOG("serviceMatching(NVRMFramebuffer) returned NULL -- cannot watch for the framebuffer");
+         }

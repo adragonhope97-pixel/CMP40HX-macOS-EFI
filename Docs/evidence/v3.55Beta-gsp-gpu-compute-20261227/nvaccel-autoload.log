@@ -1,0 +1,6 @@
+Sun Dec 27 00:46:35 CST 2026: autoload start
+Sun Dec 27 00:46:35 CST 2026: nvrm-claimed detected after 1s
+  |   "NVAccelEnabledFrom" = "start"
+  |   "MetalPluginName" = "../../../Library/GPUBundles/NVMTLDriver"
+  |   "NVAccelHeadless" = Yes
+Sun Dec 27 00:46:41 CST 2026: autoload done

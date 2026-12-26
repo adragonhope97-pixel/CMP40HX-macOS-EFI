@@ -822,6 +822,14 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
 - 仓库内 EFI 目录：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/)（含单独文件、SHA-256 与二次开发说明）。
 - **给二次修改者的资料**：我们对官方显示解锁 EFI 二进制与对应源码做了深度审计（PDISP/TMDS/Head 寄存器覆盖验证、AUX 状态掩码错误、J5 假阳性 Ready、GPIO HPD 路由错位、PLM 恢复放水、Above-4G/BAR 与 VT-d 跨机门槛等），已整理在 **[`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md)**，便于技术人员在此基础上修改完善。
 
+### 25.7 补充：GSP / GPU 初始化 / Metal 通用计算实测证据（2026-12-27 新增，已实现并附证据）
+- 在 `v3.55Beta` 的 **`CMP40HX Gen3 Unlock (EFI)`**（GSP 开启）下，经一次 `NVAccel` headless Metal 补丁与开机自动加载适配后，实测确认以下关键环节**已实现并验证通过**：
+  - **GSP 固件加载**：`nvrm-diag-stage=pass2-ok`、`nvrm-pm=running`（GSP-RM 启动与 RM pass2 完成）；
+  - **完整 GPU 初始化（计算栈/显存/PCIe 层面）**：PCIe **Gen3 x16**、8GB 显存识别、BAR 正常映射、4 个计算相关驱动 active、`NVAccel` 发布 `MetalPluginName`（**仅指计算栈完整初始化，视频输出仍为 0 头未实现**）；
+  - **Metal 通用计算**：官方测试 `1024/1024` 回读 PASS、扩展 **4,194,304 / 4,194,304** 元素位精确全量 PASS；12 秒持续 FMA 负载下 40HX RUSD 直测功耗 **44.22W → 峰值 148.91W**、核心频率 **1470 → 1935MHz**、GPU 利用率 **0% → 99%**、温度 **38.31 → 53.69°C**，附硬件遥测曲线图，证明真实在 40HX 硅片上计算。
+- **尚未实现（如实说明，不列为成功）**：**Vulkan（NVK）** 能枚举 40HX 并创建管线但计算 kernel 结果未写出（未通过）；**OpenCL** 因本栈无 OpenCL 后端，设备枚举为 0（未实现）。
+- 完整证据报告、原始日志、曲线图、测试源码与可复现补丁见仓库 **[`Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md`](Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md)**。以上实现同样**仅供技术人员二次完善或修改使用，不建议普通用户使用**。
+
 ### 25.6 署名
 - 实验显示解锁 EFI 二进制来自第三方开源项目 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) Release v3.2.0（MIT License，`40HXUNLK.EFI` 原文件，SHA-256 `f2fb02a6…`），其显示研究参考自 [cat3399/cmp40hx-display-unlock](https://github.com/cat3399/cmp40hx-display-unlock)。
 

@@ -1,0 +1,26 @@
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+nvrm: BAR1 CPU mappings write-combined (NVRM_XNU_NO_WC=1 maps them uncached)
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)
+vkCreateInstance: res=0 (0=VK_SUCCESS)
+vkEnumeratePhysicalDevices: res=0 count=1
+Device[0]: name='NVIDIA CMP 40HX (NVK TU106-A)' vendorID=0x10de deviceID=0x1f0b type=2 api=1.4.363 driver=0x6803000
+memType[0]: heap=0 flags=0x1
+memType[1]: heap=1 flags=0x7
+memType[2]: heap=2 flags=0xe
+  queueFamily[0] flags=0xf count=4
+vkCreateDevice (compute family 0): res=0
+vkCreateShaderModule: res=0
+vkCreateComputePipelines: res=0
+buffer memoryTypeIndex=1 (req size=4096)
+vkMapMemory res=0
+vkBeginCommandBuffer res=0
+vkEndCommandBuffer res=0
+Submitting compute dispatch (16 workgroups x 64 threads = 1024 invocations)...
+vkQueueSubmit res=0
+vkQueueWaitIdle res=0
+changed idx 0 -> 2791 (0xae7)
+Total changed from init (0xdeadbeef): 1 / 1024
+MISMATCH at i=0: got 2791 expected 7
+VULKAN COMPUTE READBACK: FAIL (0/1024 correct), sample[0]=2791 [10]=3735928559 [1023]=3735928559

@@ -1,0 +1,6 @@
+clGetPlatformIDs err=0 numPlatforms=1
+Platform[0]: Apple
+  clGetDeviceIDs(ALL) err=0 count=2
+  Device[0]: name='Intel(R) Xeon(R) E-2174G CPU @ 3.80GHz' vendor='Intel' compute_units=8
+  Device[1]: name='Intel(R) UHD Graphics 630' vendor='Intel Inc.' compute_units=24
+OpenCL result: NVIDIA 40HX OpenCL devices = 0 -> NOT IMPLEMENTED (no NVIDIA OpenCL backend)

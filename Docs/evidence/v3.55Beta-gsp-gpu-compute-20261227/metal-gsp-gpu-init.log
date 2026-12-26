@@ -1,0 +1,66 @@
+=== 1. NVRM / GSP / RM Boot & Init Diagnostics ===
+|   "nvrm-bars" = "bar0@0x10:0xf6000000+0x1000000 bar1@0x14:0x7f90000000+0x4000000 bar2@0x1c:0x7f94000000+0x2000000 "
+|   "IOProbeScore" = 60000
+|   "nvrm-diag-stage" = "pass2-ok"
+|   "nvrm-pm" = "running"
+|   "nvrm-autogo-settle-ms" = 100000
+|   "nvrm-display" = "heads 0x0 accel 0 agdc -99 k5 -99 iop -99"
+|   "nvrm-autogo" = "up"
+|   "nvrm-boot-hold" = "display PARTIAL"
+PCI inventory (NVIDIA):
+  |   "vendor-id" = <86800000>
+  |   "subsystem-vendor-id" = <7f000000>
+  |   "subsystem-id" = <00000000>
+  |   "compatible" = <"pci7f,0","pci8086,1901","pciclass,060400","PEG0">
+  |   "device-id" = <01190000>
+  |   "compatible" = <"pci1043,8804","pci10de,1f0b","pciclass,030200","PEGP","GFX0">
+  |   "subsystem-vendor-id" = <43100000>
+  |   "device-id" = <021f0000>
+  |   "subsystem-id" = <04880000>
+  |   "vendor-id" = <de100000>
+
+=== 2. Metal Device Enumeration (MTLCopyAllDevices) ===
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+Total Metal devices: 2
+Metal[0]: name='Intel(R) UHD Graphics 630' registryID=4294968516 maxBuf=2147483648 isLowPower=true
+   -> IOClass=IntelAccelerator, MetalPluginName=AppleIntelKBLGraphicsMTLDriver
+Metal[1]: name='NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))' registryID=4294968537 maxBuf=4294967295 isLowPower=false
+   -> IOClass=NVAccel, MetalPluginName=../../../Library/GPUBundles/NVMTLDriver
+=== Metal Compute Verification on target device ===
+Device name: NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))
+registryID: 4294968537
+IOAccelerator mapping: IOClass=NVAccel, MetalPluginName=../../../Library/GPUBundles/NVMTLDriver
+maxBufferLength: 4294967295, recommendedMaxWorkingSetSize: 6098853587
+commandQueue: OK
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)
+Test1 chunked vector verify: PASS (4194304/4194304 elements, 16 dispatches, total wall=0.0099s) batch0 samples=[2703969902, 4246515262, 3521090574]
+
+=== Sustained FMA load for 12s, sampling 40HX hardware RUSD telemetry every 250ms ===
+RUSD session open (non-root hardware telemetry): OK
+Baseline 40HX RUSD: temp=38.31°C power=44.22W avgPower=0.00W core=1470.0MHz mem=7001.0MHz gpuUtil=0% pstate=P0 fanRpm=1300
+t= 0.25s  40HX power= 74.14W  core= 1935.0MHz  GPU_util=  4%  temp=42.69°C  (dispatches so far: 36)
+t= 1.41s  40HX power=141.86W  core= 1920.0MHz  GPU_util= 99%  temp=48.12°C  (dispatches so far: 216)
+t= 2.54s  40HX power=142.26W  core= 1920.0MHz  GPU_util= 98%  temp=49.22°C  (dispatches so far: 388)
+t= 3.67s  40HX power=143.15W  core= 1920.0MHz  GPU_util= 98%  temp=49.91°C  (dispatches so far: 560)
+t= 4.81s  40HX power=143.45W  core= 1920.0MHz  GPU_util= 98%  temp=50.66°C  (dispatches so far: 736)
+t= 5.96s  40HX power=143.09W  core= 1920.0MHz  GPU_util= 99%  temp=51.03°C  (dispatches so far: 912)
+t= 7.10s  40HX power=144.11W  core= 1920.0MHz  GPU_util= 99%  temp=51.50°C  (dispatches so far: 1088)
+t= 8.28s  40HX power=148.22W  core= 1920.0MHz  GPU_util= 94%  temp=51.97°C  (dispatches so far: 1264)
+t= 9.43s  40HX power=148.03W  core= 1920.0MHz  GPU_util= 95%  temp=52.44°C  (dispatches so far: 1432)
+t=10.56s  40HX power=148.14W  core= 1920.0MHz  GPU_util= 98%  temp=52.91°C  (dispatches so far: 1604)
+t=11.70s  40HX power=148.62W  core= 1920.0MHz  GPU_util= 99%  temp=53.09°C  (dispatches so far: 1780)
+t=12.84s  40HX power=148.40W  core= 1920.0MHz  GPU_util= 98%  temp=53.56°C  (dispatches so far: 1952)
+t=13.70s  40HX power=148.91W  core= 1920.0MHz  GPU_util= 99%  temp=53.69°C  (dispatches so far: 2084)
+
+=== Sustained Metal Load Summary ===
+Total command buffers dispatched in ~12s: 2084
+40HX peak GPU utilization: 99%
+40HX peak core clock: 1935.0 MHz
+40HX power (avg/peak): 142.78 W / 148.91 W
+40HX peak temperature: 53.69 °C
+Output sanity (finite & >1.0): PASS
+Saved telemetry chart PNG to: /Users/macos_dragon/WorkBuddy/2026-12-26-01-52-12/gpu-compute-verify/evidence-20261227-005418/metal-compute-40hx-telemetry.png
+
+=== FINAL METAL 40HX COMPUTE VERDICT: PASS (verified on NVIDIA CMP 40HX) ===
