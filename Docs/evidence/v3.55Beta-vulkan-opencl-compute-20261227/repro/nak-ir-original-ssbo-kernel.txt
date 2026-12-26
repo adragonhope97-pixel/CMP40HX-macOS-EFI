@@ -1,0 +1,747 @@
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+nvrm: BAR1 CPU mappings write-combined (NVRM_XNU_NO_WC=1 maps them uncached)
+Structured NIR for compute shader:
+shader: MESA_SHADER_COMPUTE
+source_blake3: {0x89214f51, 0x60cf1b31, 0xbced794d, 0x0db2b91c, 0xd52435bc, 0x2cdf4df4, 0xca578463, 0x59e96892}
+workgroup_size: 64, 1, 1
+num_ssbos: 1
+system_values_read: 0x00000000'00000000'00008400'00000000
+api_subgroup_size: 32
+max_subgroup_size: 32
+min_subgroup_size: 32
+bit_sizes_int: 0x60
+flrp_lowered: true
+io_lowered: true
+writes_memory: true
+decl_var ssbo INTERP_MODE_NONE restrict writeonly block #0 (~0, 0, 0)
+decl_function main () (entrypoint)
+
+impl main {
+    con block b0:       // preds:
+    con 32     %0 = @load_sysval_nv (access=reorderable, base=37, divergent=0)
+    div 32     %1 = @load_sysval_nv (access=reorderable, base=33, divergent=1)
+    con 32     %2 = load_const (0x00000000)
+    con 32     %3 = @ldc_nv (%2 (0x0), %2 (0x0)) (base=0, access=none, align_mul=4, align_offset=0)
+    con 32     %4 = iadd %0, %3
+    con 32     %5 = load_const (0x00000006)
+    div 32     %6 = lea_nv %1, %4, %5 (0x6)
+    con 32     %7 = load_const (0x00000003)
+    con 32     %8 = load_const (0x00000007)
+    div 32     %9 = imad %6, %7 (0x3), %8 (0x7)
+    con 32    %10 = load_const (0x00000001 = 0.000000)
+    con 32x2  %11 = @ldc_nv (%10 (0x1), %2 (0x0)) (base=0, access=none, align_mul=16, align_offset=0)
+    con 64    %12 = pack_64_2x32 %11
+    con 64    %13 = load_const (0x0000000000000000)
+                    @store_global_nv (%9, %13 (0x0), %12) (base=0, access=writeonly, align_mul=4, align_offset=0)
+                    // succs: b1
+    block b1:
+}
+
+NIR for compute shader:
+shader: MESA_SHADER_COMPUTE
+source_blake3: {0x89214f51, 0x60cf1b31, 0xbced794d, 0x0db2b91c, 0xd52435bc, 0x2cdf4df4, 0xca578463, 0x59e96892}
+workgroup_size: 64, 1, 1
+num_ssbos: 1
+system_values_read: 0x00000000'00000000'00008400'00000000
+api_subgroup_size: 32
+max_subgroup_size: 32
+min_subgroup_size: 32
+bit_sizes_int: 0x60
+flrp_lowered: true
+io_lowered: true
+writes_memory: true
+decl_var ssbo INTERP_MODE_NONE restrict writeonly block #0 (~0, 0, 0)
+decl_function main () (entrypoint)
+
+impl main {
+    con block b0:       // preds:
+    con 32     %0 = @load_sysval_nv (access=reorderable, base=37, divergent=0)
+    div 32     %1 = @load_sysval_nv (access=reorderable, base=33, divergent=1)
+    con 32     %2 = load_const (0x00000000)
+    con 32     %3 = @ldc_nv (%2 (0x0), %2 (0x0)) (base=0, access=none, align_mul=4, align_offset=0)
+    con 32     %4 = iadd %0, %3
+    con 32     %5 = load_const (0x00000006)
+    div 32     %6 = lea_nv %1, %4, %5 (0x6)
+    con 32     %7 = load_const (0x00000003)
+    con 32     %8 = load_const (0x00000007)
+    div 32     %9 = imad %6, %7 (0x3), %8 (0x7)
+    con 32    %10 = load_const (0x00000001 = 0.000000)
+    con 32x2  %11 = @ldc_nv (%10 (0x1), %2 (0x0)) (base=0, access=none, align_mul=16, align_offset=0)
+    con 64    %12 = pack_64_2x32 %11
+    con 64    %13 = load_const (0x0000000000000000)
+                    @store_global_nv (%9, %13 (0x0), %12) (base=0, access=writeonly, align_mul=4, align_offset=0)
+                    // succs: b1
+    block b1:
+}
+
+NAK IR:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_bar_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_uniform_instrs:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_copy_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_prmt:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_lop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_copy_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_dce:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r6   = lea %ur4 6 %r1
+ %r9   = imad %r6 0x3 0x7
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_out:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r6   = lea %ur4 6 %r1
+ %r9   = imad %r6 0x3 0x7
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after legalize:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r17  = copy %ur4
+ %r6   = lea %r17 6 %r1
+ %r18  = copy 0x7
+ %r9   = imad %r6 0x3 %r18
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_dce:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r17  = copy %ur4
+ %r6   = lea %r17 6 %r1
+ %r18  = copy 0x7
+ %r9   = imad %r6 0x3 %r18
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_instr_sched_prepass:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %r18  = copy 0x7
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r17  = copy %ur4
+ %r6   = lea %r17 6 %r1
+ %r9   = imad %r6 0x3 %r18
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after assign_regs:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur2 = copy c[0x1][0x0]
+ ur3 = copy c[0x1][0x4]
+ r1  = copy 0x7
+ ur1 = copy c[0x0][0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r2  = copy ur0
+ r0  = lea r2 6 r0
+ r0  = imad r0 0x3 r1
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0
+       exit
+} -> []
+
+NAK IR after lower_par_copies:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur2 = copy c[0x1][0x0]
+ ur3 = copy c[0x1][0x4]
+ r1  = copy 0x7
+ ur1 = copy c[0x0][0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r2  = copy ur0
+ r0  = lea r2 6 r0
+ r0  = imad r0 0x3 r1
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0
+       exit
+} -> []
+
+NAK IR after lower_copy_swap:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur2 = ldc.b32 c[0x1][+0x0]
+ ur3 = ldc.b32 c[0x1][+0x4]
+ r1  = mov 0x7
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r2  = mov ur0
+ r0  = lea r2 6 r0
+ r0  = imad r0 0x3 r1
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0
+       exit
+} -> []
+
+NAK IR after opt_jump_thread:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur2 = ldc.b32 c[0x1][+0x0]
+ ur3 = ldc.b32 c[0x1][+0x4]
+ r1  = mov 0x7
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r2  = mov ur0
+ r0  = lea r2 6 r0
+ r0  = imad r0 0x3 r1
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0
+       exit
+} -> []
+
+NAK IR after opt_instr_sched_postpass:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r2  = mov ur0
+ r1  = mov 0x7
+ r0  = lea r2 6 r0
+ r0  = imad r0 0x3 r1
+ ur2 = ldc.b32 c[0x1][+0x0]
+ ur3 = ldc.b32 c[0x1][+0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0
+       exit
+} -> []
+
+NAK IR after calc_instr_deps:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]                                // delay=1 wr:0
+ r0  = s2r sr[0x21]                                // delay=1 wr:1
+ ur1 = ldc.b32 c[0x0][+0x0]                        // delay=2 wr:2
+ ur0 = iadd3 ur0 ur1 rZ                            // delay=6 wt=000101
+ r2  = mov ur0                                     // delay=3
+ r1  = mov 0x7                                     // delay=1
+ r0  = lea r2 6 r0                                 // delay=5 wt=000010
+ r0  = imad r0 0x3 r1                              // delay=3
+ ur2 = ldc.b32 c[0x1][+0x0]                        // delay=1 wr:0
+ ur3 = ldc.b32 c[0x1][+0x4]                        // delay=2 wr:1
+       st.global.a64.strong.gpu.b32 [rZ+ur2..4] r0 // delay=2 wt=000011 rd:0
+       exit                                        // delay=1 wt=000001
+} -> []
+
+NAK IR:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_bar_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_uniform_instrs:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 %ur7 %ur8
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [{%ur15 %ur16}+{%ur13 %ur14}] %r9
+         exit
+} -> []
+
+NAK IR after opt_copy_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_prmt:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_lop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_copy_prop:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur2  = copy rZ
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %ur5  = copy 0x6
+ %r6   = lea %ur4 6 %r1
+ %ur7  = copy 0x3
+ %ur8  = copy 0x7
+ %r9   = imad %r6 0x3 0x7
+ %ur10 = copy 0x1
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+ %ur13 = copy %ur11
+ %ur14 = copy %ur12
+ %ur15 = copy rZ
+ %ur16 = copy rZ
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_dce:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r6   = lea %ur4 6 %r1
+ %r9   = imad %r6 0x3 0x7
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_out:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r6   = lea %ur4 6 %r1
+ %r9   = imad %r6 0x3 0x7
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after legalize:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r17  = copy %ur4
+ %r6   = lea %r17 6 %r1
+ %r18  = copy 0x7
+ %r9   = imad %r6 0x3 %r18
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after opt_dce:
+block.u 0 L0 [] -> {
+ %ur0  = s2r sr[0x25]
+ %r1   = s2r sr[0x21]
+ %ur3  = copy c[0x0][0x0]
+ %ur4  = iadd3 %ur0 %ur3 rZ
+ %r17  = copy %ur4
+ %r6   = lea %r17 6 %r1
+ %r18  = copy 0x7
+ %r9   = imad %r6 0x3 %r18
+ %ur11 = copy c[0x1][0x0]
+ %ur12 = copy c[0x1][0x4]
+         st.global.a64.strong.gpu.b32 [rZ+{%ur11 %ur12}] %r9
+         exit
+} -> []
+
+NAK IR after assign_regs:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = copy c[0x0][0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r1  = copy ur0
+ r0  = lea r1 6 r0
+ r1  = copy 0x7
+ r0  = imad r0 0x3 r1
+ ur0 = copy c[0x1][0x0]
+ ur1 = copy c[0x1][0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0
+       exit
+} -> []
+
+NAK IR after lower_par_copies:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = copy c[0x0][0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r1  = copy ur0
+ r0  = lea r1 6 r0
+ r1  = copy 0x7
+ r0  = imad r0 0x3 r1
+ ur0 = copy c[0x1][0x0]
+ ur1 = copy c[0x1][0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0
+       exit
+} -> []
+
+NAK IR after lower_copy_swap:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r1  = mov ur0
+ r0  = lea r1 6 r0
+ r1  = mov 0x7
+ r0  = imad r0 0x3 r1
+ ur0 = ldc.b32 c[0x1][+0x0]
+ ur1 = ldc.b32 c[0x1][+0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0
+       exit
+} -> []
+
+NAK IR after opt_jump_thread:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r1  = mov ur0
+ r0  = lea r1 6 r0
+ r1  = mov 0x7
+ r0  = imad r0 0x3 r1
+ ur0 = ldc.b32 c[0x1][+0x0]
+ ur1 = ldc.b32 c[0x1][+0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0
+       exit
+} -> []
+
+NAK IR after opt_instr_sched_postpass:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]
+ r0  = s2r sr[0x21]
+ ur1 = ldc.b32 c[0x0][+0x0]
+ ur0 = iadd3 ur0 ur1 rZ
+ r1  = mov ur0
+ r0  = lea r1 6 r0
+ r1  = mov 0x7
+ r0  = imad r0 0x3 r1
+ ur0 = ldc.b32 c[0x1][+0x0]
+ ur1 = ldc.b32 c[0x1][+0x4]
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0
+       exit
+} -> []
+
+NAK IR after calc_instr_deps:
+block.u 0 L0 [] -> {
+ ur0 = s2r sr[0x25]                                // delay=1 wr:0
+ r0  = s2r sr[0x21]                                // delay=1 wr:1
+ ur1 = ldc.b32 c[0x0][+0x0]                        // delay=2 wr:2
+ ur0 = iadd3 ur0 ur1 rZ                            // delay=6 wt=000101
+ r1  = mov ur0                                     // delay=4
+ r0  = lea r1 6 r0                                 // delay=1 wt=000010
+ r1  = mov 0x7                                     // delay=5
+ r0  = imad r0 0x3 r1                              // delay=3
+ ur0 = ldc.b32 c[0x1][+0x0]                        // delay=1 wr:0
+ ur1 = ldc.b32 c[0x1][+0x4]                        // delay=2 wr:1
+       st.global.a64.strong.gpu.b32 [rZ+ur0..2] r0 // delay=2 wt=000011 rd:0
+       exit                                        // delay=1 wt=000001
+} -> []
+
+Stage: compute
+Instruction count: 12
+Static cycle count: 70
+Max warps/SM: 32
+Spills to mem: 0
+Spills to reg: 0
+Fills from mem: 0
+Fills from reg: 0
+Num GPRs: 24
+SLM size: 0
+Shared size: 0
+Encoded shader:
+  000079c3 00000000 00002500 000e0200 00007919 00000000 00002100 000e4200
+  00017ab9 00000000 00000800 000e8400 00007290 00000001 0fffe03f 005fcc00
+  00027c02 00000000 08000f00 000fc600 00017802 00000007 00000f00 000fc200
+  02007211 00000000 000e30ff 002fca00 00007824 00000003 000e0001 000fc600
+  00027ab9 00400000 00000800 000e0200 00037ab9 00400100 00000800 000e4400
+  ff007986 00000000 08114902 0031c400 0000794d 00000000 03800000 001fc200
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)

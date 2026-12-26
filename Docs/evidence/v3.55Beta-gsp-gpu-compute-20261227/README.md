@@ -1,5 +1,7 @@
 # v3.55Beta EFI 下 GSP 加载 / GPU 初始化 / 通用计算实测证据（2026-12-27）
 
+> **🟢 2026-12-27 07:00 重要更新（状态已被后续实测更新）**：本文首次采集时未通过的 **④ Vulkan** 与 **⑤ OpenCL** 两项，随后已在**同一系统、不重启**（GSP ON、PCIe Gen3 x16）条件下查明根因并**全部实测通过**（Vulkan 1024/1024、4M 全量、12s LCG 262,144/262,144 逐位 PASS；OpenCL 经 CLVK+clspv 枚举到 40HX 并完成同样全量逐位校验）。完整新证据、根因 IR 与边界说明见 **[`../v3.55Beta-vulkan-opencl-compute-20261227/README.md`](../v3.55Beta-vulkan-opencl-compute-20261227/README.md)**。下文第 2 节已同步更新最新结论，首次失败的原始日志（`vulkan.log`、`opencl.log`、`summary.txt`）保留作排障历史记录。
+
 > **【声明】** 本次实现与证据供技术人员二次完善或修改使用，不建议普通用户使用。本文严格区分“已实现并有实测证据的功能”与“未实现/未通过的功能”，未实现项绝不标注为成功。
 
 ## 1. 测试环境与 EFI 入口
@@ -21,8 +23,8 @@
 | **① GSP 固件加载** | **PASS（已实现）** | `NVRM` 节点 `nvrm-diag-stage = "pass2-ok"`、`nvrm-pm = "running"`（RM pass2 完成，本栈 `rm_init_adapter` pass2 必须经过 GSP-RM 启动 RPC 就绪）；GSP 固件 `/Library/NullMoth/nvfw/nvidia/620.70.06/gsp_tu10x.bin` SHA-256 `92af243e48c22325568ce24ef2edf5fa257b9bacc10a18fd38342cddeaf83fd8`；且 GSP 通道 RPC 依赖的 Metal 计算队列与 DMA/计算通道真实执行成功（见 3.4）。 |
 | **② 完整的 GPU 初始化（计算栈/显存/总线）** | **PASS（计算栈已实现；显示输出除外）** | PCIe 链路 **Gen3 x16**（`LNKSTA=0x11030140`、`LCAP=0x00454d03`、`genInfo=0x00022000`）；BAR0/BAR1/BAR2 正常映射（`bar0@0xf6000000+0x1000000`、`bar1@0x7f90000000+0x4000000`、`bar2@0x1c:0x7f94000000+0x2000000`）；**显存 8192 MB**（`VRAM,totalMB=8192`）；`NVRM` `pass2-ok` + `NVAccel` `registered/matched/active`（`NVAccelEnabledFrom="start"`、`NVAccelEnableCount=1`）且 `MetalPluginName` 已发布；`system_profiler SPDisplaysDataType` 识别 `NVIDIA CMP 40HX`、`VRAM 8 GB`。**边界说明**：显示头仍为 `heads 0x0`（视频输出未实现，本文不声称视频输出成功）。 |
 | **③ Metal 通用计算** | **PASS（已实现，全量数值校验通过）** | 见下方第 3 节详细数值与硬件遥测数据。 |
-| **④ Vulkan（NVK）通用计算** | **未通过（未实现，不作为成功证据）** | `vkEnumeratePhysicalDevices` 能枚举到 `NVIDIA CMP 40HX (NVK TU106-A)`（`vendorID=0x10de, deviceID=0x1f0b`），`vkCreateDevice`/`vkCreateComputePipelines`/`vkQueueSubmit` 均返回 `0`，**但 kernel 结果未写入目标缓冲区**（`0/1024` 数值正确，队列瞬间完成、无计算痕迹）。原始日志见 [`vulkan.log`](vulkan.log)。 |
-| **⑤ OpenCL 通用计算** | **未实现** | 真实 `clGetPlatformIDs`/`clGetDeviceIDs` 调用：仅 1 个平台 `Apple`，设备为 `Intel(R) Xeon(R) E-2174G CPU` 与 `Intel(R) UHD Graphics 630`，NVIDIA 40HX OpenCL 设备数为 **0**。NullMoth 当前栈不含 OpenCL 后端组件。原始日志见 [`opencl.log`](opencl.log)。 |
+| **④ Vulkan（NVK）通用计算** | **✅ 已实测通过（2026-12-27 补测更新；首轮裸描述符路径未通过已查明原因）** | 首轮裸 SSBO 描述符测试因 NAK 丢失描述符缓冲数组偏移，仅写 `out[0]`（末写线程 `idx*3+7`，如 2791，原日志 [`vulkan.log`](vulkan.log)）。改用物理地址 `PhysicalStorageBuffer`（BDA）后：**1024/1024、4,194,304/4,194,304、12s LCG 满载 262,144/262,144 逐位 PASS**，峰值功耗 **145.72W**、1950MHz、利用率 99%。新证据见 [`../v3.55Beta-vulkan-opencl-compute-20261227/`](../v3.55Beta-vulkan-opencl-compute-20261227/README.md)。 |
+| **⑤ OpenCL 通用计算** | **✅ 已实测通过（2026-12-27 补测更新，经由 CLVK+clspv）** | 系统原生 Apple `OpenCL.framework` 走 CGL 渲染器列表（只有 Intel UHD 630 与软渲染器，原日志 [`opencl.log`](opencl.log)），不含无头 40HX。改用自编译 **CLVK + clspv** 跑在 NVK 上：平台 `clvk` 枚举到设备 `NVIDIA CMP 40HX (NVK TU106-A)`，OpenCL C 源码编译后 **1024/1024、4,194,304/4,194,304、12s LCG 262,144/262,144 逐位 PASS**，峰值功耗 **143.12W**、1935MHz、利用率 98%。新证据见 [`../v3.55Beta-vulkan-opencl-compute-20261227/`](../v3.55Beta-vulkan-opencl-compute-20261227/README.md)。 |
 
 ## 3. Metal 通用计算详细证据（真机执行 + 防造假硬件旁证）
 

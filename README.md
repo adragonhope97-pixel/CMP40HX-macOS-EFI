@@ -73,7 +73,7 @@
 | 3b. RM 设备门禁 | ✅ **真实 RM 门禁 PASS（`NV_OK`）** | 根因 H7：解码关闭时 BAR 读全 F 被误判 `0xF = NV_ERR_GPU_IS_LOST`（[11 号纠错](Docs/research/11-RM-GATE-CORRECTION.md)）。真实 RM `nvrm-diag-cmd = 0` → `decode-fixed = Yes` → `PMC_BOOT_0/42 = 0x165F0001/0x166A0000` → **`nvrm-diag-gate-status = 0`**；自研 v0.4.0 等价门禁亦 `0xF → 0x0` 双向复现。详见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass) 与 [16 号计划](Docs/research/16-RM-GATE-3B-PLAN.md) |
 | 4. GSP 固件加载 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 固件（`gsp_tu10x.bin` `92af243e…`）+ `0003-drop-cet-thunk.patch` 去除 Intel CET external thunk；`nvrm-diag-stage = pass2-ok`，`rm_init_adapter()` 成功，无 panic |
 | 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`nvrm-boot-hold = display PARTIAL`（headless 无物理屏属预期）、`NVRMDisplay` nub 已 registered/matched/active、系统识别 `VRAM (Total): 8 GB` |
-| 6. Metal / Vulkan / OpenCL 计算 | ✅ **PASS（Metal 枚举 + 真实 compute，2026-12-25 20:24）** | Metal 枚举 2 设备：Intel UHD Graphics 630 + **NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))**；`NVAccel` registered/matched/active（`MetalPluginName=../../../Library/GPUBundles/NVMTLDriver`、`IOAccelRevision=2`、`NVAccelEnabledFrom=start`）；compute 1024/1024 回读 PASS（[日志](Logs/CMP40HX-metal-compute-20261225-202653.log)）。Vulkan / OpenCL 未单独计算验证（NOT TESTED） |
+| 6. Metal / Vulkan / OpenCL 计算 | ✅ **PASS（Metal + Vulkan + OpenCL 全部真实 compute 实测通过，2026-12-27 补测通过）** | Metal：枚举 2 设备含 **NVIDIA CMP 40HX (NVMTL over NVK)**，`compute 1024/1024`（[日志](Logs/CMP40HX-metal-compute-20261225-202653.log)）及 **4,194,304/4,194,304** 扩展 PASS（峰值 148.91W）。Vulkan（NVK）：原失败系裸 StorageBuffer 描述符在 NAK IR 中丢失数组偏移；改用物理地址 `PhysicalStorageBuffer`（BDA）后 **1024/1024、4,194,304/4,194,304、12s LCG 满载 262,144/262,144 逐位全过**（峰值 145.72W / 1950MHz / 利用率 99%）。OpenCL：经自编译 **CLVK + clspv** 跑在 NVK 上，枚举到 40HX 设备，OpenCL C 源码编译后 **1024/1024、4,194,304/4,194,304、12s LCG 262,144/262,144 逐位全过**（峰值 143.12W / 1935MHz / 98%）。完整日志、遥测曲线、源码与边界说明见 **[新证据报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)**。注：系统原生 Apple `OpenCL.framework` 仍只列 CPU+核显，40HX OpenCL 通过 CLVK 库调用。 |
 | 7. 显示输出 | ✅ 核显正常(**EFI 问题已修复**) | 本卡无显示接口;P630 以完整加速帧缓冲负责显示(2560×1440@60,Metal 3,动态 VRAM 1536MB),详见下文「BUG-P630-001」 |
 
 ### 4.2 设备匹配链(源码级结论)
@@ -175,7 +175,7 @@
 2. 板载音频未适配(缺音频补丁组件)。
 3. USB 为通用映射,未做板级端口定制。
 4. ~~NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截，RM/GSP 未测~~ —— **已全部打通**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 固件经 OC 注入完成真实 RM 门禁与 GSP-RM（L4/L5 PASS）；源码版 3.1 三件套经 AuxKC + 3.1 `GPUBundles` 打通 L6，**Metal 枚举 + compute 实测 PASS**（§23.8）。
-5. Vulkan / OpenCL 计算尚未单独实测；板载音频、USB 定制、睡眠仍 NOT TESTED；**PCIe 已可到 Gen2/Gen3 x16（v3.5，每次冷启动需 EFI 解锁 + root 调速，详见 §23.9）**，DP 限制仍待评估（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
+5. ~~Vulkan / OpenCL 计算尚未单独实测~~ **2026-12-27 已实测全部 PASS**（Vulkan 物理地址 BDA 1024/1024、4M、12s LCG 逐位全过；OpenCL 经 CLVK+clspv 枚举到 40HX 并同样全量通过，见 [证据报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；板载音频、USB 定制、睡眠仍 NOT TESTED；**PCIe 已可到 Gen2/Gen3 x16（v3.5，每次冷启动需 EFI 解锁 + root 调速，详见 §23.9）**，DP 限制仍待评估（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
 
 完整记录见下文"Bug 记录"。
 
@@ -186,9 +186,9 @@
 | L1 静态检查 | plist 解析 / ocvalidate 零错误 / 语义审计 12 项 | ✅ 全部通过 |
 | L2 自动化测试 | 工具自测 26 项(含故障注入) | ✅ 26/26 |
 | L3 外部硬件证据 | Windows PCI 路径双证据 / NVIDIA 官方支持表 | ✅ 已归档 |
-| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / 名称显示 ✅ / **核显加速 ✅(EFI 层已修复)** / **真实 RM 门禁 `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8GB VRAM ✅** / **L6 Metal 枚举 + compute 1024/1024 ✅** / Vulkan · OpenCL · 音频 · USB · 睡眠 ❌ NOT TESTED | **L1–L7 通过**（L6 Metal 实测；其余未测项照实标注） |
+| L4 目标机实测 | 启动 ✅ / PCI 枚举 ✅ / 名称显示 ✅ / **核显加速 ✅(EFI 层已修复)** / **真实 RM 门禁 `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8GB VRAM ✅** / **L6 Metal / Vulkan / OpenCL 计算 ✅（2026-12-27 全部实测通过，见 [证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）** / 音频 · USB · 睡眠 ❌ NOT TESTED | **L1–L7 通过**（计算三类 API 均已实测；其余未测项照实标注） |
 
-**声明:未单独验证项（Vulkan / OpenCL 计算与平台音频/USB/睡眠）一律 NOT TESTED,不作为已解决宣称。**
+**声明：Metal / Vulkan / OpenCL 计算均已于 2026-12-27 实测验证通过（边界见 [证据报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；未验证项（平台音频/USB/睡眠）仍标 NOT TESTED。**
 
 ## 十一、开发过程(10 阶段,全部真实发生)
 
@@ -265,9 +265,9 @@
 | BUG-EFI-010 | 中 | USB 为通用映射 | 基线未定制 | 实机采集出映射 | OPEN |
 | BUG-P630-001 | 高 | 核显加速未生效(桌面约 20FPS / 14MB VRAM) | **EFI 层配置**:`boot-args` 含 `-igfxvesa` 强制 VESA(非 CMP 40HX 驱动/RM 问题) | 2026-11-01 在用 EFI 移除 `-igfxvesa`(FIX-6);2026-12-23 L4 复验 Metal 3 / 1536MB / 2560×1440@60 | **FIXED(EFI 层)** |
 | BUG-CMP-001 | 信息 | 1F0B 不在提取表 | 提取口径排除 CMP | 无需修复(回退放行) | WONTFIX |
-| BUG-CMP-002 | 高 | 无头计算未实测 | 驱动未安装 | 2026-12-25 20:24 L6 Metal 枚举 + compute 1024/1024 PASS（§23.8）；Vulkan/OpenCL 未单独实测 | **FIXED (Metal)** |
+| BUG-CMP-002 | 高 | 无头计算未实测 | 驱动未安装 | 2026-12-25 Metal 1024/1024 PASS；2026-12-27 Vulkan（BDA）与 OpenCL（CLVK）均全量逐位实测 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **FIXED (Metal / Vulkan / OpenCL)** |
 | BUG-CMP-004 | 低 | Subsystem 两种历史值(8B04/8804) | 记录不一致 | 双侧实测定案 0x8804 | RESOLVED |
-| BUG-CMP-005 | 中 | OpenCL 支持未验证(上游功能范围包含) | 设备初始化未完成 | 阶段 B4 验证 | NOT TESTED |
+| BUG-CMP-005 | 中 | OpenCL 支持未验证(上游功能范围包含) | 系统原生 OpenCL 走 CGL 渲染器列表，不含无头 40HX | 2026-12-27 改用 CLVK+clspv on NVK，OpenCL C 编译运行全量校验 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **VERIFIED (via CLVK)** |
 
 ## 十六、参考资料
 
@@ -827,8 +827,31 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
   - **GSP 固件加载**：`nvrm-diag-stage=pass2-ok`、`nvrm-pm=running`（GSP-RM 启动与 RM pass2 完成）；
   - **完整 GPU 初始化（计算栈/显存/PCIe 层面）**：PCIe **Gen3 x16**、8GB 显存识别、BAR 正常映射、4 个计算相关驱动 active、`NVAccel` 发布 `MetalPluginName`（**仅指计算栈完整初始化，视频输出仍为 0 头未实现**）；
   - **Metal 通用计算**：官方测试 `1024/1024` 回读 PASS、扩展 **4,194,304 / 4,194,304** 元素位精确全量 PASS；12 秒持续 FMA 负载下 40HX RUSD 直测功耗 **44.22W → 峰值 148.91W**、核心频率 **1470 → 1935MHz**、GPU 利用率 **0% → 99%**、温度 **38.31 → 53.69°C**，附硬件遥测曲线图，证明真实在 40HX 硅片上计算。
-- **尚未实现（如实说明，不列为成功）**：**Vulkan（NVK）** 能枚举 40HX 并创建管线但计算 kernel 结果未写出（未通过）；**OpenCL** 因本栈无 OpenCL 后端，设备枚举为 0（未实现）。
+- **~~历史未通过项（Vulkan / OpenCL）已于 2026-12-27 稍晚补测通过~~**：首轮测试时 Vulkan 裸 SSBO 描述符 kernel 仅写偏移 0（`0/1024` 正确）、系统原生 OpenCL 枚举 NVIDIA 设备为 0；随后在同一系统**不重启**条件下查明根因并全部跑通，详见下方 **[§25.8](#section-25-8)**。
 - 完整证据报告、原始日志、曲线图、测试源码与可复现补丁见仓库 **[`Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md`](Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md)**。以上实现同样**仅供技术人员二次完善或修改使用，不建议普通用户使用**。
+
+<a id="section-25-8"></a>
+### 25.8 补测通过：Vulkan 与 OpenCL 在 40HX 上真实计算验证（2026-12-27，无需重启、GSP 开启、Gen3 x16）
+
+此前 §25.7 与旧证据文档记录的 **Vulkan 裸调用读回失败（0/1024）** 和 **OpenCL 无 NVIDIA 设备（0 设备）** 两项，已于 **2026-12-27 同一系统、不重启**（PCIe Gen3 x16 `LNKSTA=0x11030140`、GSP ON）全部实测通过，且均给出非 root RUSD 硬件遥测（功耗/频率/利用率）佐证：
+
+| API | 测试项 | 实测结果 | 12 秒满载硬件遥测（RUSD 直读） |
+|---|---|---|---|
+| **Vulkan（NVK 1.4.363）** | 1024 项 `i*3+7`（纯 VRAM + DMA 回读） | **1024/1024 PASS**（`7 / 37 / 3076`） | — |
+| **Vulkan（NVK）** | 4,194,304（4M）项 `i*3+7` | **4,194,304/4,194,304 PASS** | — |
+| **Vulkan（NVK）** | 12 秒整数 LCG（每线程 2048 次，262,144 线程，32,096 次 dispatch） | **262,144/262,144 逐位 PASS**，吞吐 **1435.24 G-iter/s** | 均值 **114.52W** / 峰值 **145.72W**、核心峰值 **1950MHz**、利用率峰值 **99%**、温度峰值 **48.50°C** |
+| **OpenCL（CLVK 3.0 + clspv on NVK）** | 平台 `clvk`、设备 `NVIDIA CMP 40HX (NVK TU106-A)`；OpenCL C 源码现场编译 | **枚举与编译 PASS**（显存 8192MB、maxWG 1024） | — |
+| **OpenCL（CLVK）** | 1024 项与 4,194,304（4M）项 `i*3+7` | **1024/1024 与 4,194,304/4,194,304 全部 PASS** | — |
+| **OpenCL（CLVK）** | 12 秒整数 LCG（同公式，30,592 次 dispatch） | **262,144/262,144 逐位 PASS**，吞吐 **1367.73 G-iter/s**；样本哈希与 Vulkan **完全相同** | 均值 **111.87W** / 峰值 **143.12W**、核心峰值 **1935MHz**、利用率峰值 **98%**、温度峰值 **51.56°C** |
+
+**原失败根因与解决方式（简述）**
+- **Vulkan**：`NAK_DEBUG=print` 导出中间 IR 显示，原测试的 `StorageBuffer` 描述符访问在 NAK 生成代码里丢失了数组字节偏移（`st.global [rZ+ur2..4]`，1024 个线程全写偏移 0，结果由最后写入的线程决定）。改用 **`PhysicalStorageBuffer`（Buffer Device Address / `vkGetBufferDeviceAddress`）** 物理地址寻址（与 NVMTL 内部的 `nvmtl_lower_buffer_addresses` 思路一致）后全部通过。SPIR-V 经 Khronos `spirv-val` 校验零错误。
+- **OpenCL**：macOS 原生 `OpenCL.framework` 的 GPU 枚举依赖 CGL/OpenGL 渲染器列表，而实测 CGL 列表只有 Intel UHD 630（`0x1000004c4`）与软件渲染器，无显示头的 40HX 不在其中。通过在本机构建标准 OpenCL-over-Vulkan 实现 **CLVK**（`kpet/clvk` 提交 `6f1494a`）+ Google **clspv**（提交 `bdd5e45`，配预编译 LLVM 23.1.7 与自编译完整 `libclc.bc`）并运行于 NVK，OpenCL C 源码经 `clCreateProgramWithSource` + `clBuildProgram` 编译后全量数值精确通过。
+
+**边界说明（诚实标注）**：系统原生 Apple `OpenCL.framework` 的 `clGetPlatformIDs` 仍只列出 CPU + UHD 630；40HX 的 OpenCL 需加载 CLVK 构建出的 `OpenCL` 动态库调用。Vulkan 裸调用建议走物理地址（BDA）路径以规避当前 NVK 描述符偏移缺陷。
+
+📄 **完整证据报告与下载（含日志、遥测 CSV/PNG 曲线、测试源码、SPIR-V 生成器、NAK IR 与复现脚本、SHA256SUMS）**：
+[`Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md`](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)
 
 ### 25.6 署名
 - 实验显示解锁 EFI 二进制来自第三方开源项目 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) Release v3.2.0（MIT License，`40HXUNLK.EFI` 原文件，SHA-256 `f2fb02a6…`），其显示研究参考自 [cat3399/cmp40hx-display-unlock](https://github.com/cat3399/cmp40hx-display-unlock)。
@@ -837,7 +860,7 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
 
 ## English
 
-> **⚠️ v3.55Beta & 40hxGen3 v0.15Beta (for developers/technicians only — NOT recommended for general users):** Adds experimental **video output unlock** (`40HXDISP.EFI --experimental-display`), which is **currently unfinished** and may not drive DP/DVI outputs. **Turning off GSP disables Metal** on macOS because 40HX Metal 3D acceleration depends on GSP. **If you do not want to run video output unlock, choose `CMP40HX Gen3 Unlock (EFI)` at the OpenCore boot menu.** Both the EFI and `40hxGen3 v0.15Beta` (adds DDC/CI DVI/DP signal-source switching, HDMI removed, 30s user-configurable auto-revert timer) are published together in Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta) for further modification/research by technical users. Full details in [Chapter 25](#release-v3-55beta) and [EFI display audit](Docs/40HX-DISPLAY-EFI-AUDIT.md). 
+> **⚠️ v3.55Beta & 40hxGen3 v0.15Beta (for developers/technicians only — NOT recommended for general users):** Adds experimental **video output unlock** (`40HXDISP.EFI --experimental-display`), which is **currently unfinished** and may not drive DP/DVI outputs. **Turning off GSP disables Metal** on macOS because 40HX Metal 3D acceleration depends on GSP. **If you do not want to run video output unlock, choose `CMP40HX Gen3 Unlock (EFI)` at the OpenCore boot menu.** Both the EFI and `40hxGen3 v0.15Beta` (adds DDC/CI DVI/DP signal-source switching, HDMI removed, 30s user-configurable auto-revert timer) are published together in Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta) for further modification/research by technical users. Full details in [Chapter 25](#release-v3-55beta) and [EFI display audit](Docs/40HX-DISPLAY-EFI-AUDIT.md). **Update 2026-12-27: Metal, Vulkan and OpenCL compute all verified PASS on 40HX without reboot (see [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md); Vulkan via BDA physical pointers, OpenCL via CLVK+clspv on NVK).** 
 
 
 > **🏆 Official release EFI v3.0 (2026-12-25 20:24): L6 Metal/Vulkan compute unlocked — L1–L7 all PASS** — Metal enumerates 2 devices: `Intel(R) UHD Graphics 630` + **`NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`** (`command-queue-OK`); real Metal compute **1024/1024 readback PASS**. Built with AuxKC aux kexts (`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`, source-built 3.1) + NullMoth 3.1 `GPUBundles` + `boot-args` `nvaccel=1 nvfb=1`. → [v3.0 notes](EFI-v3.0-METAL-VERIFIED-README.md) · [tree](EFI-v3.0-METAL-VERIFIED) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [checksums](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [full journey](Docs/research/17-L6-METAL-JOURNEY.md)
@@ -910,7 +933,7 @@ Seven-layer status (layers must not be conflated):
 | 3b. RM device admission gate | ✅ **PASS (`NV_OK`)** | H7 root cause: BAR reads all-F with memory decode off → `0xF = NV_ERR_GPU_IS_LOST`; real RM `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
 | 4. GSP firmware load | ✅ **PASS (2026-12-25 16:42)** | Exact 620.70.06 `gsp_tu10x.bin` + `0003-drop-cet-thunk.patch`; `nvrm-diag-stage = pass2-ok`, no panic |
 | 5. GPU init | ✅ **PASS (2026-12-25 16:42)** | `nvrm-autogo = up`, `NVRMDisplay` nub published, `VRAM (Total): 8 GB` |
-| 6. Metal / Vulkan / OpenCL compute | ✅ **PASS (Metal enumeration + real compute, 2026-12-25 20:24)** | Metal: 2 devices — Intel UHD Graphics 630 + **NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))**; `NVAccel` active (`MetalPluginName=../../../Library/GPUBundles/NVMTLDriver`, `IOAccelRevision=2`); compute 1024/1024 readback PASS ([log](Logs/CMP40HX-metal-compute-20261225-202653.log)). Vulkan / OpenCL compute not separately verified (NOT TESTED) |
+| 6. Metal / Vulkan / OpenCL compute | ✅ **PASS (Metal + Vulkan + OpenCL all verified with real compute, updated 2026-12-27)** | Metal: **NVIDIA CMP 40HX (NVMTL over NVK)** 1024/1024 ([log](Logs/CMP40HX-metal-compute-20261225-202653.log)) and 4,194,304/4,194,304 PASS. Vulkan (NVK): earlier bare-SSBO failure traced to NAK dropping the array index offset on descriptor buffers; via physical-address `PhysicalStorageBuffer` (BDA) **1024/1024, 4,194,304/4,194,304 and 12s LCG stress 262,144/262,144 bitwise PASS** (peak 145.72W / 1950MHz / 99% util). OpenCL: built **CLVK + clspv** on NVK; 40HX enumerated, OpenCL C source compiled and **1024/1024, 4,194,304/4,194,304 and 12s LCG 262,144/262,144 bitwise PASS** (peak 143.12W / 1935MHz / 98% util). Full logs, RUSD telemetry charts and sources: **[new evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)**. Note: Apple's stock `OpenCL.framework` still lists only CPU+iGPU; 40HX OpenCL runs through the CLVK library. |
 | 7. Display output | ✅ iGPU normal (EFI-layer fix) | Card has no outputs; P630 Metal 3 / 2560×1440@60 |
 
 Device matching chain (source-level): IOKit probe matches vendor `0x10DE` + class `0x03` → hit; the installer whitelist (247 IDs) excludes CMP SKUs; the fallback gate (`≥0x1E00`) accepts this card; NVIDIA's official supported-chips table lists “NVIDIA CMP 40HX 1F0B”. **No identity spoofing is required anywhere.**
@@ -981,7 +1004,7 @@ Verified working: Coffee Lake-S + Xeon + iGPU display + CMP 40HX PCI enumeration
 2. Onboard audio not adapted (no audio patch component).
 3. USB uses a generic mapping, not a board-specific one.
 4. ~~NullMoth's four components are blocked by the system `invalid codeful` signing policy since 11-28; RM / GSP remain NOT TESTED~~ — **Fully resolved**: fresh ID `com.cmp40hx.nvrm7` + exact 620.70.06 GSP firmware via OC injection passed the real RM gate and GSP-RM (L4/L5); source-built 3.1 aux kexts in AuxKC + 3.1 `GPUBundles` unlocked L6 — **Metal enumeration + compute PASS** (§23.8 in the Chinese section).
-5. Vulkan / OpenCL compute not separately verified; onboard audio, custom USB mapping and sleep remain NOT TESTED. PCIe is currently Gen1 (2.5 GT/s); Gen2/Gen3 and DP limits are Phase 2 ([ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)).
+5. ~~Vulkan / OpenCL compute not separately verified~~ **Verified PASS on 2026-12-27** (Vulkan via physical-address BDA: 1024, 4M and 12s LCG all bitwise exact; OpenCL via CLVK+clspv on NVK: 40HX enumerated and same suites all PASS — see [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)). Onboard audio, custom USB mapping and sleep remain NOT TESTED. PCIe is currently Gen1 (2.5 GT/s); Gen2/Gen3 and DP limits are Phase 2 ([ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)).
 
 Full records in the Bug Records section below.
 
@@ -992,9 +1015,9 @@ Full records in the Bug Records section below.
 | L1 static | plist parse / ocvalidate zero errors / 12-item semantic audit | ✅ |
 | L2 automated | 26-item self-test incl. fault injection | ✅ 26/26 |
 | L3 external evidence | Windows PCI dual evidence / NVIDIA official table | ✅ archived |
-| L4 on-machine | boot ✅ / PCI enumeration ✅ / **name display ✅** / **iGPU acceleration ✅** / **real RM gate `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8 GB VRAM ✅** / **L6 Metal enumeration + compute 1024/1024 ✅** / Vulkan · OpenCL · audio · USB · sleep ❌ NOT TESTED | **L1–L7 passed** (L6 Metal measured; unverified items are labelled NOT TESTED) |
+| L4 on-machine | boot ✅ / PCI enumeration ✅ / **name display ✅** / **iGPU acceleration ✅** / **real RM gate `NV_OK` ✅ / GSP-RM `pass2-ok` ✅ / `NVRMDisplay` + 8 GB VRAM ✅** / **L6 Metal / Vulkan / OpenCL compute ✅ (all verified 2026-12-27, see [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md))** / audio · USB · sleep ❌ NOT TESTED | **L1–L7 passed** (all three compute APIs measured; unverified items labelled NOT TESTED) |
 
-**Statement: items not separately verified (Vulkan / OpenCL compute, platform audio/USB/sleep) remain NOT TESTED and are never claimed as solved.**
+**Statement: Metal, Vulkan and OpenCL compute were all verified PASS on 2026-12-27 (boundaries in [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)); items still not verified (platform audio/USB/sleep) remain NOT TESTED.**
 
 ### Development Process (10 real stages)
 
@@ -1156,7 +1179,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 ## 繁體中文（中国台湾省）
 
-> **⚠️ v3.55Beta 與 40hxGen3 v0.15Beta（僅供技術人員二次完善或修改，不建議一般使用者使用）**：新增**視訊輸出解鎖**（實驗性 `40HXDISP.EFI`），**目前尚未完成**，不保證點亮 DP/DVI；**因為關閉 GSP 無法啟用 Metal**（macOS 下 40HX 的 Metal 加速依賴 GSP）。**若不想跑視訊輸出，開機時在 OpenCore 選單選擇 `CMP40HX Gen3 Unlock (EFI)`**。EFI 與軟體（新增 DDC/CI DVI/DP 輸入源切換、移除 HDMI、預設 30 秒可自訂自動切回倒數）已同步發布於 Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)，詳見[第二十五章](#release-v3-55beta)與[顯示 EFI 稽核文件](Docs/40HX-DISPLAY-EFI-AUDIT.md)。
+> **⚠️ v3.55Beta 與 40hxGen3 v0.15Beta（僅供技術人員二次完善或修改，不建議一般使用者使用）**：新增**視訊輸出解鎖**（實驗性 `40HXDISP.EFI`），**目前尚未完成**，不保證點亮 DP/DVI；**因為關閉 GSP 無法啟用 Metal**（macOS 下 40HX 的 Metal 加速依賴 GSP）。**若不想跑視訊輸出，開機時在 OpenCore 選單選擇 `CMP40HX Gen3 Unlock (EFI)`**。EFI 與軟體（新增 DDC/CI DVI/DP 輸入源切換、移除 HDMI、預設 30 秒可自訂自動切回倒數）已同步發布於 Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)，詳見[第二十五章](#release-v3-55beta)與[顯示 EFI 稽核文件](Docs/40HX-DISPLAY-EFI-AUDIT.md)。**2026-12-27 補充：Metal、Vulkan 與 OpenCL 運算已在 40HX 上免重啟實測全過（見 [證據報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)；Vulkan 走 BDA 物理指標，OpenCL 經 CLVK+clspv on NVK）。**
 
 
 > Taiwan Province of China
@@ -1227,7 +1250,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | 3b. RM 裝置門禁 | ✅ **真實 RM 門禁 PASS（`NV_OK`）** | H7 根因：解碼關閉時 BAR 讀全 F → `0xF = NV_ERR_GPU_IS_LOST`；實測 `nvrm-diag-cmd=0` → `decode-fixed=Yes` → `PMC_BOOT_0/42=0x165F0001/0x166A0000` → `nvrm-diag-gate-status=0` |
 | 4. GSP 韌體載入 | ✅ **PASS（2026-12-25 16:42）** | 620.70.06 同版本 GSP 韌體 + `0003-drop-cet-thunk.patch` 去除 Intel CET thunk；`nvrm-diag-stage = pass2-ok`，無 panic |
 | 5. GPU 初始化 | ✅ **PASS（2026-12-25 16:42）** | `nvrm-autogo = up`、`NVRMDisplay` nub 已發布、系統識別 `VRAM (Total): 8 GB` |
-| 6. Metal／Vulkan／OpenCL 運算 | ✅ **PASS（Metal 列舉 + 真實 compute，2026-12-25 20:24）** | Metal：2 裝置 —— Intel UHD Graphics 630 + **NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))**；`NVAccel` active（`MetalPluginName=../../../Library/GPUBundles/NVMTLDriver`、`IOAccelRevision=2`）；compute 1024/1024 回讀 PASS（[日誌](Logs/CMP40HX-metal-compute-20261225-202653.log)）。Vulkan／OpenCL 未單獨驗證（NOT TESTED） |
+| 6. Metal／Vulkan／OpenCL 運算 | ✅ **PASS（Metal + Vulkan + OpenCL 全部真實運算實測通過，2026-12-27 補測更新）** | Metal：`NVIDIA CMP 40HX (NVMTL over NVK)` 1024/1024（[日誌](Logs/CMP40HX-metal-compute-20261225-202653.log)）與 4,194,304/4,194,304 PASS。Vulkan（NVK）：原失敗為 NAK 在描述符 StorageBuffer 路徑丟失陣列偏移；改用物理位址 `PhysicalStorageBuffer`（BDA）後 **1024/1024、4,194,304/4,194,304 與 12s LCG 262,144/262,144 逐位全過**（峰值 145.72W / 1950MHz / 99%）。OpenCL：以自編譯 **CLVK + clspv** 跑在 NVK 上，列舉到 40HX，OpenCL C 編譯後 **1024/1024、4M 與 12s LCG 全量逐位 PASS**（峰值 143.12W / 98%）。證據見 **[新證據報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)**。系統原生 Apple `OpenCL.framework` 仍只列 CPU+核顯。 |
 | 7. 顯示輸出 | ✅ 內顯正常（EFI 層已修復） | 本卡無顯示介面；P630 Metal 3／2560×1440@60 |
 
 #### 裝置匹配鏈（原始碼級結論）
@@ -1328,7 +1351,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 2. 板載音效未適配（缺音效補丁元件）。
 3. USB 為通用映射，未做板級埠定制。
 4. ~~驅動層（NullMoth）全部 NOT TESTED~~ —— **已全部打通**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 同版本 GSP 韌體經 OC 注入完成真實 RM 門禁與 GSP-RM（L4／L5 PASS）；原始碼版 3.1 三件套經 AuxKC + 3.1 `GPUBundles` 打通 L6，**Metal 列舉 + compute 實測 PASS**（簡中 §23.8）。
-5. Vulkan／OpenCL 運算尚未單獨實測；板載音效、USB 定制、睡眠仍 NOT TESTED；PCIe 目前 Gen1（2.5 GT/s），Gen2/Gen3 與 DP 限制列為第二階段（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
+5. ~~Vulkan／OpenCL 運算尚未單獨實測~~ **2026-12-27 已實測全部 PASS**（Vulkan 物理位址 BDA 1024/1024、4M、12s LCG 全過；OpenCL 經 CLVK+clspv 列舉到 40HX 並全量通過，見 [證據報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；板載音效、USB 定制、睡眠仍 NOT TESTED；PCIe 目前 Gen1（2.5 GT/s），Gen2/Gen3 與 DP 限制列為第二階段（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
 
 完整記錄見下文「Bug 記錄」。
 
@@ -1339,9 +1362,9 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | L1 靜態檢查 | plist 解析／ocvalidate 零錯誤／語義稽核 12 項 | ✅ 全部通過 |
 | L2 自動化測試 | 工具自測 26 項（含故障注入） | ✅ 26/26 |
 | L3 外部硬體證據 | Windows PCI 路徑雙證據／NVIDIA 官方支援表 | ✅ 已歸檔 |
-| L4 目標機實測 | 啟動 ✅／PCI 列舉 ✅／**名稱顯示 ✅**／**內顯加速 ✅**／**真實 RM 門禁 `NV_OK` ✅／GSP-RM `pass2-ok` ✅／`NVRMDisplay` + 8GB VRAM ✅**／**L6 Metal 列舉 + compute 1024/1024 ✅**／Vulkan · OpenCL · 音效 · USB · 睡眠 ❌ NOT TESTED | **L1–L7 通過**（L6 Metal 實測；其餘未測項照實標註） |
+| L4 目標機實測 | 啟動 ✅／PCI 列舉 ✅／**名稱顯示 ✅**／**內顯加速 ✅**／**真實 RM 門禁 `NV_OK` ✅／GSP-RM `pass2-ok` ✅／`NVRMDisplay` + 8GB VRAM ✅**／**L6 Metal / Vulkan / OpenCL 運算 ✅（2026-12-27 全部實測通過，見 [證據](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）**／音效 · USB · 睡眠 ❌ NOT TESTED | **L1–L7 通過**（三類計算 API 均已實測；其餘未測項照實標註） |
 
-**聲明：未單獨驗證項（Vulkan／OpenCL 運算與平台音效／USB／睡眠）一律 NOT TESTED，不作為已解決宣稱。**
+**聲明：Metal／Vulkan／OpenCL 運算已於 2026-12-27 全部實測通過（邊界見 [證據](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；未驗證項（平台音效／USB／睡眠）仍標 NOT TESTED。**
 
 ### 專案開發過程（10 階段，全部真實發生）
 

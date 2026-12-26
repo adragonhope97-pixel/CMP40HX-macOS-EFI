@@ -1,0 +1,16 @@
+$ sw_vers
+(exit 0)
+ProductName:		macOS
+ProductVersion:		26.7.2
+BuildVersion:		25G332
+
+$ bash /Users/macos_dragon/WorkBuddy/2026-12-23-18-49-57/CMP40HX-macOS-EFI/Tools/CMP40HX-gen3-pcie-tool.command status
+(exit 0)
+gpu: id=0x100 pci=0000:01:00.0
+before: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+after: LCAP=0x00454d03 (max Gen3 x16)  LNKSTA=0x11030140 (Gen3 x16)  genInfo=0x00022000 (cap=Gen3 cur=Gen3 gpu=Gen1 speedChangesDisabled=0)
+
+$ dwarfdump --uuid /Library/Extensions/NVAccel.kext/Contents/MacOS/NVAccel 2>/dev/null || true
+(exit 0)
+UUID: FA4EA4CA-C8B8-3135-9E1D-FC4E5F8835F4 (x86_64) /Library/Extensions/NVAccel.kext/Contents/MacOS/NVAccel
+

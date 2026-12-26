@@ -1,0 +1,13 @@
+exit_code=0
+Vulkan physical device: 'NVIDIA CMP 40HX (NVK TU106-A)' deviceID=0x1f0b api=1.4.363
+[Vulkan] 1024 pattern (i*3+7) VRAM    N=1024 local=256 groups=4 time=0.002747s CORRECT=1024/1024 samples=[0]=7 [10]=37 [last]=3076 -> PASS
+[Vulkan] 4M pattern (i*3+7) VRAM      N=4194304 local=256 groups=16384 time=0.000226s CORRECT=4194304/4194304 samples=[0]=7 [10]=37 [last]=12582916 -> PASS
+[Vulkan] 12s LCG stress: batches=1003 (32 dispatches each), dispatches=32096 wall=12.006s throughput=1435.24 G-iter/s
+[Vulkan] LCG STRESS BITWISE VERIFY: 262144/262144 CORRECT samples=[0]=0x27f21305 [123]=0x1a6276fc [last]=0x7426fb50 -> PASS
+
+--- stderr ---
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+nvrm: BAR1 CPU mappings write-combined (NVRM_XNU_NO_WC=1 maps them uncached)
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)

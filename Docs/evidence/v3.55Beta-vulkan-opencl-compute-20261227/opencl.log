@@ -1,0 +1,14 @@
+exit_code=0
+OpenCL Platform: 'clvk' version='OpenCL 3.0 clvk'
+OpenCL Device: 'NVIDIA CMP 40HX (NVK TU106-A)' vendor='NVIDIA Corporation' version='OpenCL 3.0 CLVK on Vulkan v1.4.363 driver 109064192' globalMem=8192MB addressBits=32 maxWG=1024
+[OpenCL] 1024 pattern (i*3+7)         N=1024 local=64 groups=16 build=0.483s exec+finish=0.0014s CORRECT=1024/1024 samples=[0]=7 [10]=37 [last]=3076 -> PASS
+[OpenCL] 4M pattern (i*3+7)           N=4194304 local=64 groups=65536 build=0.484s exec+finish=0.0060s CORRECT=4194304/4194304 samples=[0]=7 [10]=37 [last]=12582916 -> PASS
+[OpenCL] 12s LCG stress: batches=956 (32 dispatches each), dispatches=30592 wall=12.008s throughput=1367.73 G-iter/s
+[OpenCL] LCG STRESS BITWISE VERIFY: 262144/262144 CORRECT samples=[0]=0x27f21305 [123]=0x1a6276fc [last]=0x7426fb50 -> PASS
+
+--- stderr ---
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)
+nvk: device teardown: 2 command-pool slab(s) still have chunks in use - left allocated

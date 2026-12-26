@@ -1,0 +1,4 @@
+RUSD_SAMPLES=81 PRE_POWER=16.49W AVG_POWER=111.87W MAX_POWER=143.12W MAX_CORE=1935MHz MAX_UTIL=98% MAX_TEMP=51.56C
+
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
