@@ -368,7 +368,7 @@ final class RUSDSession {
 
 /// 专用串行队列轮询器（仅在自身队列访问 RUSDSession，消除跨 actor 并发风险）
 final class RUSDPollWorker: @unchecked Sendable {
-    private let q = DispatchQueue(label: "com.cmp40hx.ab.rusd", qos: .userInteractive)
+    private let q = DispatchQueue(label: "com.cmp40hx.ab.rusd", qos: .utility)
     private let session = RUSDSession()
     private var inFlight = false
     private var timer: DispatchSourceTimer?
@@ -384,7 +384,7 @@ final class RUSDPollWorker: @unchecked Sendable {
             self.currentIntervalMs = intervalMs
             self.timer?.cancel()
             let t = DispatchSource.makeTimerSource(queue: self.q)
-            let iv = max(50, intervalMs)
+            let iv = max(200, intervalMs)
             t.schedule(deadline: .now(), repeating: .milliseconds(iv))
             t.setEventHandler { [weak self] in self?.sampleOnce(onSample) }
             self.timer = t
@@ -404,6 +404,8 @@ final class RUSDPollWorker: @unchecked Sendable {
         inFlight = true
         let s = session.sample()
         inFlight = false
+        // 给内核 RM 通道留至少 60ms 喘息间隔，避免慢响应时串行队列零空闲背靠背刷屏 ioctl
+        usleep(60_000)
         DispatchQueue.main.async { done(s) }
     }
 

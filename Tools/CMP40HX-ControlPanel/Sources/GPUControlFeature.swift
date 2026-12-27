@@ -82,9 +82,6 @@ extension SwitchViewModel {
 
         let worker = RUSDPollWorker()
         abWorker = worker
-        worker.setRepeating(intervalMs: abPollMs) { [weak self] s in
-            Task { @MainActor in self?.ingestABTelemetry(s) }
-        }
 
         let hk = GlobalHotKeys()
         hk.onAction = { [weak self] id in self?.handleABHotKey(id) }
@@ -105,8 +102,21 @@ extension SwitchViewModel {
 
     func setABPollMs(_ ms: Int) {
         abPollMs = ms
-        abWorker?.setRepeating(intervalMs: ms) { [weak self] s in
-            Task { @MainActor in self?.ingestABTelemetry(s) }
+        abPollingActive = false
+        updateABPollingWanted()
+    }
+
+    /// 按需开启/停止 RUSD 连续采样：仅在监控页、悬浮监控窗或 CSV 日志开启时运行，避免后台常驻占用 RM 通道
+    func updateABPollingWanted() {
+        let wanted = (tab == 7) || abHudVisible || abCSVLogging
+        guard wanted != abPollingActive else { return }
+        abPollingActive = wanted
+        if wanted {
+            abWorker?.setRepeating(intervalMs: max(300, abPollMs)) { [weak self] s in
+                Task { @MainActor in self?.ingestABTelemetry(s) }
+            }
+        } else {
+            abWorker?.stopRepeating()
         }
     }
 
@@ -480,6 +490,7 @@ extension SwitchViewModel {
         if abCSVLogging { stopABCSV() }
         abBurnEngine?.stop()
         abWorker?.stopRepeating()
+        abPollingActive = false
         abHotKeys?.unregisterAll()
         abHudCtl.hide()
     }

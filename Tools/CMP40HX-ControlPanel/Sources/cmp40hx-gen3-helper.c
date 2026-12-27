@@ -329,13 +329,13 @@ int main(int argc, char **argv)
 
     int ctlFd = -1, devFd = -1;
     io_connect_t ctl = open_conn(0, &ctlFd), dev = open_conn(1, &devFd);
-    if (!ctl || !dev) { fprintf(stderr, "gen3tool: no NVAccel/NVRM user client\n"); return 1; }
+    if (!ctl || !dev) { fprintf(stderr, "gen3tool: no NVAccel/NVRM user client\n"); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: no NVAccel/NVRM user client (rc=1)"); return 1; }
 
     uint32_t client = 0;
     {
         struct rm_alloc p; memset(&p, 0, sizeof p); p.hClass = NV01_ROOT_CLIENT;
         if (esc(ctl, NV_ESC_RM_ALLOC, &p, sizeof p) || p.status) {
-            fprintf(stderr, "gen3tool: root client alloc failed status=0x%x\n", p.status); return 1;
+            fprintf(stderr, "gen3tool: root client alloc failed status=0x%x\n", p.status); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: root client alloc status=0x%x (rc=1)", p.status); return 1;
         }
         client = p.hNew;
     }
@@ -343,10 +343,10 @@ int main(int argc, char **argv)
     struct attach_ids at; memset(&at, 0, sizeof at);
     at.gpuIds[0] = ATTACH_ALL_PROBED_IDS; at.gpuIds[1] = INVALID_GPU_ID;
     uint32_t st = rm_ctrl(ctl, client, client, CMD_GPU_ATTACH_IDS, &at, (uint32_t)sizeof at);
-    if (st) { fprintf(stderr, "gen3tool: GPU_ATTACH_IDS status=0x%x\n", st); return 1; }
+    if (st) { fprintf(stderr, "gen3tool: GPU_ATTACH_IDS status=0x%x\n", st); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: GPU_ATTACH_IDS status=0x%x (rc=1)", st); return 1; }
     struct attached_ids att; memset(&att, 0, sizeof att);
     st = rm_ctrl(ctl, client, client, CMD_GPU_GET_ATTACHED_IDS, &att, (uint32_t)sizeof att);
-    if (st) { fprintf(stderr, "gen3tool: GPU_GET_ATTACHED_IDS status=0x%x\n", st); return 1; }
+    if (st) { fprintf(stderr, "gen3tool: GPU_GET_ATTACHED_IDS status=0x%x\n", st); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: GPU_GET_ATTACHED_IDS status=0x%x (rc=1)", st); return 1; }
 
     uint32_t gpuId = INVALID_GPU_ID, domain = 0, bus = 0, slot = 0;
     for (unsigned i = 0; i < MAX_ATTACHED_GPUS && att.gpuIds[i] != INVALID_GPU_ID; i++) {
@@ -356,22 +356,22 @@ int main(int argc, char **argv)
             break;
         }
     }
-    if (gpuId == INVALID_GPU_ID) { fprintf(stderr, "gen3tool: no attached NVIDIA GPU\n"); return 1; }
+    if (gpuId == INVALID_GPU_ID) { fprintf(stderr, "gen3tool: no attached NVIDIA GPU\n"); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: no attached NVIDIA GPU (rc=1)"); return 1; }
     printf("gpu: id=0x%x pci=%04x:%02x:%02x.0\n", gpuId, domain, bus, slot);
 
     struct id_info id; memset(&id, 0, sizeof id); id.gpuId = gpuId;
     st = rm_ctrl(ctl, client, client, CMD_GPU_GET_ID_INFO, &id, (uint32_t)sizeof id);
-    if (st) { fprintf(stderr, "gen3tool: GPU_GET_ID_INFO status=0x%x\n", st); return 1; }
+    if (st) { fprintf(stderr, "gen3tool: GPU_GET_ID_INFO status=0x%x\n", st); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: GPU_GET_ID_INFO status=0x%x (rc=1)", st); return 1; }
 
     uint32_t hdev = 0x4e560001u, hsub = 0x4e560002u;
     struct dev_alloc da; memset(&da, 0, sizeof da);
     da.deviceId = id.deviceInstance; da.hClientShare = client;
     st = rm_alloc(ctl, client, client, hdev, NV01_DEVICE_0, &da, (uint32_t)sizeof da);
-    if (st) { fprintf(stderr, "gen3tool: device alloc failed 0x%x\n", st); return 1; }
+    if (st) { fprintf(stderr, "gen3tool: device alloc failed 0x%x\n", st); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: device alloc 0x%x (rc=1)", st); return 1; }
     struct subdev_alloc sa; memset(&sa, 0, sizeof sa);
     sa.subDeviceId = id.subDeviceInstance;
     st = rm_alloc(ctl, client, hdev, hsub, NV20_SUBDEVICE_0, &sa, (uint32_t)sizeof sa);
-    if (st) { fprintf(stderr, "gen3tool: subdevice alloc failed 0x%x\n", st); return 1; }
+    if (st) { fprintf(stderr, "gen3tool: subdevice alloc failed 0x%x\n", st); if (!strcmp(mode, "auto")) auto_log(logPath, "auto: early init failed: subdevice alloc 0x%x (rc=1)", st); return 1; }
 
     int rc = 0;
     if (!strcmp(mode, "sensors")) {

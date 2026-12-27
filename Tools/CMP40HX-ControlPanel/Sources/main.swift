@@ -173,6 +173,7 @@ final class SwitchViewModel: ObservableObject {
     var abCSVHandle: FileHandle?
     var abLastCSVWrite: Date = Date()
     var abTelemetryStarted = false
+    var abPollingActive = false
 
     let osVersion: String = {
         let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -180,6 +181,8 @@ final class SwitchViewModel: ObservableObject {
     }()
 
     private let session = RMLinkSession()
+    private let snapshotQueue = DispatchQueue(label: "com.cmp40hx.rm.snapshot", qos: .utility)
+    private var snapshotInFlight = false
     private var helperPathCache: String?
 
     init() {
@@ -196,6 +199,7 @@ final class SwitchViewModel: ObservableObject {
 
     func tick() {
         tickThermalAndFan()
+        updateABPollingWanted()
         guard autoRefresh, !busy else { return }
         refresh()
         if hostLcap == nil && snapshot.ok { refreshHostInfo() }
@@ -204,8 +208,18 @@ final class SwitchViewModel: ObservableObject {
     }
 
     func refresh() {
-        snapshot = session.snapshot()
-        lastUpdated = Date()
+        // 非阻塞刷新：RM snapshot() 内部为同步 IOConnectCallMethod，禁止在主线程执行（RM 慢响应时会冻住整个 App）
+        guard !snapshotInFlight else { return }
+        snapshotInFlight = true
+        snapshotQueue.async { [weak self] in
+            guard let self else { return }
+            let snap = self.session.snapshot()
+            DispatchQueue.main.async {
+                self.snapshot = snap
+                self.lastUpdated = Date()
+                self.snapshotInFlight = false
+            }
+        }
     }
 
     func refreshAll() {

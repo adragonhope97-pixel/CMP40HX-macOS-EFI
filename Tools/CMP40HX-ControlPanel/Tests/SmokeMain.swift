@@ -111,8 +111,8 @@ struct ControlPanelSmokeTest {
 
         // 4. 启动宣传页渲染（注入真实素材，验证宣传图与 GitHub 按钮布局）
         let projRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().path
-        let heroImg = NSImage(contentsOfFile: "\(projRoot)/Resources/WelcomeBanner.jpg")
-        check(heroImg != nil, "WelcomeBanner.jpg 素材可正常读取")
+        let heroImg = NSImage(contentsOfFile: "\(projRoot)/Resources/WelcomeBanner.png")
+        check(heroImg != nil, "WelcomeBanner.png 素材可正常读取")
         settings.language = .zhHans
         check(renderPNG(WelcomePromoView(app: settings, imageOverride: heroImg), size: NSSize(width: 1140, height: 1060), to: "\(outDir)/09-welcome-promo-zhHans.png"), "渲染 09 启动宣传首图页（简体）")
         settings.language = .en

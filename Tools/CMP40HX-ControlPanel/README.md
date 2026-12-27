@@ -7,6 +7,8 @@
 ## 下载与安装
 - 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.0`** → `CMP40HX-ControlPanel-1.0.dmg`（附 `.sha256` 校验文件）。
 - 首次打开若提示无法验证开发者：右键 `CMP40HX-ControlPanel.app` → **打开** → 再点一次**打开**（未做 Apple 公证，源码完全公开可自行构建）。
+- **强烈建议先把 App 拷入「应用程序」（`/Applications`）再启动**，不要直接从 DMG 窗口里双击运行：直接跑 DMG 内 App 会触发 macOS App Translocation（隔离到临时路径运行）。
+- **v1.0 稳定性修订（覆盖原 DMG 同名发布）**：启动宣传首图改为预解码 PNG（绕开 AppleVPA/JPEG 硬件解码路径）；链路/传感器后台轮询限频并改为 `.utility` 优先级，RUSD 高频采样仅在监控页开启；开机自启 `gen3auto` 增加早期 NVRM 未就绪自动重试（`KeepAlive.SuccessfulExit=false` + 10s 间隔）与失败原因落盘。
 - 源码构建（只需 Xcode Command Line Tools，macOS 15+ / x86_64）：
   ```bash
   cd Tools/CMP40HX-ControlPanel

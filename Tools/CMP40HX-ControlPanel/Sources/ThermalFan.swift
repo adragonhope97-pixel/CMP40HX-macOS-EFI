@@ -148,16 +148,20 @@ func readThermalFanInProcess(_ s: RMLinkSession) -> ThermalFanData {
 
 /// 后台串行轮询器，避免 RM 打开/读取阻塞主线程
 final class FanSensorPoller {
-    private let queue = DispatchQueue(label: "com.cmp40hx.sensorpoll", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.cmp40hx.sensorpoll", qos: .utility)
     private let session = RMLinkSession()
     private var running = false
+    private var nextAllowedAt: Date = .distantPast
 
     func poll(_ done: @escaping (ThermalFanData) -> Void) {
         queue.async {
             if self.running { return }
+            let wait = self.nextAllowedAt.timeIntervalSinceNow
+            if wait > 0 { usleep(useconds_t(min(wait, 5.0) * 1_000_000)) }
             self.running = true
             defer { self.running = false }
             let d = readThermalFanInProcess(self.session)
+            self.nextAllowedAt = Date(timeIntervalSinceNow: 0.5)
             DispatchQueue.main.async { done(d) }
         }
     }

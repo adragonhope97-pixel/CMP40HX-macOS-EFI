@@ -10,13 +10,18 @@ struct WelcomePromoView: View {
     @ObservedObject var app: AppSettings
     var imageOverride: NSImage? = nil
 
-    private var bannerImage: NSImage? {
-        if let im = imageOverride { return im }
-        if let named = NSImage(named: "WelcomeBanner") { return named }
-        if let path = Bundle.main.path(forResource: "WelcomeBanner", ofType: "jpg") {
-            return NSImage(contentsOfFile: path)
+    // 使用纯 PNG 资源 + NSBitmapImageRep 预解码成原始 RGBA 位图（CGBitmapProvider），
+    // 完全绕过 ImageIO 惰性 IOSurface/AppleVPA 硬件 JPEG 解码路径（本机 AppleVPA 曾卡死内核 ioctl 导致窗口起不来）。
+    private var bannerCGImage: CGImage? {
+        if let im = imageOverride {
+            if let cg = im.cgImage(forProposedRect: nil, context: nil, hints: nil) { return cg }
         }
-        return nil
+        var data: Data?
+        if let path = Bundle.main.path(forResource: "WelcomeBanner", ofType: "png") {
+            data = try? Data(contentsOf: URL(fileURLWithPath: path))
+        }
+        guard let d = data, let rep = NSBitmapImageRep(data: d) else { return nil }
+        return rep.cgImage
     }
 
     var body: some View {
@@ -27,8 +32,8 @@ struct WelcomePromoView: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(Color(red: 0.03, green: 0.05, blue: 0.09))
-                        if let img = bannerImage {
-                            Image(nsImage: img)
+                        if let cg = bannerCGImage {
+                            Image(decorative: cg, scale: 1.0)
                                 .resizable()
                                 .interpolation(.high)
                                 .aspectRatio(contentMode: .fit)

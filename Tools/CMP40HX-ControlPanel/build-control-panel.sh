@@ -20,7 +20,8 @@ xcrun clang -arch x86_64 -O2 -Wall -I"$HERE/Sources" -o "$APP/Contents/Resources
   "$HERE/Sources/cmp40hx-power-helper.c" -framework IOKit -framework CoreFoundation
 chmod 755 "$APP/Contents/Resources/cmp40hx-driver-probe" "$APP/Contents/Resources/cmp40hx-power-helper"
 cp "$HERE/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
-cp "$HERE/Resources/WelcomeBanner.jpg" "$APP/Contents/Resources/WelcomeBanner.jpg"
+rm -f "$APP/Contents/Resources/WelcomeBanner.jpg"
+cp "$HERE/Resources/WelcomeBanner.png" "$APP/Contents/Resources/WelcomeBanner.png"
 for s in gen3check.sh gen3repair.sh gen3auto-install.sh; do
   cp "$HERE/Resources/$s" "$APP/Contents/Resources/$s"
   chmod 755 "$APP/Contents/Resources/$s"
