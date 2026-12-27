@@ -1,0 +1,59 @@
+# CMP40HX 控制面板 v1.0（macOS 原生显卡控制台）
+
+面向 CMP 40HX（`10DE:1F0B`）在 macOS 上的原生 SwiftUI 图形控制台，采用经典显卡控制面板的左侧分类树 + 右侧功能页布局，并深度集成 3D 设置（全局/程序）、40HX 独立渲染与 RUSD/RM 硬件监控。
+
+> **计算后端已适配**：在本控制面板配合开启 GSP 的正式 EFI（v3.5 `CMP40HX Gen3 Unlock (EFI)`）环境下，**Metal（NVMTL）、Vulkan（NVK，推荐物理地址 BDA 寻址）、OpenCL（CLVK + clspv on NVK）均已实机适配验证通过**。
+
+## 下载与安装
+- 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.0`** → `CMP40HX-ControlPanel-1.0.dmg`（附 `.sha256` 校验文件）。
+- 首次打开若提示无法验证开发者：右键 `CMP40HX-ControlPanel.app` → **打开** → 再点一次**打开**（未做 Apple 公证，源码完全公开可自行构建）。
+- 源码构建（只需 Xcode Command Line Tools，macOS 15+ / x86_64）：
+  ```bash
+  cd Tools/CMP40HX-ControlPanel
+  bash build-control-panel.sh   # 产出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.0.dmg
+  bash Tests/run-smoke.sh       # 运行逻辑断言 + 真实 GitHub 更新检查 + 离屏渲染冒烟测试
+  ```
+
+## 功能总览
+
+### 1. 启动宣传首图页（每次启动仅显示一次）
+- 每次启动软件时在侧栏右侧功能区展示 CMP40HX Gen3 宣传首图、亮点与 GitHub 跳转按钮（`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`，默认浏览器打开）。
+- 点击左侧边栏任意功能后该页立即关闭，本次运行内不再回来。
+
+### 2. 管理 3D 设置（默认核心功能）
+- **全局设置**：完整收录经典控制面板 28 项 3D 参数（图像锐化、CUDA 项、OpenGL GPU、垂直同步、三重缓冲、低延时、各向异性、后台最大帧率、MSAA 各子项、最大帧速率、环境光吸收、电源管理模式、着色器缓存、纹理过滤 4 项、线程优化、VR 2 项），双列「功能/设置」表 + 选中行「说明 / 典型使用情形」+ 行内与全局恢复默认 + 圆点颜色标明真实生效通道：
+  - **绿点（写驱动/硬件，真生效）**：最大帧速率 → `NVMTL_FPS_LIMIT`；低延时 → `NVMTL_GSUB_INFLIGHT`（16/2/1）与 `NVMTL_COMMIT_AHEAD`；着色器缓存大小 → `NVMTL_SPVCACHE_OFF`/`NVMTL_SPVCACHE_MAX_MB`；线程优化 → `NVMTL_PIPELINE_THREADS`/`NVMTL_PRETRANSLATE_THREADS`；现行方法 → `NVMTL_PRESENT_INLINE`；电源管理模式（最高性能优先）→ 守护保持 RM `NV2080_CTRL_PERF_BOOST` `BOOST_TO_MAX`。
+  - **橙点（实时作用于预览页 + 保存档案）**：MSAA 倍率、AF、三线性、灰度纠正、透明度 AA、纹理过滤质量、图像锐化等。
+  - **金点/灰点（仅存档或本机不支持）**：如实说明原因，不伪造生效。
+- **程序设置（即开启 40HX 独立渲染）**：
+  - 添加 `.app` 或命令行程序，逐项设置「跟随全局」或独立覆盖值。
+  - 「最大帧速率」支持 NVMTL 原生按程序名语法（`程序名=帧率,*=默认`）写入 `nvrm610.conf`，正常启动该程序即生效。
+  - 「以此程序配置启动」把合并后的驱动参数注入目标进程环境（`NVMTL_PROCESS_ENV=1`），并支持读取驱动日志回执。
+  - 内嵌完整 **40HX 专属渲染管线**（40HX 直接渲染、跨 GPU 像素自检、独立大窗口、1–5 档负载）与**指定程序 40HX 负载实测**（观测目标程序是否把负载交给 40HX），一键把程序同步到实测列表。
+
+### 3. 通过预览调整图像设置
+- 左侧「性能 / 质量」两张离屏缩略图；右侧强制绑定 **40HX Metal 设备**的实时 3D 预览（天空渐变 + 斜纹地面纹理 + 高光扭转环，实测约 150 FPS）。
+- 支持暂停/继续（P）、三个单选（由应用决定 / 高级 3D 图像设置 / 我的优先选择滑块）与性能↔质量滑块实时改变 MSAA、AlphaToCoverage、纹理过滤、Gamma 与锐度；可一键同步回全局 3D 设置档案。
+
+### 4. 实验性「显示与信号输出」（默认收纳隐藏）
+- 默认不出现在侧栏；在 `右上角 设置 → 实验性功能` 打开开关后才浮现，并带有醒目的 `实验性功能 · 非技术人员不要使用` 警示。
+- 经显示器 DDC/CI 通道切换物理输入源（核显默认 `0x11`、J5 DVI `0x03`、J1 DP `0x0F`，支持「记当前」自学习，无 HDMI 按钮），默认 **30 秒自动切回核显**（可输入 3–600 秒）。
+
+### 5. 硬件监控、链路、温控与烤机模块
+- 继承 `40hxGen3` 全部原生硬件模块：PCIe Gen2→Gen3 实时切换与开机自动 Gen3（LaunchDaemon）、带宽基准、7 项 ESP/环境体检、实时温度与手动/自定义曲线风扇控制（带温度保护、租约看门狗、退出自动恢复）、RUSD 功耗/频率/利用率/温度直读监控、显卡主控与日志、烤机压力测试。
+- **`PCIe 链路`、`诊断与压力测试`、`性能` 分组固定保留在侧栏**，不会被误隐藏。
+
+### 6. 右上角「设置」中心（`⌘,`）
+- **通用**：外观（跟随系统/浅色/深色）、侧栏底部实时状态显隐、硬件刷新间隔（1s/2s/5s）、登录自动启动（`SMAppService`）、打开配置与日志目录、恢复面板默认显示设置。
+- **语言**：简体中文 / English / 繁體中文 即时切换（覆盖 3D 设置项、选项、说明、侧栏与弹窗）。
+- **实验性功能**：「显示与信号输出」开关与风险说明。
+- **关于与版本更新**：显示当前版本 **v1.0**；**检查更新**按钮真实请求本项目 GitHub Releases API 返回最新发布信息并可在浏览器打开发布页；点击「关于」弹出独立窗口展示 Windows 版功能对照与免责说明。
+
+## 目录结构
+- `Sources/ControlPanelMain.swift`：主窗口外壳、侧栏分类与可见性规则、设置入口。
+- `Sources/AppSettings.swift`：全局偏好持久化、三语字符串表 `L10n`。
+- `Sources/ThreeDSettings*.swift`、`ThreeDPreviewMetal.swift`、`SpecTextTranslations.swift`：3D 设置模型、40HX Metal 预览器、三语视图与说明翻译。
+- `Sources/ControlPanelSettingsViews.swift`：设置弹窗（通用/语言/实验性/关于）、独立关于窗口与 `UpdateChecker`。
+- `Sources/WelcomePromoView.swift`：启动宣传首图页。
+- `Sources/cmp40hx-driver-probe.m`、`cmp40hx-power-helper.c`、`cmp40hx-gen3-helper.c`：内置 Metal 帧率/驱动回执探针与 RM 电源升频辅助。
+- 其余硬件模块源码继承自 `Tools/40hxGen3`（RUSD、风扇曲线、跨 GPU 渲染、烤机、PCIe 调速、信号输出）。

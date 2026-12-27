@@ -1,35 +1,35 @@
-# CMP 40HX EFI — macOS / OpenCore 适配工程(完整文档)
+# CMP 40HX EFI — macOS / OpenCore 适配工程
 
-## ⚠️ 重要:全项目 Bug 审计报告(必读)
+> ## ✅ 计算后端已适配：Metal · Vulkan（NVK）· OpenCL（CLVK）
+> **CMP 40HX 的 Metal、Vulkan、OpenCL 通用计算均已在本项目正式栈上适配并实测通过**（GSP 开启、EFI `CMP40HX Gen3 Unlock (EFI)`）。
+> - **Metal（NVMTL）**：原生枚举 `NVIDIA CMP 40HX` Metal 设备，compute 1024/1024 与 4,194,304/4,194,304 全量回读 PASS（满载峰值功耗 148.91W、利用率 99%），同时支持 Metal 3D 离屏/实时渲染。
+> - **Vulkan（NVK）**：NVK Vulkan 驱动（API 1.4）计算已适配；裸调用推荐 **PhysicalStorageBuffer（BDA 物理地址寻址）**，1024 / 4M / 12 秒满载 LCG 262,144/262,144 逐位精确 PASS（峰值功耗 145.72W、1950MHz、利用率 99%）。
+> - **OpenCL（CLVK）**：通过标准 OpenCL-over-Vulkan 方案 **CLVK + clspv**（运行在 NVK 上）已适配 40HX OpenCL 设备与 OpenCL C 编译执行；OpenCL 应用通过**链接或加载 CLVK 构建的 `libOpenCL` 动态库**即可枚举 40HX 并运行（1024 / 4M / 12 秒 LCG 全量 PASS，样本哈希与 Vulkan 完全一致）。
+> - 📄 完整证据（测试日志、RUSD 功耗/频率/利用率曲线、测试源码、复现脚本与 NAK 分析）：**[计算适配验证报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)**。
 
-**👉 [Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)** —— 本项目自 v0.1 以来的**全部缺陷与修复记录**:探针 kext 八缺陷史、RM 补丁审查(以 15 号报告为准:137 项 / 19 处修复;14 号报告为早期 118 项 / 13 处口径)、部署脚本链修复、NullMoth 签名模型二进制取证("invalid codeful" 之谜定性)。
+## 最新发布与稳定组合
 
-**🏆 正式版 EFI v3.5（2026-12-26）：PCIe Gen2/Gen3 x16 解锁打通（Gen3 x16 实测 + Metal compute PASS）** —— 冷启动选 `CMP40HX Gen3 Unlock (EFI)`（Cyridd/cmpunlocker v3.1.5 FULL，易失熔丝 shadow）→ macOS 内以管理员下发 `SET_PCIE_SPEED(2)` → **Gen2 x16（`LNKSTA=0x11020140`）** 再 `(3)` → **Gen3 x16（`LNKSTA=0x11030140` · 8.0 GT/s）**；Gen3 下 Metal compute **PASS（1024/1024）**。两处关键修复：OC 工具条目 `RealPath=true`；NVRM `os_strtoul` 真实实现（新 SHA `2dca2511…`）。→ [v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.5-GEN2-GEN3-VERIFIED) · [zip 下载](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v3.5-20261226-files.sha256) · [实测报告与证据](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) · [Gen2/Gen3 工具](Tools/README.md) · [原理/证据/利弊/实现](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)
+- **🖥️ 最新图形控制台：[CMP40HX 控制面板 v1.0](#controlpanel-v1)**（macOS 原生 SwiftUI，完整 3D 设置 + 40HX 独立渲染 + 硬件监控 + 三语界面）：
+  - **下载 DMG**：GitHub Release [`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)（`CMP40HX-ControlPanel-1.0.dmg` + `.sha256` 校验文件）
+  - **开源代码**：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)（一条脚本构建） · [详细功能介绍](#controlpanel-v1)
+- **✅ 稳定推荐 EFI：v3.5**（PCIe Gen2→Gen3 x16 解锁）：冷启动在 OpenCore 菜单选 **`CMP40HX Gen3 Unlock (EFI)`**（纯 Gen3 解锁，不做视频解锁实验），进系统后 root 下调至 Gen3。→ [v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.5-GEN2-GEN3-VERIFIED) · [Gen3 实测报告](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) · [调速工具](Tools/README.md)
+- **📚 审计与硬件资料**：[全项目 Bug 二进制级审计报告](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · [硬件明细 HARDWARE.md](HARDWARE.md) · [PCI 路径复核方法](Docs/pci-path-verification.md)
 
-**🖥️ 新增图形界面应用 `40hxGen3` v0.1（macOS 原生 App，开源 + DMG 安装包）**：Gen3 一键/开机自动切换、环境体检修复、带宽基准、实时温度与手动/自定义曲线风扇控制、RUSD 全项遥测、跨 GPU 渲染与 GPU 满载烤机、悬浮监控窗与全局热键、CSV/PNG 报告 → [**下载 DMG（Release toolbox-v0.1）**](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) · [完整教程与原理](#toolbox-v0-1) · [源码](Tools/40hxGen3/)
+## 历史版本速览（简要）
 
-**📦 历史正式版 EFI v3.0（2026-12-25 20:24）：L6 Metal/Vulkan 计算打通，L1–L7 全 PASS** —— Metal 枚举 `NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，真实 compute 1024/1024 回读 PASS；AuxKC 三件套（`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`）+ NullMoth 3.1 `GPUBundles` + `boot-args` 增 `nvaccel=1 nvfb=1`。→ [v3.0 版本说明](EFI-v3.0-METAL-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.0-METAL-VERIFIED) · [zip 下载](EFI-v3.0-METAL-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [全部曲折与思路](Docs/research/17-L6-METAL-JOURNEY.md)
-
-**🧭 第二阶段进展**：A 项 **PCIe Gen2/Gen3 链路速率已解锁并实测**（EFI v3.5，见 [§23.9](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)）；B 项 **DP 接口/显示限制**仍待评估 → [ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md)
-
-**📦 历史正式版 EFI v2.0（2026-12-25 16:42）：RM 门禁与 GSP 正式解完** —— 真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）、GSP-RM 启动 `pass2-ok`、`NVRMDisplay` 发布、`VRAM 8 GB`、无 panic。→ [v2.0 版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [完整 EFI 树](EFI-v2.0-RM-GSP-VERIFIED) · [zip 下载](EFI-v2.0-RM-GSP-VERIFIED.zip) · [校验清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
-
-**🚀 最新实机进展(2026-12-25 16:42):真实 RM 栈 L4 GSP-RM 启动 PASS + L5 GPU 初始化 PASS** —— 上游 `87e524ab` + `620.70.06` 经 `0001`–`0005` 补丁链构建（去 Intel CET external thunk、H7 解码修复、全新 ID `com.cmp40hx.nvrm7`、`IOProbeScore=60000`、620.70.06 同版本 GSP 固件），实测 `nvrm-diag-gate-status = 0`、`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic（L6 随后于 20:24 打通，见 §23.8）。→ [16 号计划 §10.8](Docs/research/16-RM-GATE-3B-PLAN.md) · [补丁链说明](Tools/nvrm-patch/README.md) · [审计日志](Logs/CMP40HX-audit-20261225-164256.log)
-
-**✅ 已验收稳定基线:EFI v1.2-LOCAL-VERIFIED(2026-12-23)** —— 本机 stage1 闭环:`GPU_ALIVE` / `PMC_ALIVE`,探针 0.4.3 与自研 NVRM 0.1.0 均已加载;**核显加速问题归类为 EFI 层并已修复**。→ [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v1.2-LOCAL-20261223-files.sha256)
-
-**🧪 历史版本:EFI v1.1-beta-UNTESTED(v1.0 的任何文件均未替换,并列新增)** —— 新增自研探针 kext 与完整可引导树,**未经完整实机验证,仅供测试** → [EFI-v1.1-beta-UNTESTED-README.md](EFI-v1.1-beta-UNTESTED-README.md)
-
-**🏆 OFFICIAL RELEASE (EN): EFI v3.0 — L6 Metal compute unlocked (L1–L7 all PASS: Metal 2 devices incl. CMP 40HX, compute 1024/1024 PASS; RM `NV_OK`, GSP `pass2-ok`) → [v3.0 notes](EFI-v3.0-METAL-VERIFIED-README.md) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [journey](Docs/research/17-L6-METAL-JOURNEY.md) · [full bug audit](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)**
-
-**🏆 正式版（繁）：EFI v3.0 —— L6 Metal 運算打通（L1–L7 全 PASS：Metal 2 裝置含 CMP 40HX、compute 1024/1024 PASS；RM `NV_OK`、GSP `pass2-ok`）→ [v3.0 說明](EFI-v3.0-METAL-VERIFIED-README.md) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [曲折與思路](Docs/research/17-L6-METAL-JOURNEY.md) · [全專案 Bug 稽核](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md)**
+| 历史版本 | 一句话说明 | 链接 |
+|---|---|---|
+| EFI v3.0（历史正式版） | 首个打通 Metal 枚举与计算（1024/1024）的版本 | [说明](EFI-v3.0-METAL-VERIFIED-README.md) · [Metal 历程](Docs/research/17-L6-METAL-JOURNEY.md) · [§23.8](#238-l6-metal-打通与-efi-v30第一阶段收尾2026-12-25) |
+| EFI v2.0（历史正式版） | 打通真实 RM 门禁 `NV_OK` 与 GSP-RM `pass2-ok` | [说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [§23.7](#237-efi-v20-正式版rm-门禁与-gsp-正式解完2026-12-25) |
+| EFI v1.2 / v1.1-beta（早期基线） | 自研探针 / 早期 NVRM 闭环与核显加速修复基线 | [v1.2 说明](EFI-v1.2-LOCAL-VERIFIED-README.md) |
+| `toolbox-v0.1`（早期工具箱） | 首版 `40hxGen3` macOS 调速/风扇/监控 GUI | [Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) · [§24](#toolbox-v0-1) |
+| `v3.55Beta`（实验性发行） | 早期实验视频输出 EFI + `40hxGen3 v0.15Beta`（视频解锁未完成，仅技术人员） | [Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta) · [§25](#release-v3-55beta) |
 
 ---
 
-简体中文 | [English](#english) | [繁體中文（中国台湾省）](#繁體中文中国台湾省) · 新增章节:十九 工具 · 二十 实验日志 · 二十一 RM 设备准入研究 · 二十三 3b RM 门禁主线（[§23.8 L6 Metal 打通与 EFI v3.0](#238-l6-metal-打通与-efi-v30第一阶段收尾2026-12-25) · [§23.9 PCIe Gen2/Gen3 与 EFI v3.5](#239-pcie-gen2gen3-x16-解锁与-efi-v35-2026-12-26)）
+简体中文 | [English](#english) | [繁體中文](#繁體中文中国台湾省)
 
-> 本 README 即项目完整文档(开发过程 / 规则 / 技术决策 / Bug / 测试 / 隐私审计全部内联)。
-> 硬件明细单独成页:[HARDWARE.md](HARDWARE.md)。PCI 路径复核方法:[Docs/pci-path-verification.md](Docs/pci-path-verification.md)。
+> 本 README 为项目主文档；第十一、二十、二十二、二十三章等为**历史开发过程与当时版本记录**，其中早期测试状态仅代表当时节点，当前适配状态以顶部与第四章为准。
 
 ---
 
@@ -86,6 +86,19 @@
 | NVIDIA 官方 supportedchips(570.153.02) | 官方支持表 | **列名 "NVIDIA CMP 40HX 1F0B"** |
 
 结论:**无需任何身份伪造即可进入安装流程**;Subsystem ID 不参与任何匹配层。
+
+### 4.3 计算后端适配说明（Metal / Vulkan / OpenCL — 均已适配通过）
+
+为避免误读，本项目当前正式计算栈的三个通用计算后端状态统一说明如下（对应开启 GSP 的 EFI `CMP40HX Gen3 Unlock (EFI)`）：
+
+| 后端 | 适配实现 | 推荐调用方式 | 实机验证结果 |
+|---|---|---|---|
+| **Metal** | NullMoth `NVMTL`（`NVMTL over NVK`）+ 本机 `NVAccel` headless Metal 适配 | 直接用系统 Metal API（`MTLCopyAllDevices` 选择名称含 `40HX` 的设备） | 设备枚举 ✅、官方 kernel `1024/1024` ✅、4M 元素扩展 `4,194,304/4,194,304` ✅、3D 离屏渲染像素精确 ✅ |
+| **Vulkan** | Nouveau **NVK** macOS 移植版（NVK 1.4.x，运行在 40HX 上） | 裸 Vulkan 计算用 **`PhysicalStorageBuffer`（BDA / `vkGetBufferDeviceAddress`）** 物理地址寻址（与 NVMTL 内部地址改写方式一致） | 1024 / 4M `i*3+7` 全量 PASS；12s LCG `262,144/262,144` 逐位 PASS；峰值 145.72W、1950MHz、利用率 99% |
+| **OpenCL** | **CLVK**（OpenCL-over-Vulkan）+ Google **clspv** 编译器，底层运行在 NVK 上 | 应用编译/链接或 `dlopen` CLVK 生成的 **`libOpenCL` 动态库**（调用标准 `clGetPlatformIDs`/`clBuildProgram` 等 API）；若应用只按进程环境匹配，也可直接用 Vulkan/Metal 接口 | 枚举到平台 `clvk` 与设备 `NVIDIA CMP 40HX (NVK TU106-A)`；OpenCL C 源码现场编译后 1024 / 4M / 12s LCG 全量 PASS |
+
+- **为什么 OpenCL 使用 CLVK 库而不是系统默认 OpenCL 框架入口**：macOS 自带 OpenCL 框架的 GPU 发现走 CGL/OpenGL 渲染器列表（不含无物理显示头的 40HX），而标准 OpenCL-over-Vulkan（CLVK）直接调用已适配好的 NVK Vulkan 驱动，使 40HX 的 OpenCL 计算真正落地。这是调用入口选择，而非算力限制。
+- 构建/使用提示：VKK/CLVK 运行环境需指向项目中的 NVK Vulkan ICD（如 `VK_ICD_FILENAMES` 指向 NVK 的 ICD json），CLVK 调用还需将 `DYLD_LIBRARY_PATH` 指向 NVK Vulkan loader 所在目录；OpenCL 程序运行时把 `DYLD_LIBRARY_PATH` 或链接库路径指向包含适配版 `libOpenCL` 的目录即可。详见[计算适配验证报告 §3](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)。
 
 ## 五、EFI 文件说明(逐项)
 
@@ -144,7 +157,7 @@
 1. 本包以"作者机器(Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II;EFI v1.1-beta 之前为 E-2124G + Z370-F)"为参照;其他平台逐项评估,不可照搬。
 2. `model` 注入路径必须按你自己的 IORegistry 复核。
 3. 本包**不提供** NVIDIA 驱动;NullMoth 为独立第三方项目,其许可(PolyForm Noncommercial)与系统要求自行评估。
-4. OpenCL 在 NullMoth 功能范围内,但 CMP 40HX 上尚未实测;支持程度取决于驱动初始化结果。
+4. Metal / Vulkan（NVK）/ OpenCL（CLVK）计算后端均已适配实测通过（调用方式见 §4.3）；OpenCL 应用链接或加载适配版 CLVK `libOpenCL` 即可。
 5. 公开版不含任何序列号类身份数据——这是隐私剥离的结果,不是疏漏。
 
 ### 实机状态速览（2026-12-25 20:24 更新，作者机器实测）
@@ -161,7 +174,7 @@
 | **L6 辅助 kext（AuxKC）** | ✅ `com.cmp40hx.NVAccel` / `NVRMFB` / `NVRMAGDC`（0.1，源码版 3.1）由 AuxKC 加载；旧 `com.nullmoth.NVRM` 已移出（AuxKC `db615456…` / 1.72 MB） | L4（2026-12-25 20:24） |
 | **RM 设备门禁（真实）** | ✅ **`nvrm-diag-gate-status = 0 (NV_OK)`**；`passdone=2`、`stage=pass2-ok` | L4（[16 号计划 §10.5](Docs/research/16-RM-GATE-3B-PLAN.md)） |
 | **GSP 固件加载 / GPU 初始化** | ✅ **`nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`** | L4（[审计日志](Logs/CMP40HX-audit-20261225-164256.log)） |
-| **L6 Metal（枚举 + compute）** | ✅ **Metal 2 设备：Intel UHD Graphics 630 + `NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，`command-queue-OK`；`NVAccel` active（`MetalPluginName=../../../Library/GPUBundles/NVMTLDriver`、`IOAccelRevision=2`）；compute 1024/1024 PASS** | L4（[审计 20:24](Logs/CMP40HX-audit-20261225-202443.log) · [compute 20:26](Logs/CMP40HX-metal-compute-20261225-202653.log)） |
+| **计算后端（Metal / Vulkan / OpenCL）** | ✅ **全部已适配实测 PASS**：Metal（NVMTL）1024 与 4M 全量通过；Vulkan（NVK，BDA 物理地址寻址）1024 / 4M / 12s LCG 逐位通过；OpenCL（CLVK + clspv on NVK）枚举到 40HX 并全量通过（见 §4.3 与[证据报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | L4（2026-12-27 实测） |
 
 ## 八、兼容性说明
 
@@ -175,7 +188,7 @@
 2. 板载音频未适配(缺音频补丁组件)。
 3. USB 为通用映射,未做板级端口定制。
 4. ~~NullMoth 四件套在 11-28 后受系统 `invalid codeful` 签名政策拦截，RM/GSP 未测~~ —— **已全部打通**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 固件经 OC 注入完成真实 RM 门禁与 GSP-RM（L4/L5 PASS）；源码版 3.1 三件套经 AuxKC + 3.1 `GPUBundles` 打通 L6，**Metal 枚举 + compute 实测 PASS**（§23.8）。
-5. ~~Vulkan / OpenCL 计算尚未单独实测~~ **2026-12-27 已实测全部 PASS**（Vulkan 物理地址 BDA 1024/1024、4M、12s LCG 逐位全过；OpenCL 经 CLVK+clspv 枚举到 40HX 并同样全量通过，见 [证据报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；板载音频、USB 定制、睡眠仍 NOT TESTED；**PCIe 已可到 Gen2/Gen3 x16（v3.5，每次冷启动需 EFI 解锁 + root 调速，详见 §23.9）**，DP 限制仍待评估（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
+5. **Metal / Vulkan / OpenCL 计算均已适配通过**（非问题项，验证证据见 §4.3）。尚未验证的仅为板载音频、USB 端口定制与睡眠（NOT TESTED）；PCIe 可到 Gen2/Gen3 x16（EFI v3.5，见 §23.9）；DP/DVI 物理视频输出仍处实验探索阶段。
 
 完整记录见下文"Bug 记录"。
 
@@ -238,7 +251,7 @@
 | 6 | 匹配研究:回退门禁放行,不改任何身份 | 白名单不含 CMP 但回退 ≥0x1E00 接受;NVIDIA 官方表含 1F0B |
 | 7 | Subsystem ID 已定案:1043:8804(Windows PnP + nvidia-smi + macOS IORegistry 三源一致);历史值 0x8B04 标记为错误记录,不再沿用 | 已定案(2026-11-01) |
 | 8 | 无头计算写入路线图 | 上游 headlessCheck 源码确认;前置 = Intel IOFramebuffer 存在 |
-| 9 | OpenCL:上游功能范围包含,CMP 40HX 未实测——状态 NOT TESTED | 依据上游 README 修正(2026-11-01) |
+| 9 | OpenCL 计算通过 CLVK（OpenCL-over-Vulkan）+ clspv on NVK 适配 | 2026-12-27 全量计算实测 PASS（§4.3） |
 | 10 | 内存/Wi-Fi 不填写 | 无实测证据,禁止猜测 |
 
 ## 十四、隐私清理明细
@@ -265,9 +278,9 @@
 | BUG-EFI-010 | 中 | USB 为通用映射 | 基线未定制 | 实机采集出映射 | OPEN |
 | BUG-P630-001 | 高 | 核显加速未生效(桌面约 20FPS / 14MB VRAM) | **EFI 层配置**:`boot-args` 含 `-igfxvesa` 强制 VESA(非 CMP 40HX 驱动/RM 问题) | 2026-11-01 在用 EFI 移除 `-igfxvesa`(FIX-6);2026-12-23 L4 复验 Metal 3 / 1536MB / 2560×1440@60 | **FIXED(EFI 层)** |
 | BUG-CMP-001 | 信息 | 1F0B 不在提取表 | 提取口径排除 CMP | 无需修复(回退放行) | WONTFIX |
-| BUG-CMP-002 | 高 | 无头计算未实测 | 驱动未安装 | 2026-12-25 Metal 1024/1024 PASS；2026-12-27 Vulkan（BDA）与 OpenCL（CLVK）均全量逐位实测 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **FIXED (Metal / Vulkan / OpenCL)** |
+| BUG-CMP-002 | 高 | 无头计算链路打通与验证 | 早期驱动及辅助 kext 未部署 | Metal 1024/1024；Vulkan（BDA）与 OpenCL（CLVK）全量逐位实测 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **FIXED (Metal / Vulkan / OpenCL)** |
 | BUG-CMP-004 | 低 | Subsystem 两种历史值(8B04/8804) | 记录不一致 | 双侧实测定案 0x8804 | RESOLVED |
-| BUG-CMP-005 | 中 | OpenCL 支持未验证(上游功能范围包含) | 系统原生 OpenCL 走 CGL 渲染器列表，不含无头 40HX | 2026-12-27 改用 CLVK+clspv on NVK，OpenCL C 编译运行全量校验 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **VERIFIED (via CLVK)** |
+| BUG-CMP-005 | 中 | OpenCL 设备发现入口适配 | 系统默认 OpenCL 枚举依赖 CGL 渲染器列表，不含无头 40HX | 采用 CLVK+clspv on NVK 标准 OpenCL-over-Vulkan 通道，全量校验 PASS（[证据](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)） | **FIXED (OpenCL via CLVK)** |
 
 ## 十六、参考资料
 
@@ -471,7 +484,7 @@ L7 显示输出            : 核显 P630 输出正常（Metal 3 / 1536MB / 2560�
 ### 22.3 结论边界与下一步
 
 - **已证实**:卡在 macOS 下 PMC 寄存器活体应答正常,并非整体 `GPU_IS_LOST`;核显加速为 EFI 层问题且已修复。
-- **未证实（2026-12-23 阶段结论）**:当时 NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。**2026-12-25 后续已突破真实 RM 门禁与 GSP-RM（L4/L5 PASS），见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass)**；L6 计算仍 NOT TESTED。
+- **未证实（2026-12-23 阶段结论）**:当时 NullMoth RM 准入、GSP 固件加载、GPU 初始化、Metal/Vulkan/OpenCL 计算均 NOT TESTED;`GPU_ALIVE` 不等于 RM 通过。**2026-12-25 后续已突破真实 RM 门禁与 GSP-RM（L4/L5 PASS），见 [§23.6](#236-2026-12-24--12-25-真实-rm-栈突破与-l4l5-pass)**；此处 L6 NOT TESTED 仅为 2026-12-23 当时记录，现已全部适配实测 PASS（见顶部）。
 - **下一步建议**:① H7 已实机确认（见 [二十三、3b 主线](#二十三3b-rm-设备门禁主线2026-12-23-启动)），以 `Tools/nvrm-patch/0001-headless-3d-skip-raster.patch` 为基础构建带 `setMemoryEnable(true)` 门禁前修复与 `__kmod_info` 段的 NullMoth NVRM；② 验证 OC 注入能否绕过 `invalid codeful kernel extension` 签名政策；③ 平台层遗留项(音频 / USB 映射 / Lilu 顺序 / OpenCore 来源)。
 
 ---
@@ -537,339 +550,177 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 | 12-25 16:36 | 根治 | **`0003-drop-cet-thunk.patch`** 覆盖 `-fcf-protection=none -mfunction-return=keep -mno-retpoline`，移除本地 stub；`nm -u`/`nm -m` 中 `___x86_return_thunk` 均为 0，SHA `e2c7a02f…5b32` |
 | **12-25 16:42** | **L4 / L5 PASS** | `nvrm-diag-stage = pass2-ok`、`nvrm-autogo = up`、`NVRMDisplay` nub 已发布、`VRAM (Total): 8 GB`、无 panic |
 
-最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-stable`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**边界**：L6 Metal/Vulkan/OpenCL 计算仍 NOT TESTED，待同版本 `NVAccel` / `NVRMFB` / `NVRMAGDC` 与 `NVMTLDriver.bundle` 用户态（v3.1 素材已备齐）。
+最终补丁链 `0001`–`0005` 零 fuzz 可复现构建树（RM 1121/1121、KMS 225/225、链接 0 warnings）；稳定自研基线 `com.cmp40hx.nvrm (0.4.0)` 备份在 U 盘 `EFI-stable`，一键恢复 `Tools/CMP40HX-restore-efi-from-usb.command`。证据：[16 号计划 §10.3–10.9](Docs/research/16-RM-GATE-3B-PLAN.md) · [审计日志 16:42](Logs/CMP40HX-audit-20261225-164256.log) · [Tools/nvrm-patch/README.md](Tools/nvrm-patch/README.md)。**当时边界（2026-12-25 16:42 节点记录）**：此阶段 L6 尚未部署；随后已于 12-25/12-27 把 Metal、Vulkan、OpenCL 全部适配并实测通过（当前状态见 §4.3 与顶部）。
 
 ### 23.7 EFI v2.0 正式版（RM 门禁与 GSP 正式解完，2026-12-25）
 
-将 12-25 16:42 实机通过的 EFI 树（L6 三件套部署前的稳定版）固化为正式版 **v2.0**，与旧版本并列发布：
-
-- 目录：[EFI-v2.0-RM-GSP-VERIFIED](EFI-v2.0-RM-GSP-VERIFIED) · 打包：[EFI-v2.0-RM-GSP-VERIFIED.zip](EFI-v2.0-RM-GSP-VERIFIED.zip) · [版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [116 项 SHA-256 清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
-- **正式结论**：RM 设备门禁 `NV_OK`（`nvrm-diag-gate-status = 0`）+ GSP 固件加载 `pass2-ok` + GPU 初始化 `NVRMDisplay` / `VRAM 8 GB`，无 panic；L6 计算 NOT TESTED 且未包含在本版本
-- `NVRM.kext` = `com.cmp40hx.nvrm7`（`e2c7a02f…`），`Kernel>Add` 10 项，`boot-args` 无实验开关，`Target=3`
-- 依赖 `/Library/NullMoth/nvfw/nvidia/620.70.06/` 同版本 GSP 固件（`gsp_tu10x.bin` `92af243e…`）
-- 隐私口径：`PlatformInfo` 身份字段全清、`DeviceProperties` 仅留 CMP 40HX 节点（`PciRoot(0x0)/Pci(0x1,0x0)/Pci(0x0,0x0)`，对应当前 PRIME Z370M-PLUS II 主板）
+早期正式版：在 2026-12-25 实机通过的 EFI 树基础上固化，打通真实 RM 门禁 `NV_OK`（`nvrm-diag-gate-status=0`）、GSP `pass2-ok`、`NVRMDisplay` 与 8GB VRAM，无 panic（该历史版本发布时仅包含 RM/GSP 初始化，未随包集成后续的计算辅助组件）。`NVRM.kext` 为 `com.cmp40hx.nvrm7`（SHA `e2c7a02f…`）。
+→ [EFI 目录](EFI-v2.0-RM-GSP-VERIFIED) · [zip](EFI-v2.0-RM-GSP-VERIFIED.zip) · [版本说明](EFI-v2.0-RM-GSP-VERIFIED-README.md) · [SHA-256 清单](Checksums/CMP40HX-v2.0-20261225-files.sha256)
 
 ### 23.8 L6 Metal 打通与 EFI v3.0（第一阶段收尾，2026-12-25）
 
-![系统信息 · 图形卡/显示器](Docs/images/v3.0-system-info-metal4.png)
-![系统信息 · PCI](Docs/images/v3.0-system-info-pci.png)
-
-**结果（2026-12-25 20:24）**：L1–L7 全 PASS。Metal 枚举 2 设备——`Intel(R) UHD Graphics 630` 与 **`NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`**（`command-queue-OK`）；`NVAccel` 已 registered/matched/active（`MetalPluginName=../../../Library/GPUBundles/NVMTLDriver`、`IOAccelRevision=2`、`NVAccelEnabledFrom=start`）；Metal compute 实测（runtime 编译 kernel、1024 线程、回读）**1024/1024 PASS**、`commandBuffer status=4`。系统信息显示 `VRAM (Total): 8 GB`、`Metal 支持: Metal 4`、`x16 @ 2.5 GT/s`。证据：[审计日志](Logs/CMP40HX-audit-20261225-202443.log) · [compute 日志](Logs/CMP40HX-metal-compute-20261225-202653.log) · [v3.0 说明](EFI-v3.0-METAL-VERIFIED-README.md) · [全部曲折与思路](Docs/research/17-L6-METAL-JOURNEY.md)。
-
-**怎么打通的（关键 7 步）**：
-
-| 步骤 | 卡点 | 结论 / 解法 |
-|---|---|---|
-| 1 | v3.1 预编译三件套经 OC 注入提示 `Invalid Parameter` | 先怀疑 Mach-O 头/重定位 → 改「原版布局只改 ID」仍失败 |
-| 2 | 文件日志只有 3 行 OCAK | 发现 ESP `OpenCore.efi` 是 RELEASE（无 OCAK 调试串）；换官方 1.0.8 DEBUG 后拿到原文：`Vtable patching failed for com.cmp40hx.NVAccel/NVRMFB/NVRMAGDC` |
-| 3 | 重编源码（clang 21、显式 `__DATA,__kmod_info`）仍 vtable 失败 | OC prelink 的 `InternalPatchByVtables` 在 Boot KC 找不到 `IOAcceleratorFamily2` / `IOGraphicsFamily` / `AppleGraphicsDeviceControl` 的完整 vtable → **必须走 AuxKC** |
-| 4 | `/Library/KernelCollections` 写不进；SIP 看似改不动 | `CsrActiveConfig` 不在 OC schema；`NVRAM->Add` 被 `ignored, exists` → 把 `csr-active-config` 加入 `NVRAM->Delete`，重启得 `0x0A43`（Custom Configuration） |
-| 5 | AuxKC 混进旧 `com.nullmoth.NVRM` 2.6.5 | 它在 `/Library/Extensions` 与 `nvrm7` 抢设备 → 移入备份，改用 `kmutil create -n aux --repository /Library/Extensions` 重建（AuxKC `db615456…`，含 3 个 `com.cmp40hx.*` + HighPoint） |
-| 6 | 4 kext 全加载、L4/L5 PASS，但 Metal 仍只有 Intel | `NVAccel::start()` 要 `nvaccel=1`、`NVRMNVDAFramebuffer::start()` 要 `nvfb=1`（boot-loop guard，源码级）→ `boot-args` 追加 |
-| 7 | MetalPluginName 一度被扣住 | NVAccel 对 headless 卡先扣住 `MetalPluginName`，确认「本卡无显示 + 其他 GPU 已点亮」后约数秒（最晚 60+settle 160 s）回填；等 1–3 分钟即出现设备 |
-
-**EFI v3.0 发布物**：
-- 目录 [EFI-v3.0-METAL-VERIFIED](EFI-v3.0-METAL-VERIFIED) · zip [EFI-v3.0-METAL-VERIFIED.zip](EFI-v3.0-METAL-VERIFIED.zip) · 说明 [EFI-v3.0-METAL-VERIFIED-README.md](EFI-v3.0-METAL-VERIFIED-README.md) · [校验清单](Checksums/CMP40HX-v3.0-20261225-files.sha256)
-- 相对 v2.0 变更：`boot-args` 追加 `nvaccel=1 nvfb=1`；`L6/Kexts/` 附源码版三件套（`36e4457c…` / `848de9d2…` / `60504ca4…`）；`L6/install-l6-auxkc.command`（install/rollback/status）；Metal 用户态 `CMP40HX-L6-GPUBundles-3.1.tar.gz` 作为 Release 资产；`Kernel>Add` 仍 10 项、`NVRM.kext` 不变（`e2c7a02f…`）
-- 桌面工作底稿归档（已脱敏）：[`Archive/CMP40HX-project-archive-20261225.zip`](Archive/CMP40HX-project-archive-20261225.zip)（9.5 MB 内容 / 129 文件；规则与未纳入清单见 [Archive/README.md](Archive/README.md)）
-
-**项目阶段性收尾 & 第二阶段企划**：
-- 第一阶段（设备识别 → 真实 RM 门禁 → GSP → GPU 初始化 → Metal 计算）**以 L1–L7 全 PASS 收尾**。未单独验证项照实保留：Vulkan / OpenCL 计算、板载音频、USB 定制、睡眠。
-- 第二阶段：[Docs/ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md) —— **A. 尝试解锁 PCIe Gen2/Gen3 链路速率**（现状 x16 @ 2.5 GT/s；先做 BIOS/GPU-Z/lspci/vBIOS Capability 只读普查，再评估 UEFI 写 Link Control 2；vBIOS 刷写为高风险后备）；**B. 评估解除 DP 接口/显示限制**（先 PCB 实物勘查与 vBIOS DCB 只读解析，再 `debug.nvrmfb_agdc=1` 驱动侧小步实验；无物理焊盘则明确不可行）。
+首个打通 Metal 计算的历史正式版：通过把源码版 3.1 `NVAccel / NVRMFB / NVRMAGDC` 三件套放入 AuxKC（避开 OC vtable patch 找不到 IOAcceleratorFamily2 的问题）+ `boot-args` 增加 `nvaccel=1 nvfb=1` + 3.1 `GPUBundles`，Metal 枚举到 `Intel UHD Graphics 630 + NVIDIA CMP 40HX (NVMTL over NVK)`，compute `1024/1024` PASS。
+→ [EFI 目录](EFI-v3.0-METAL-VERIFIED) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [版本说明](EFI-v3.0-METAL-VERIFIED-README.md) · [完整踩坑历程](Docs/research/17-L6-METAL-JOURNEY.md) · 系统截图：[图形卡](Docs/images/v3.0-system-info-metal4.png) / [PCI](Docs/images/v3.0-system-info-pci.png)
 
 ### 23.9 PCIe Gen2/Gen3 x16 解锁与 EFI v3.5（2026-12-26）
 
-**结果（2026-12-26 07:43–07:55，L4 实机）**：冷启动 → OpenCore 选择器选 **`CMP40HX Gen3 Unlock (EFI)`** → macOS 内以管理员下发 `SET_PCIE_SPEED(2)` → `(3)`：
+**EFI v3.5 是当前推荐使用的正式 EFI**：通过 EFI 熔丝 shadow 解锁（不写 OTP、易失）+ NVRM 注册表许可 + 进系统后 root 调速，把 PCIe 链路从默认 Gen1 提到 **Gen2/Gen3 x16**。
 
-| 阶段 | `LCAP` | `LNKSTA`（实时） | `genInfo` | 结论 |
-|---|---|---|---|---|
-| EFI 解锁后 / 调速前 | `0x00453d03`（max Gen3 x16） | `0x11010140`（Gen1 x16） | `0x00002000`（cap=Gen3 cur=Gen1） | RM 已承认 Gen3 能力 |
-| root `SET_PCIE_SPEED(2)` 后 | `0x00453d03` | `0x11020140`（**Gen2 x16** · 5.0 GT/s） | `0x00012000`（cap=Gen3 cur=Gen2） | 中间档 Gen2 达成 |
-| **root `SET_PCIE_SPEED(3)` 后** | **`0x00454d03`** | **`0x11030140`（Gen3 x16 · 8.0 GT/s）** | **`0x00022000`（cap=Gen3 cur=Gen3）** | **Gen3 达成** |
+**使用三步**
+1. 完全冷启动，在 OpenCore 菜单选择 **`CMP40HX Gen3 Unlock (EFI)`**（工具 `40HXUNLK.EFI` SHA `43fd2722…` 跑完显示 `RESULT Ok(())` 后回到选择器，再进 macOS）。
+2. 确认 `boot-args` 含 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5`（v3.5 包已配好），且 NVRM 为带 `os_strtoul` 修复的 `2dca2511…` 版本。
+3. 进 macOS 后运行调速（需 root）：`sudo bash Tools/CMP40HX-gen3-pcie-tool.command gen3`（或用工具箱 GUI 一键调速）。
 
-- **Gen3 下 Metal compute PASS（1024/1024）**（`device: NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`，`p[0],p[10],p[1023]=7,37,3076`），算后、空闲后链路保持 `LNKSTA=0x11030140`。
-- 权限：非 root 调 `SET_PCIE_SPEED` → `0x1b NV_ERR_INSUFFICIENT_PERMISSIONS`；root 才可调速。
-- **证据**：[实测报告 + 证据索引](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)；原始文件在 [`Docs/PCIe-Gen3/evidence/`](Docs/PCIe-Gen3/evidence)（`L0000004.LOG`：`CMPUNLOCKER-GEN3: RESULT Ok(()) LCAP=00453d03 LCAP2=0000000e VSEC=00001801 gpu_tls=true port_tls=true`；`outputs/gen3-root-run.txt`：`SET_PCIE_SPEED(2)=0x0`、`(3)=0x0`、`after LNKSTA=0x11030140`；`outputs/metal-compute-and-link.txt`：`compute readback: PASS (1024/1024)`；`build/build-and-verify.txt`：可复现性 + 新 NVRM 校验）。
-- **发布物**：[EFI v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [目录](EFI-v3.5-GEN2-GEN3-VERIFIED) · [zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验](Checksums/CMP40HX-v3.5-20261226-files.sha256) · GitHub Release **v3.5**。
-
-**原理（三步，缺一不可）**
-
-1. **Pre-driver（EFI，每次冷启动重做，不写 OTP）**：`40HXUNLK.EFI`（Cyridd/cmpunlocker v3.1.5 FULL，SHA-256 `43fd2722…`）以 Booter payload 置 `DEBUGCTRL=0x20` + `FUSECTRL=CMD_SENSE_CTRL` 使 Row0/1 重新感知，`EN_SW_OVERRIDE=1`，把三道 Gen3 禁用熔丝 shadow（`OPT_DISABLE_GEN3_SPEED 0x021250`、`OPT_PCIE_BOOT_GEN23_DISABLE 0x02157c`、`OPT_PCIE_BOOT_GEN3_DISABLE 0x021580`）写 0，应用 Gen3 XVE / XP_PL / XP3G 策略、`LnkCtl2.TLS=3`，关闭 PLM gate（含 `FLOORSWEEP_PLM`）；`FUSEWDATA=0`，无 OTP 写入；工具自检输出 `CMPUNLOCKER-GEN3: RESULT Ok(()) … gpu_tls=true port_tls=true`。
-2. **Runtime 注册表许可（NVRM 启动时）**：`boot-args` 带 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5`；NVRM `rm_parse_option_string` 写入 RM 注册表：`RMPcieLinkSpeed` bits[1:0] = Gen2 许可、bits[3:2] = Gen3 许可，`0x5` = 两档都许可 → RM 不再把 `LnkCap` 钳回 Gen2。**需要本版 NVRM 的 `os_strtoul` 真实实现**，否则 `0x5` 被解析为 0。
-3. **Runtime 调速（macOS 内，root）**：经 `NVAccel`/`NVRM` user client 的 `SEL_ESC` 转发 `NV_ESC_RM_CONTROL`：`NV2080_CTRL_CMD_BUS_SET_PCIE_SPEED (0x20801805)` 依次请求 `2`、`3`；`NV2080_CTRL_CMD_BUS_GET_INFO_V2 (0x20801823)` 索引 `0x03/0x07/0x2D` 读 `LCAP/LNKSTA/GEN_INFO`。解码（与 `rm_wire.go` 一致）：`LNKSTA` 的 `(>>16)&0xF`=当前代、`(>>20)&0x3F`=当前宽度；`genInfo` 的 cap=`(>>12)&0xF+1`、cur=`(>>16)&0xF+1`、gpu=`(>>20)&0xF+1`（**非当前速度**）、bit24=`speedChangesDisabled`。
-
-**两处关键修复（没有它们 Gen3 起不来）**
-
-| # | 失败现象 | 根因（源码/反汇编级） | 修复 |
-|---|---|---|---|
-| ① | 选 `CMP40HX Gen3 Unlock (EFI)` 后无输出 / 报错回到选择器；`EFI/40HX/LOGS` 为空 | OC 1.0.8：`Misc->Tools` 条目 `RealPath=false` → `OcStorageGetInfo` 返回只有 DevicePath 协议的 `DummyStorageHandle`，`InternalLoadBootEntry` 把它当 `LoadedImage.DeviceHandle`；`40HXUNLK` 写日志打不开 SimpleFileSystem → `LOG_FAILED` | 条目改 **`RealPath=true`**（`Tools/CMP40HX-install-gen3-efi.command` 已同步并断言）；开 OC 日志 `Debug.Target=67`、`DisplayLevel=0x80000042` |
-| ② | EFI 解锁成功但 RM `LCAP=0x00453d02 (Gen2)`、`genInfo cap=Gen2`；root `SET_PCIE_SPEED(2)=0x0`（真到 Gen2 x16）、`SET_PCIE_SPEED(3)=0x56 NV_ERR_NOT_SUPPORTED` | 部署的 NVRM（旧 SHA `e2c7a02f…`）`_os_strtoul` 是弱桩固定 `return 0`；`rm_parse_option_string` 对每个值调 `os_strtoul(value,NULL,0)` → `1` 与 `0x5` 都变 0 → `RMPcieLinkSpeed=0` → RM 钳 Gen2 | `nv_xnu_stubs.cpp` 实现真实 `os_strtoul`（base 0/8/10/16、`0x` 前缀），补丁 `0006`；重建 + ad-hoc 签名 → **NVRM SHA-256 `2dca2511…`**（17,357,984 B，UUID `8980B7D8-…`）。可复现性：未改源码重建签名与旧 `e2c7a02f…` 逐字节一致 |
-
-**利弊**
-
-- **利**：PCIe 链路 2.5 → 8.0 GT/s（Gen1 → Gen3 x16）真实生效，突破矿卡 vBIOS/UEFI 默认低速训练；Gen2 x16 中间档同样可用；Gen3 下 Metal 计算实测通过；**不刷 vBIOS、不写 OTP**（熔丝 shadow 易失，重启即恢复，风险可控、可回退）；工具只读部分无需 root，`gen1/gen2/gen3` 可随时互切验证实时性；两处修复都有源码/反汇编与可复现证据。
-- **弊 / 限制**：**易失**——每次完全关机后必须重新走一次 EFI 选择器（`CMP40HX Gen3 Unlock (EFI)`）+ 进入 macOS 后管理员调速，尚未做自动 LaunchDaemon；`SET_PCIE_SPEED` **必须 root**（否则 `0x1b`）；依赖第三方 `40HXUNLK.EFI`（上游 v3.1.5，注意版本/SHA 对齐）与自行签名 NVRM；`system_profiler`/`ioreg` 仍显示开机缓存 2.5 GT/s，易误判；未做 Gen3 带宽量化、Vulkan/OpenCL Gen3 实测、睡眠行为；只在本机一平台验证；操作熔丝/策略寄存器属非官方研究用途，风险自负。
-- **未随仓库发布**：图形化（GUI）工具暂不随仓库/发行上传；本版只发布 CLI 工具、EFI v3.5、报告与证据。
-
-**思路与如何实现**
-
-1. 沿 [ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md) A 项：先用 `ioreg` 看硬件 `IOPCIExpressLinkCapabilities=0x00453d03`（硬件本来支持 Gen3），排除 vBIOS 能力上限 → 瓶颈在「开机阶段策略 + RM 许可」。
-2. 借用 Cyridd/cmpunlocker 的 4-gate 熔丝 shadow 解锁方案做 EFI 阶段；第一轮失败后读 OC 1.0.8 源码定位 `RealPath` 语义（工具拿到 dummy storage handle → `LOG_FAILED`），修好并开 OC 文件日志。
-3. 第二轮 EFI 成功但 RM 仍报 Gen2：用 `ioreg`（IOPCI cap=Gen3）+ RM `genInfo cap=Gen2` 对照 → 怀疑 RM 注册表许可未生效；反汇编已部署 NVRM 发现 `_os_strtoul` 为 return-0 弱桩 → 在 `nv_xnu_stubs.cpp` 实现真实 `os_strtoul`，以「未改源码重建 = 旧 SHA」证明构建树与工具链一致，打入 `0006` 重建签名 → 第三轮冷启动 Gen3 达成；再以 `gen1/gen2/gen3` 单步、空闲复核、Gen3 下 Metal compute 交叉验证。
-4. 工具侧（`Tools/CMP40HX-gen3-pcie-tool.c`）用 IOKit `IOConnectCallMethod(SEL_ESC→SEL_BINDFD)` 直连 `NVAccel`/`NVRM` user client：`NV_ESC_RM_ALLOC` 建 `NV01_ROOT_CLIENT` → `GPU_ATTACH_IDS`/`GET_ATTACHED_IDS`/`GET_ID_INFO` → `NV01_DEVICE_0` / `NV20_SUBDEVICE_0` → `BUS_GET_INFO_V2` 读 / `BUS_SET_PCIE_SPEED` 写（对 `0x56/0x53/0x0c/0x5e` 最多重试 15 次）；`CMP40HX-install-gen3-efi.command` 幂等写入 OC 条目（`RealPath=true`）、追加 `nvregdwords` 到 `boot-args`、开文件日志，并用 ocvalidate 校验（可选）。
-
-**借用的项目与感谢声明**
-
-| 项目 / 作者 | 用到的部分 | 说明 |
+| 调速阶段 | 实时 `LNKSTA` | 速度 |
 |---|---|---|
-| [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) v3.1.5 | **`40HXUNLK.EFI`（FULL EFI 变体）**、4-gate 熔丝 shadow 解锁原理、`RMPcieLinkSpeed` 语义、RM 调速 ABI / 字段解码（`rm_wire.go`） | 本仓库不含其源码；`40HXUNLK.EFI` 按上游原样（SHA `43fd2722…`，由安装脚本从上游 Release 下载或随 EFI v3.5 分发），遵循其上游许可与署名 |
-| [NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver) @ `87e524ab` | NVRM 源码与 620.70.06 RM/GSP 栈；补丁 0001–0005 + 本版 `0006` | 遵循 PolyForm Noncommercial 等上游许可 |
-| [NVIDIA/open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) 620.70.06 | RM 源码（`rmapi_utils.c`/`osapi.c`/`registry.c` 等）核对 `nvregdwords` 解析、`os_strtoul` 调用链与错误码 | NVIDIA 开源许可 |
-| [Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 1.0.8 及 kext 生态 | OpenCore 引导器 / `ocvalidate`；源码核对 `RealPath`/`OcStorageGetInfo`；Lilu/VirtualSMC/WhateverGreen 等 kext | BSD-3-Clause 等各自许可（见 [NOTICE](NOTICE)） |
+| 解锁后调速前 | `0x11010140` | Gen1 x16（2.5 GT/s） |
+| root `SET_PCIE_SPEED(2)` | `0x11020140` | Gen2 x16（5.0 GT/s） |
+| root `SET_PCIE_SPEED(3)` | `0x11030140` | **Gen3 x16（8.0 GT/s）** |
 
-**感谢**：Cyridd 的 cmp unlocker 公开了完整的 4-gate 解锁与 RM 调速链路，是本工作能落地实机的关键；NullMoth 的驱动工程与 620.70.06 栈让 CMP 40HX 在 macOS 上有了真实 RM/GSP/Metal；Acidanthera 的 OpenCore 与 kext 生态、以及所有上游开源作者是本项目的基础。也感谢本项目 v1.0–v3.0 阶段留下的审计、补丁链与 L6 路线。
-
----
-
----
+- **两个必备修复**：OC `Misc → Tools` 条目必须 `RealPath=true`（否则工具拿不到真实磁盘句柄报 `LOG_FAILED`）；NVRM 必须有真实 `os_strtoul` 实现（早期弱桩返回 0 导致 `RMPcieLinkSpeed=0x5` 被解析为 0 而卡在 Gen2，补丁 `0006` 已修）。
+- **边界与提醒**：熔丝 shadow **易失**，每次完全冷启动都要重新选一次 EFI 解锁；调速必须 root（非 root 返回 `0x1b`）；`system_profiler/ioreg` 显示的 2.5 GT/s 是开机枚举缓存，判据看 RM 实时 `LNKSTA`。
+- **发布物**：[EFI v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [EFI 目录](EFI-v3.5-GEN2-GEN3-VERIFIED) · [zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [实测报告与证据](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) · GitHub Release [v3.5](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.5)
+- **致谢**：`40HXUNLK.EFI` 来自 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) v3.1.5；NVRM 基于 [NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver) 与 NVIDIA 620.70.06 RM 源码补丁构建；引导使用 OpenCore 生态。
 
 <a id="toolbox-v0-1"></a>
 ## 二十四、40hxGen3 图形界面工具箱（macOS，v0.1）
 
-面向本仓库 EFI v3.5 + 修复版 NVRM（`com.cmp40hx.nvrm7`）+ CMP 40HX 组合的 macOS 原生 SwiftUI 工具箱。**源码完全开源**：[`Tools/40hxGen3/`](Tools/40hxGen3/)。
+早期首版 GUI 工具箱（已被更新的 [`CMP40HX 控制面板 v1.0`](#controlpanel-v1) 在体验与 3D 设置上扩展升级；本版本仍保留供参考）。
+`40hxGen3` 是原生 SwiftUI + C helper 工具，源码在 [`Tools/40hxGen3/`](Tools/40hxGen3/)，DMG 下载见 Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)（`40hxGen3-v0.1.dmg`，附 `.sha256`）。
 
-- **成品下载（DMG 安装包）**：[GitHub Releases · `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) → 下载 **`40hxGen3-v0.1.dmg`**（附 `.sha256` 校验文件）。
-- **版本与运行环境**：应用版本 **v0.1**（Bundle ID `com.cmp40hx.gen3switch`），`x86_64`、macOS 15+（作者在 macOS 26.7.2 实测），SwiftUI + C helper，ad-hoc 签名，不依赖 Xcode 工程。
-- **许可与边界**：遵循本仓库 [`LICENSE`](LICENSE)（CMP40HX-NCAL-1.0）。界面与代码均不使用任何第三方硬件工具品牌名称；所有读数来自驱动/固件真实返回，不做假读数、假滑块。硬件锁死的功能（频率偏移、电压、功耗墙写入、强制 P-State 等）经实测确认无效后**直接从界面删除**，不展示不可用控件。
-
-### 24.1 功能总览（九个页签）
-
-| 页签 | 主要功能 | 是否需要管理员权限 |
-|---|---|---|
-| **Gen2 → Gen3 切换** | 实时读取 `LNKSTA / LCAP / GEN_INFO`；一键 2→3、仅 Gen2、回落 Gen1；四步状态卡、导出报告 | 读取免密码；调速需 root |
-| **开机自动 Gen3** | 安装/卸载 `com.cmp40hx.gen3auto` LaunchDaemon，开机后自动下发 Gen3 并记录日志；查看最近自动调速结果 | 安装/卸载需 root |
-| **带宽基准** | Metal blit 256MiB×5 测量 H2D / D2H / D2D 带宽（实测 Gen1≈3.2、Gen2≈6.4、Gen3≈11 GB/s） | 免密码 |
-| **环境体检** | 7 项只读检查（NVRM 加载与 SHA、40HXUNLK、OC `RealPath`、boot-args 许可、日志位、本次启动解锁日志）；一键备份修复 `config.plist` | 挂载/修复 ESP 需 root |
-| **温度与风扇** | 实时温度（°C）、转速 RPM、level%/PWM%、GPU 利用率；手动转速滑块、温度保护阈值；**可拖拽多点风扇曲线**（线性/阶梯插值、4 组预设） | 读取免密码；手动/曲线首次启动守护一次授权，之后免密码 |
-| **40HX 专属渲染** | 40HX 渲染到 `IOSurface` 共享纹理 → 核显采样上屏（内嵌预览/独立大窗口、1–5 档负载）；跨 GPU 像素一致性自检；添加指定 `.app`/程序并以自定义环境变量启动、观察 40HX 负载 | 免密码（不注入第三方进程） |
-| **显卡主控面板** | P1–P5 配置档保存/切换/启动自动应用；核心与显存频率圆盘仪表；Auto / Manual / Curve 风扇切换与滑块；实时功耗/温度/占用/P-State/链路监控 | 风扇手动/曲线同上 |
-| **硬件监控与日志** | 6 通道历史曲线叠加；RUSD 轮询间隔（100ms–1s）设置；CSV 硬件日志；免屏幕录制权限的 PNG 监控快照；**置顶悬浮监控窗**（透明度、紧凑、鼠标穿透锁定、位置记忆） | 免密码 |
-| **满载烤机与基准** | 3 种光线步进场景（熔岩环体 / 分形结构 / 熔岩隧道）、负载档位 1–5、极限无同步满载 / 平稳限帧、定时停止并生成 PASS/FAIL 稳定性报告；复用 PCIe 带宽基准 | 免密码 |
-
-全局特性：窗口顶部横幅在任意页签常驻显示实时温度与风扇转速；内置 Carbon 全局热键；界面与导出文件均不含第三方工具品牌字样。
-
-**界面截图**（本机真实窗口截取，已脱敏）：
-
-| Gen2 → Gen3 切换 | 温度、风扇与自定义曲线 |
-|---|---|
-| ![切换页](Docs/images/toolbox-v0.1/01-switch-gen3.png) | ![温度与风扇](Docs/images/toolbox-v0.1/02-temp-fan-curve.png) |
-| **显卡主控面板** | **满载烤机与基准** |
-| ![显卡主控面板](Docs/images/toolbox-v0.1/03-control-panel.png) | ![满载烤机](Docs/images/toolbox-v0.1/04-gpu-burn.png) |
-
-### 24.2 使用教程
-
-#### A. 安装 DMG
-1. 从 [Release `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) 下载 `40hxGen3-v0.1.dmg`，双击挂载。
-2. 把 `40hxGen3.app` 拖入窗口中的 **Applications** 文件夹。
-3. 首次打开若提示「无法验证开发者」：右键应用图标 → **打开** → 再点一次**打开**（或到「系统设置 → 隐私与安全性」点「仍要打开」）。原因：这是 ad-hoc 本地签名，未做 Apple 公证；可完全信任源码的话也可自行 `bash build.sh` 从源码构建。
-4. 校验下载完整性（可选）：`shasum -a 256 -c 40hxGen3-v0.1.dmg.sha256`。
-
-#### B. 开始前的前置条件
-- 已使用本仓库 **EFI v3.5**（或同等配置：`40HXUNLK.EFI` 在 OC `Misc → Tools` 且 `RealPath=true`、NVRM 为带 `os_strtoul` 修复的 `com.cmp40hx.nvrm7`）。
-- **每次完全冷启动**都须先在 OpenCore 选择器运行 `CMP40HX Gen3 Unlock (EFI)`（熔丝 shadow 掉电/重启即失效）。未跑 EFI 解锁时，调速通常只能到 Gen1/Gen2，工具四步状态卡会直接指出卡在哪一步。
-
-#### C. 常用操作流程
-- **手动解锁 Gen3**：进入「Gen2 → Gen3 切换」→ 点「重新下发：Gen2 → Gen3（管理员）」→ 输入密码 → 看到 `LNKSTA=0x1103xxxx · Gen3 x16` 与绿色四步 PASS 即成。
-- **免手动开机自动 Gen3**：切到「开机自动 Gen3」→ 安装 LaunchDaemon → 以后每次冷启动（仍需先在 OC 跑 EFI 解锁）进入系统会自动下发调速；可在该页查看日志。
-- **手动风扇与自定义曲线**：「温度与风扇」页 → 点「开启手动控制…」并输入一次管理员密码 → 之后拖滑块松手立即生效，**不再弹密码**。想按温度自动调速：直接在曲线图上拖动圆点（或点「加点/减点」与预设）→ 点「应用这条风扇曲线」。保护温度默认 85°C，达到阈值或 App 崩溃停租超过 22 秒都会自动恢复 VBIOS 默认风扇策略。
-- **监控悬浮窗与快捷键**：任何界面下按快捷键即可全局触发（无需先切到本应用，无需辅助功能授权）：
-
-| 快捷键 | 功能 |
-|---|---|
-| `⌃⌥⌘ H`（Control+Option+Command+H） | 打开/关闭置顶悬浮监控窗 |
-| `⌃⌥⌘ 1` ~ `⌃⌥⌘ 5` | 应用 P1–P5 配置档（P1 静音曲线、P2 均衡曲线、P3 手动 60%、P4 激进散热、P5 自动） |
-| `⌃⌥⌘ B` | 开始 / 停止 GPU 满载烤机（停止时自动生成 PASS/FAIL 报告） |
-| `⌃⌥⌘ L` | 开始 / 停止 CSV 硬件遥测记录 |
-| `⌃⌥⌘ S` | 导出一张 PNG 硬件监控报告（直接绘图生成，无需屏幕录制权限） |
-
-CSV 与 PNG 默认保存在 `~/CMP40HX-Logs/`（「硬件监控与日志」页可自选目录并在 Finder 中定位）。
-- **关于「指定程序完全用 40HX 渲染」**：macOS 桌面合成由核显完成且 SIP 禁止注入第三方闭源进程，系统没有公开 API 强制任意第三方 App 改用无头 40HX。因此本工具提供两条真实路径：① 内置跨 GPU 渲染视窗（40HX 100% 渲染 + 核显采样上屏，代码可直接借用到自研 Metal 程序）；② 添加目标程序并支持自定义环境变量启动，同时实时显示 40HX GPU 利用率帮你核实它有没有真的用上 40HX。
-
-### 24.3 如何实现（架构与底层 ABI）
-
-整体结构：SwiftUI 界面（`SwitchViewModel` 集中状态）→ 进程内 Swift IOKit 会话 / 内置 C helper（root 或普通权限）→ `IOServiceOpen("NVAccel" / "NVRM")` → `SEL_ESC` 透传 RM ioctl → GSP/RM 固件。
-
-1. **IOKit 用户客户端通道与 RM 对象模型**（`RMBridge.swift`、`cmp40hx-gen3-helper.c`）
-   - 优先匹配 `NVAccel`（`IOServiceOpen` type = `0x4E560000 | t`），失败回退 `NVRM`（type = `t`）；`t=0` 控制连接、`t=1` 设备连接。
-   - 每个连接打开后 `open("/dev/null")` 得到 fd，用 `SEL_BINDFD=3` 绑定；后续通过 `SEL_ESC=1` 发送 `NV_ESC_RM_ALLOC (0x2B)` / `NV_ESC_RM_CONTROL (0x2A)` / `NV_ESC_RM_FREE (0x29)`。
-   - 依次分配 `NV01_ROOT_CLIENT (0x41)` → 附挂 GPU（`0x215`/`0x201`/`0x202` 获取 PCI 位置与 deviceInstance）→ `NV01_DEVICE_0 (0x80)` → `NV20_SUBDEVICE_0 (0x2080)`，在其句柄上做 `rm_ctrl`。
-   - 链路查询 `NV2080_CTRL_CMD_BUS_GET_INFO_V2 = 0x20801823`（索引 `0x03` LCAP、`0x07` LNKSTA、`0x2D` genInfo）；调速 `BUS_SET_PCIE_SPEED = 0x20801805`。**调速必须 root**：非 root 返回 `0x1b`；Gen2→Gen3 按 `(2)` 训练再 `(3)` 顺序下发。
-   - `genInfo` 里的 `gpu=` 不是当前速度，判据只看 `(LNKSTA >> 16) & 0xF`（代）与 `(LNKSTA >> 20) & 0x3F`（宽）。
-
-2. **实时遥测：RUSD 共享内存直读（免 root）**（`RUSDBridge.swift`，字段偏移由 620.70.06 官方 `cl00de.h` 编译器导出到 `RUSDOffsets.h`）
-   - 在 subdevice 上分配 class `0xde`（`RM_USER_SHARED_DATA`）对象，`NV00DE_ALLOC_PARAMETERS.polledDataMask = 0x7f`（clock/perf/memory/power/thermal/pci/fan）。
-   - 内存映射走 `NV_ESC_RM_MAP_MEMORY (0x4E)`：**56 字节 `nv_ioctl_nvos33_parameters_with_fd`**（`NVOS33_PARAMETERS` 本体 48B，`fd` 在偏移 48），`flags = 1`（`NVOS33_FLAGS_ACCESS_READ_ONLY`，因为 RUSD 内存只分配给只读保护）。
-   - 映射上下文挂在**新开的 `type=0` 控制连接**自己的 fd 下，随后在该 `type=0` 连接上调用 `IOConnectMapMemory64(type=0, kIOMapAnywhere)` 得到 `NV00DE_SHARED_DATA`（总大小 **3184 字节**）指针。之后读遥测就是普通内存读取，无 ioctl 开销。
-   - 读到的真实数据：核心/显存/视频实际频率（`actualClkKHz`）、瞬时功耗（mW）、功耗墙（本机 184 W）、1/256 °C 定点温度、GPU/显存控/NVENC/NVDEC 占用、降频原因位掩码、风扇转速、P-State 位掩码（`0x1` = P0、`0x100` = P8，注意是位掩码不是编号）。
-   - 当风扇守护运行时，守护会持有 `0xde0002` 请求把 RUSD 轮询间隔设为 **100 ms**，守护退出释放句柄即自动恢复固件默认间隔。
-
-3. **温度与风扇 ABI 与 root 守护 `fanmon`**（`fanthermal.h`、`ThermalFan.swift`、`FanFeature.swift`）
-   - 温度：`NV2080_CTRL_CMD_THERMAL_SYSTEM_EXECUTE_V2 = 0x20800513`，`th_instr` **步长 44 字节**（`result, executed, opcode, op[8]`），每次 4 条指令 `0x520`（sensor→target）、`0x510`（sensor→provider）、`0x540`（量程上下限）、`0x1500`（读取温度，结果在 `op[1]`）。读数须校验 `executed` 与 `result` 并落在量程内。普通用户可读。
-   - 风扇：现代接口 `0x2080052e/2f/30` 在本卡 GSP 上返回 `0x56`（未转发），实测可用的是 **legacy `0x85` 接口**（参数尺寸与偏移经 NVML 620 反汇编与实机交叉核对）：
-     - `FAN_COOLER_GET_INFO = 0x2080852e`（1432B）：`coolerMask` 在偏移 `0`。
-     - `FAN_COOLER_GET_STATUS = 0x2080852f`（844B）：入参掩码在偏移 `4`；`coolers` 在 `0x0c`、每项 52B；`rpm` 在项内 `+0x08`、`levelCur` 在 `+0x14`（UFXP16_16，`×100 >> 16` 四舍五入）、`pwmCurr` 在 `+0x1c`。
-     - `FAN_COOLER_GET_CONTROL = 0x20808530`（980B）：`coolerMask` 在 `0x0c`，`bDefault` 字节在 `0x10`；`coolers` 在 `0x14`、每项 60B，`rpmMin/rpmMax` 在项内 `+0x08/+0x0c`，`bLevelSimActive` 字节在项内 `+0x10`，`levelSim` 在项内 `+0x14`。
-   - 写入：手动/曲线用 `SET_CONTROL = 0x2080c531`（root、flags=0），设置对应项 `levelSim = round(pct×65536/100)` 并置 `bLevelSimActive=1`（其余 `pwmSim/rpmSim` 覆写关闭）。恢复默认：先置 `bDefault=1` 调 `GET_CONTROL` 取回默认参数块，再原样调 `0x2080c531` 写回（非 root 写入返回 `0x1b`）。
-   - 守护 IPC：App 只通过 `/tmp/cmp40hx-fan-<uid>/cmd.conf`（原子写临时文件后 `rename`）下发指令，字段 `seq / mode(auto|manual|curve) / pct / tempMax / interp / pts / lease / stop`。守护每 150ms 轮询：
-     - `seq` 变化才执行切换/写入；曲线模式带 2% 死区、400ms 最小写间隔与 3s 保活同步；
-     - **三重安全保护**：温度达到 `tempMax` 自动恢复默认、租约过期（App 每 4s 续租 22s，App 崩溃即停租）自动恢复默认、收到 `stop=1` 或退出信号先恢复默认再退出。
-     - 管理员授权通过 `osascript ... with administrator privileges` 完成；守护后台启动时**不用 macOS BSD `nohup`**（见 Bug 复盘），改用全 fd 重定向 + `&`。
-
-4. **跨 GPU 渲染与烤机引擎**（`CrossGPURenderer.swift`、`GPUBurnEngine.swift`）
-   - 共享层是 1280×720 `BGRA` `IOSurface`，两侧 Metal device 分别用 `makeTexture(descriptor:iosurface:plane:)`（`storageMode = .shared`）包装同一块 surface。40HX 每帧渲染到纹理，核显（`presentDevice`）把纹理采样/ blit 到 `CAMetalLayer` drawable 上屏。
-   - 方向校准：40HX 输出纹理的第 0 行对应核显采样的 `v = 0`，而 `CAMetalLayer` 全屏三角形 `uv.y=0` 在底部，因此核显采样必须用 `sample(s, float2(uv.x, 1.0 - uv.y))`，已用四角纯色像素逐点验证误差为 0。
-   - 烤机为减轻显示同步对 40HX 吞吐的影响，采用 **3 槽 `IOSurface` 环**：40HX 离屏无同步 4 帧在飞连续渲染重型光线步进着色器；核显独立 30Hz 定时器从最近完成的槽位做 `blit` 上屏（预览流畅且完全不影响 40HX 满载吞吐）。FPS/1% Low 按真实 command buffer 完成时间戳统计，退出前 `lastSubmitted.waitUntilCompleted()` 保证全部在飞帧完成。
-
-5. **其他模块**
-   - 开机自动 Gen3：LaunchDaemon `/Library/LaunchDaemons/com.cmp40hx.gen3auto.plist` 调用 helper `auto` 模式（带超时重试与日志 `/Library/Logs/CMP40HX-gen3auto.log`）。
-   - 环境体检与修复：只读挂载 ESP，检查 NVRM 哈希、OC 配置与 FAT32 日志文件时间，再决定 PASS/FAIL；修复前自动备份 `config-before-repair-*.plist`。
-   - 悬浮窗：`NSPanel`（`.nonactivatingPanel`）+ 全 Space 行为，可设 `.screenSaver` 级置顶与 `ignoresMouseEvents` 鼠标穿透，避免抢输入焦点。
-   - PNG 快照：直接用 `NSBitmapImageRep` + `NSGraphicsContext` 绘制卡片与折线导出 PNG（非截屏 API，因此不需要屏幕录制权限，也不会拍到用户隐私）。
-
-### 24.4 Bug、踩坑记录与解决思路
-
-本工具从「一个命令行 Gen3 调速脚本」长成现在的图形工具，下面每个问题都在本机真实发生过并附根因与修法，供后续维护者参考：
-
-| # | 现象 | 根因定位过程与结论 | 最终解决方案 / 经验 |
-|---|---|---|---|
-| B1 | 在 OC 菜单选了 `40HXUNLK.EFI` 后瞬间退回选项，没有日志输出 | 对比 OC 日志发现工具写 `LOG_FAILED`；追到 `OcStorageGetInfo`：当 OC `Misc->Tools` 条目 `RealPath=false` 时拿到的是 dummy storage handle | OC 工具条目必须 `RealPath=true`；「环境体检」专门加了这一项检查，可一键修复 |
-| B2 | EFI 明明跑过解锁，`SET_PCIE_SPEED(3)` 仍返回 `0x56`，链路卡在 Gen2 | `nvregdwords` 写进去却是 0。反汇编本机 NVRM 发现 `_os_strtoul` 是弱桩 `return 0`，导致 `RMPcieLinkSpeed=0x5` 被解析成 0，RM 主动钳在 Gen2 | 给 NVRM 写真实 `os_strtoul`（支持 base 0/8/10/16 与 `0x` 前缀），补丁 `Tools/nvrm-patch/0006-...patch`，新 NVRM SHA `2dca2511…` |
-| B3 | `ioreg` / `system_profiler` 明明显示 2.5 GT/s，工具却报 Gen3 x16 | 两者读的是 `IOPCIExpressLinkStatus` 等 IORegistry 开机枚举属性，PCIe 链路训练中变化不会回写这些属性 | 一律用 RM `BUS_GET_INFO_V2` 读实时 `LNKSTA` 做判据；界面底部明确提示缓存区别 |
-| B4 | 刚开机运行 EFI 解锁，体检却提示「未找到本次启动的解锁日志」 | ESP 是 FAT32，`L*.LOG` 时间戳没有时区字段，而工具直接拿本地 `mtime` 和开机时间比较，跨时区差出数小时 | 判断条件改为 `mtime` 或 `mtime + tzOffset` 落在 `[bootTime - 600, now + 600]` 区间 |
-| B5 | 点「开启手动风扇」授权成功，但守护进程根本没起来，日志报 `nohup: can't detach from console` | macOS 自带 BSD `nohup` 在非交互 shell 没有控制终端时会报错并拒绝执行后面的命令 | 去掉 `nohup`，改用标准 `cmd </dev/null >out.log 2>&1 &` 由 launchd 收养子进程 |
-| B6 | 温度读取从第二次采样开始全是乱码/错位值 | 手写 `th_instr` 时按 `op[8]` 数成 44 字节结构却给 `sizeOf` 填了 56，第二条以后的指令 stride 错位 | 统一以 `sizeof(struct th_instr)`（**44**）同时赋值步长和 `sizeOf`；所有结构偏移都改用编译器 `offsetof` 生成，杜绝手算 |
-| B7 | 调现代风扇接口 `0x2080052e/2f/30` 全返回 `0x56`；legacy 接口一开始也返回 `0x1f` | `0x05` 现代风扇接口在 GSP 未开放转发；`0x85` legacy `GET_STATUS` 真实尺寸是 844B（之前只扫 ≥1400B 漏掉了），且入参掩码在偏移 `4` 而不是 `0`；乱传 `0xffffffff` 越界位也会失败 | 用 `GET_INFO` 返回的真实 `coolerMask` 作为掩码；参数尺寸与 NVML 620 反汇编逐指令交叉核对 |
-| B8 | 非 root 调风扇 `SET_CONTROL` 返回 `0x1b`，legacy `0x20808531` 返回 `0x56` | 风扇覆写属于特权操作，只能走 `0x2080c531` 且进程 euid 必须为 0 | 做成「一次授权常驻 root 守护 + 普通用户文件 IPC」架构，避免每次拖滑块都弹密码框，同时保留温度/租约双看门狗兜底安全 |
-| B9 | 自定义风扇曲线「阶梯模式」在温度刚好等于某控制点温度时仍保持上一档 | 区间判断 `t0 <= temp <= t1` 在边界点先命中左段，提前返回了左点的值 | 阶梯模式改为独立线性扫描「所有 `temp >= pt.temp` 的最高点」；抽取生产 C 函数直接编译跑了 18 组线性/阶梯单测全部通过 |
-| B10 | 烤机停止时应用直接崩溃退出（退出码 132 / SIGILL），系统报告 `Semaphore object deallocated while in use` | 在飞帧的完成回调已经 `signal` 把 `DispatchSemaphore` 计数恢复到了初值 4，渲染线程退出前又写了一个 `for _ in 0..<4 { sem.wait() }`「排空」循环，把计数扣成负数偏离初值，释放信号量触发 libdispatch 断言 | **删掉信号量排空循环**，改为等待串行队列 `lastSubmitted.waitUntilCompleted()`（最后一个 CB 完成即代表此前全部完成）。修后连续 3 轮热键开关烤机零崩溃 |
-| B11 | 跨 GPU 自检第一版颜色全错/全透明；采样画面上下颠倒 | ① 自检脚本把「输出纹理」也包装成同一个 `IOSurface`，输入输出指向同一块纹理自写自覆盖；② Metal 纹理行序与全屏三角形 UV 方向相反 | 自检输出改用独立普通纹理；实测得出核显采样公式 `float2(u, 1 - v)`，四角像素差为 0 |
-| B12 | 连续快速点按钮弹出多个管理员密码框；授权慢时刚启动的守护因租约到期立刻恢复默认 | ① `async` 任务里设置 `busy` 前存在竞态窗口；② 初始租约只有 25 秒，用户输入密码耗时超过租约就会立刻触发看门狗 | 所有 `busy` 标志在进入 `Task` **之前同步置位**；守护端对过期租约给初始宽限、授权成功后立即重写 22 秒租约并续期 |
-| B13 | 曾想照搬游戏本工具做核心/显存超频与电压滑块 | 实测 `SET_CLOCK_OFFSET` 连 0 MHz 都返回 `0x56`，电压与功耗墙写入在 root 下也返回 `0x1b/0x56/0x1f`；强制锁 P0 虽返回 `0x0` 但 RUSD 频率纹丝不动 | 本卡 GSP 固件锁死这些写入通道。按项目原则**不做假超频滑块**，并在后续版本中把禁用控件和对照表直接全部删干净 |
-
-**思路小结**：① 黑苹果驱动栈很多接口没有现成头文件可用，**反汇编厂商 NVML 提取命令号、结构尺寸与字段偏移 + 官方开源 RM 头文件编译器 `offsetof` 交叉验证**是最高效可靠的路径；② 遇到 `0x1f/0x56/0x1b` 不要盲试写值，先分清是「尺寸不对」「掩码/权限不对」还是「GSP 固件根本没注册该命令」（解析 GSP ELF 的 32B 命令表项 `<cmd, paramSize, ...>` 可直接列出固件支持的全部命令与精确尺寸）；③ 涉及风扇这类硬件安全的写操作，必须默认假设上层 GUI 会崩溃或被强杀，用**独立守护 + 租约 + 温度上限 + 退出恢复**保证任何时候都退回安全曲线。
-
-### 24.5 从源码构建、目录与致谢
-
-```bash
-# 方式一：克隆仓库后直接构建（只需 Xcode Command Line Tools）
-cd Tools/40hxGen3
-bash build.sh          # 输出 dist/40hxGen3.app（v0.1）
-bash make-dmg.sh       # 输出 dist/40hxGen3-v0.1.dmg
-
-# 运行自定义体检/修复脚本测试
-xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -framework CoreFoundation -o /tmp/gen3-helper
-/tmp/gen3-helper status    # 只读查看链路
-/tmp/gen3-helper sensors   # 只读查看温度与风扇
-```
-
-代码目录与模块对应关系见 [`Tools/40hxGen3/README.md`](Tools/40hxGen3/README.md)。图标为项目定制的黑苹果风格/涡轮风格图形素材，代码中的全部品牌字样已清理。
-
-**借用与致谢**：
-- **NullMoth**（macOS NVIDIA 驱动适配与 `nvmtl-smi`/RUSD 思路启发）：本工具读取的 NVRM 栈来自 NullMoth 移植，RUSD 通道与 macOS 用户态 RM 桥接方式参考了开源 RM / NullMoth 社区实现。
-- **Cyridd / cmpunlocker**（`40HXUNLK.EFI` v3.1.5 FULL）：提供冷启动熔丝 shadow 解锁。
-- **NVIDIA `open-gpu-kernel-modules` 620.70.06 公开头文件**（`cl00de.h`、`ctrl00de.h`、`ctrl2080perf.h`、`nv_escape.h` 等）：RUSD 布局、映射结构与命令常量来源；NVML 公开 `nvml.h` 接口语义参考。
-- **Apple IOKit / Metal / SwiftUI 文档与公开 ABI**：用户客户端通信、`IOSurface` 跨设备纹理共享与图形渲染基础。
-
+- **九个页签**：Gen2→Gen3 切换、开机自动 Gen3、带宽基准、环境体检与一键修复、温度与风扇（手动滑块/可拖拽曲线）、40HX 专属渲染（IOSurface 跨 GPU 上屏 + 程序负载监测）、显卡主控面板（P1–P5 配置档）、硬件监控与日志（RUSD 曲线、CSV/PNG 报告、置顶悬浮窗）、满载烤机与基准。
+- **安装与前提**：拖入 Applications 后首次右键「打开」（ad-hoc 签名）；需 EFI v3.5 与修复版 NVRM，冷启动先选 `CMP40HX Gen3 Unlock (EFI)`。常用全局热键：`⌃⌥⌘H` 悬浮窗、`⌃⌥⌘B` 烤机、`⌃⌥⌘L` CSV、`⌃⌥⌘S` PNG 快照。
+- **完整细节存档**：九个页签的完整功能表、使用教程、底层 IOKit/RM/RUSD/风扇 ABI 原理与 B1–B13 踩坑复盘已全部保留在 **[`Docs/40hxGen3-v0.1-完整说明存档.md`](Docs/40hxGen3-v0.1-完整说明存档.md)**，代码级说明另见 [`Tools/40hxGen3/README.md`](Tools/40hxGen3/README.md)。构建：`cd Tools/40hxGen3 && bash build.sh`。
 
 <a id="release-v3-55beta"></a>
-## 二十五、v3.55Beta 与 40hxGen3 v0.15Beta：实验性视频输出解锁 + 信号输出切换（供技术人员二次完善）
+## 二十五、历史实验发行：v3.55Beta EFI 与 40hxGen3 v0.15Beta（仅供技术人员二次开发）
 
-> **⚠️ 重要使用声明（EFI 与软件均适用）**
-> 本次发行的 **EFI `v3.55Beta`** 与 **`40hxGen3 v0.15Beta`** **均供技术人员二次完善或修改使用，不建议普通用户使用**。
+> **定位说明（供普通用户避坑）**：这是一次**实验性视频输出解锁**的 Beta 发行，发布目的是给技术人员研究 DP/DVI 显示解锁并二次修改，**不建议普通用户使用**。日常正常使用请直接用稳定 EFI **v3.5**（菜单 `CMP40HX Gen3 Unlock (EFI)`）——在该正式入口（GSP 开启）下 **Metal / Vulkan / OpenCL 计算均已适配实测通过**（证据见 §4.3 与[计算验证报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）。
 
-### 25.1 本次新增与完成状态
-- **新增功能：解锁视频输出**（40HX J1 DP / J5 DVI-D 视频输出解锁，实验性 EFI `40HXDISP.EFI`）。
-- **当前完成度：暂时未完成（Beta）**。该入口目前只做 PDISP 前端熔丝/时钟/UPHY 部分的实验性初始化，**尚未完成视频输出全链路**（TMDS 输出级、Head 输出使能、VBIOS DCB 显示表与驱动显示栈闭环均未打通），接上 DP 或 DVI 显示器**不保证出画面**。
+- **EFI `40HXDISP.EFI`（实验视频解锁）**：基于上游 cmpunlocker v3.2.0 `40HXUNLK.EFI`（MIT License），尝试 PDISP 前端熔丝/时钟/UPHY 部分初始化；**视频输出全链路当时未完成**，接 DP/DVI 不保证出画面。我们对它做了源码与二进制审计（PDISP/TMDS/Head 寄存器缺失、AUX 掩码错误、J5 Ready 假阳性、GPIO 错位、Above4G/VT-d 跨机门槛等），审计文档：[Docs/40HX-DISPLAY-EFI-AUDIT.md](Docs/40HX-DISPLAY-EFI-AUDIT.md)。
+- **开机菜单怎么选**：日常算力/游戏请选 `CMP40HX Gen3 Unlock (EFI)`（正常启用 40HX Metal 加速）；显示测试项（`CMP40HX Display Unlock Test (EFI)`，参数 `--return-to-bootloader --experimental-display`）仅供技术人员冷启动测试，且同一上电周期不要连点多个解锁 EFI。
+- **`40hxGen3 v0.15Beta`**：在工具箱基础上新增「信号输出切换」页（DDC/CI 切核显 / J5 DVI / J1 DP 物理输入源，无 HDMI 按钮；默认 30 秒可自定义 3–600 秒自动切回；支持 CoreGraphics 主屏切换）。
+- **下载与校验**（GitHub Release [`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)）：
 
-### 25.2 GSP 与 Metal 的硬冲突（必读）
-- **因为关闭 GSP 无法启用 Metal**：40HX 在 macOS 下的 Metal 3D 加速依赖 GSP 固件（macOS 宿主 RM 强制加载 GSP 且不允许回退 monolithic RM）。关闭 GSP 的显示解锁路线在 macOS 下**无法启用 40HX 的 Metal**；在开启 GSP 的情况下强行干预显示初始化，实测也可能影响 40HX Metal 的稳定性。
-- 因此不要指望“视频输出点亮”和“40HX Metal 加速”在当前 Beta 阶段同时兼得。
+| 资产 | 说明 | 下载 | SHA-256 |
+|---|---|---|---|
+| `CMP40HX-EFI-v3.55Beta.zip` | 实验显示 EFI + 原 Gen3 EFI 与配置 | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/CMP40HX-EFI-v3.55Beta.zip) | `195de87aa1bedba985fb7b82218a40871f033f4b41748e6fe1b665a7401b14fc` |
+| `40hxGen3-v0.15Beta.dmg` | 含信号切换页的 v0.15Beta | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/40hxGen3-v0.15Beta.dmg) | `23a555f62fe41d86fb090d13a03b44c7c623da0de7d4f5dc11f54a4e6ca3141e` |
 
-### 25.3 日常用还是测试视频输出？开机怎么选
-| 你的目的 | 开机在 OpenCore 菜单选择 | 说明 |
+- 仓库内目录：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/) · 本 beta 详细历史章节存档：[`Docs/v3.55Beta-详细说明存档.md`](Docs/v3.55Beta-详细说明存档.md)
+
+<a id="controlpanel-v1"></a>
+## 二十六、CMP40HX 控制面板 v1.0（macOS 原生显卡控制台 · 最新发布）
+
+**CMP40HX 控制面板**是本项目最新推出的 macOS 原生显卡控制面板（SwiftUI 编写，源码完全开源）。它参照经典显卡控制面板的「左侧分类树 + 右侧功能页」布局重新设计，集成了完整的 **3D 设置（全局/程序）**、**40HX 独立渲染**、**实时 3D 画质预览**、**硬件监控/温控/PCIe Gen3 调速**，并提供多语言界面与在线检查更新。
+
+> **关于与 Windows 版的关系**：Windows 官方 NVIDIA 控制面板 8.1.969.0 商店包只有 PE 编译二进制（无源码，且依赖 WinRT/MFC、DXGI、NVAPI 与 Windows 驱动），无法直接重编译到 macOS。本面板是用原生 SwiftUI + IOKit/RUSD/RM 通道在 macOS 上重新实现的等价与扩展控制台。
+
+### 26.1 下载与安装
+
+GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（注：仓库历史 tag `v1.0` 属于早期 EFI v1.0，故控制面板 Release tag 使用 `controlpanel-v1.0`，应用版本号显示为 **v1.0**）。
+
+| 资产 | 内容 | 链接 |
 |---|---|---|
-| **不想跑视频输出**（正常使用 Gen3 + Metal 3D） | **`CMP40HX Gen3 Unlock (EFI)`** | 走原 `40HXUNLK.EFI` Gen3 解锁，正常启用 40HX Metal 加速，正常使用 `40hxGen3` 的调速/风扇/监控/信号切换功能 |
-| **测试视频输出解锁**（仅技术人员） | 显示解锁测试入口（如 `CMP40HX Display Unlock Test (EFI)`） | 运行 `40HXDISP.EFI`，参数 `--return-to-bootloader --experimental-display`，退回 OC 后直接进系统 |
+| `CMP40HX-ControlPanel-1.0.dmg` | macOS 安装镜像（拖入 Applications 即可） | [直接下载 DMG](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-1.0.dmg) |
+| `CMP40HX-ControlPanel-1.0.dmg.sha256` | DMG 的 SHA-256 校验文件 | [下载校验文件](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-1.0.dmg.sha256) |
+| `CMP40HX-ControlPanel-v1.0-source.zip` | 控制面板 v1.0 独立源码打包（亦可直接从 `Tools/` 获取） | [下载源码 zip](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-v1.0-source.zip) |
 
-- 注意：**同一上电周期内不要连续点多个解锁 EFI**（实测先显示解锁再点 Gen3 EFI 会报 `NOT_READY` 中止）。每次换测试项请**完全关机断电后冷启动**，且每次只运行一个解锁 EFI。
+- **源码目录**：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)
+- **安装步骤**：下载并挂载 DMG → 将 `CMP40HX-ControlPanel.app` 拖入 Applications → 首次打开右键图标选「**打开**」再确认一次（本应用为 ad-hoc 签名、未做 Apple 公证；信任源码可自行构建）。校验完整性：`shasum -a 256 -c CMP40HX-ControlPanel-1.0.dmg.sha256`。
+- **权限说明**：界面浏览与只读遥测免密码；点击「应用」写入驱动配置 `nvrm610.conf`、调节 PCIe 链路或风扇时会弹出 macOS 管理员密码框，请留意密码提示。
+- **从源码构建**（macOS 15+ / x86_64，只需 Xcode Command Line Tools）：
+  ```bash
+  cd Tools/CMP40HX-ControlPanel
+  bash build-control-panel.sh   # 输出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.0.dmg
+  bash Tests/run-smoke.sh       # 可选：运行逻辑断言、真实 GitHub 检查更新与离屏渲染测试
+  ```
 
-### 25.4 `40hxGen3 v0.15Beta` 更新内容
-- 新增第 10 个页签 **「信号输出切换」**（`Sources/SignalOutput.swift`）：
-  - 通过核显 I2C/DDC/CI 通道给显示器发指令切换物理输入源，不拔线、不用按显示器实体键；
-  - 独立配置 **核显输入**（默认 `0x11`）、**40HX DVI（J5 DVI-D）**（默认 `0x03`）、**40HX DP（J1）**（默认 `0x0F`），支持“记当前”自学习编号；**移除 HDMI 按钮**（本卡出厂只有 J1 DP 与 J5 DVI-D，无原生 HDMI 母座）；
-  - **安全试切**：试切到 DVI 或 DP 后默认 **30 秒自动切回核显**，倒计时**可自由输入（3–600 秒）**或选 `10/30/60/120s`；支持“保持（取消切回）”；
-  - 支持在 macOS 识别双屏后用 CoreGraphics 切换主桌面（菜单栏所在屏）。
-- 版本号已更新为 `0.15Beta`（`CFBundleShortVersionString = 0.15Beta`，`CFBundleVersion = 15`）。源码位于 [`Tools/40hxGen3/`](Tools/40hxGen3/)。
+### 26.2 界面与功能详细介绍
 
-### 25.5 下载与校验（EFI 与软件同 Release 发行）
-两者已一同发布到 GitHub Release **[`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)**：
+**（1）启动宣传首图页（每次启动仅初始显示一次）**
+- 每次启动软件时，在左侧栏右边的功能区域展示 CMP40HX Gen3 主题首图（完整 16:9 原图展示）与亮点文字（GSP 加载、三类计算适配、Gen3 x16 解锁）。
+- 页面下方内置醒目的 **「前往项目 GitHub」** 按钮，点击即在默认浏览器打开本仓库（`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`）。
+- **自动消失规则**：点击左侧边栏任意功能后，该宣传页立即消失，本次运行内不再出现；下次重新启动软件时再出现。
 
-| 资产 | 内容 | 下载链接 | SHA-256 |
-|---|---|---|---|
-| `CMP40HX-EFI-v3.55Beta.zip` | EFI 包：含 `40HXDISP.EFI`（实验视频解锁）+ `40HXUNLK.EFI`（原 Gen3 解锁）+ OC 配置示例与说明 + Bug 审计文档 | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/CMP40HX-EFI-v3.55Beta.zip) | `195de87aa1bedba985fb7b82218a40871f033f4b41748e6fe1b665a7401b14fc` |
-| `40hxGen3-v0.15Beta.dmg` | `40hxGen3` v0.15Beta 安装镜像（ad-hoc 签名，含源码说明） | [下载](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/40hxGen3-v0.15Beta.dmg) | `23a555f62fe41d86fb090d13a03b44c7c623da0de7d4f5dc11f54a4e6ca3141e` |
+**（2）管理 3D 设置 — 全局设置**
+- 按经典控制面板「功能 / 设置」双列表格呈现 **28 项设置**，点击任意行底部显示「**说明：**」「**典型的使用情形：**」，支持单项恢复默认、右上角「恢复默认设置」与底部 `应用 / 仅保存档案 / 放弃未写入更改`。
+- 每项左侧圆点如实标明生效通道（不展示假滑块）：
 
-- 仓库内 EFI 目录：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/)（含单独文件、SHA-256 与二次开发说明）。
-- **给二次修改者的资料**：我们对官方显示解锁 EFI 二进制与对应源码做了深度审计（PDISP/TMDS/Head 寄存器覆盖验证、AUX 状态掩码错误、J5 假阳性 Ready、GPIO HPD 路由错位、PLM 恢复放水、Above-4G/BAR 与 VT-d 跨机门槛等），已整理在 **[`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md)**，便于技术人员在此基础上修改完善。
+| 圆点 | 含义 | 对应设置与底层实现（已在 40HX 真机验证） |
+|---|---|---|
+| 🟢 绿点 | **驱动/硬件级生效** | 写入 `/Library/GPUBundles/nvmtl/nvrm610.conf` 用户块（或 RM 硬件命令），对之后新启动的进程生效：<br>• **最大帧速率** → `NVMTL_FPS_LIMIT`（驱动原生 Max Frame Rate；实测设 30 输出 29.99–30.00 FPS、设 60 输出 59.98 FPS、不限速 120.22 FPS，驱动日志输出 `frame-rate limit N fps`）<br>• **低延时模式** → `NVMTL_GSUB_INFLIGHT`（16/2/1）+ `NVMTL_COMMIT_AHEAD`（实测 `1` 时驱动日志回执 `at most 1 parts in flight`）<br>• **着色器缓存大小** → `NVMTL_SPVCACHE_OFF` / `NVMTL_SPVCACHE_MAX_MB`（含禁用/512MB/1GB/4GB/无限制）<br>• **线程优化** → `NVMTL_PIPELINE_THREADS` + `NVMTL_PRETRANSLATE_THREADS`<br>• **现行方法** → `NVMTL_PRESENT_INLINE`<br>• **电源管理模式** → RM `NV2080_CTRL_PERF_BOOST` 硬件升频保持（「最高性能优先」启动 `cmp40hx-power-helper` 守护，实测 BOOST 与 CLEAR 均返回 `status=0x0`；切回自适应自动释放） |
+| 🟠 橙点 | **预览实时生效 + 保存档案** | MSAA（1x–8x，40HX 实测支持 8x）、各向异性过滤（最高 16x）、三线性、纹理过滤质量、灰度纠正、透明度 AA、图像锐化等：macOS 无对应全局强制注入键，这些项直接实时改变下方预览页的 3D 画面并保存到设置档案 |
+| 🟡 暗金点 / ⚪ 灰点 | **仅档案记录 / 本机不支持** | 后台帧率（驱动限速按进程名匹配）、MFAA（NVMTL 无此算法）、FXAA 全局注入、环境光吸收、VR 选项等仅保存档案；CUDA 与 Windows GDI 项无本机后端，明确标灰禁用并写明原因，绝不冒称生效 |
 
-### 25.7 补充：GSP / GPU 初始化 / Metal 通用计算实测证据（2026-12-27 新增，已实现并附证据）
-- 在 `v3.55Beta` 的 **`CMP40HX Gen3 Unlock (EFI)`**（GSP 开启）下，经一次 `NVAccel` headless Metal 补丁与开机自动加载适配后，实测确认以下关键环节**已实现并验证通过**：
-  - **GSP 固件加载**：`nvrm-diag-stage=pass2-ok`、`nvrm-pm=running`（GSP-RM 启动与 RM pass2 完成）；
-  - **完整 GPU 初始化（计算栈/显存/PCIe 层面）**：PCIe **Gen3 x16**、8GB 显存识别、BAR 正常映射、4 个计算相关驱动 active、`NVAccel` 发布 `MetalPluginName`（**仅指计算栈完整初始化，视频输出仍为 0 头未实现**）；
-  - **Metal 通用计算**：官方测试 `1024/1024` 回读 PASS、扩展 **4,194,304 / 4,194,304** 元素位精确全量 PASS；12 秒持续 FMA 负载下 40HX RUSD 直测功耗 **44.22W → 峰值 148.91W**、核心频率 **1470 → 1935MHz**、GPU 利用率 **0% → 99%**、温度 **38.31 → 53.69°C**，附硬件遥测曲线图，证明真实在 40HX 硅片上计算。
-- **~~历史未通过项（Vulkan / OpenCL）已于 2026-12-27 稍晚补测通过~~**：首轮测试时 Vulkan 裸 SSBO 描述符 kernel 仅写偏移 0（`0/1024` 正确）、系统原生 OpenCL 枚举 NVIDIA 设备为 0；随后在同一系统**不重启**条件下查明根因并全部跑通，详见下方 **[§25.8](#section-25-8)**。
-- 完整证据报告、原始日志、曲线图、测试源码与可复现补丁见仓库 **[`Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md`](Docs/evidence/v3.55Beta-gsp-gpu-compute-20261227/README.md)**。以上实现同样**仅供技术人员二次完善或修改使用，不建议普通用户使用**。
+- **实测验证面板**：设置页底部自带三个探针按钮（测试当前面板未写入选择 / 测试已写入 `nvrm610.conf` 的配置 / 验证电源模式对频率功耗的影响），会在 40HX Metal 设备上跑真实呈现帧并抓取驱动自己输出的日志作为回执。
 
-<a id="section-25-8"></a>
-### 25.8 补测通过：Vulkan 与 OpenCL 在 40HX 上真实计算验证（2026-12-27，无需重启、GSP 开启、Gen3 x16）
+**（3）管理 3D 设置 — 程序设置（即开启 40HX 独立渲染）**
+- 顶部以绿色横幅明确标注 **「程序设置即开启 40HX 独立渲染」**：为每个指定程序建立独立的 40HX 渲染/计算参数档案。
+- **添加程序**：支持选择 `.app` 应用或命令行可执行文件，每项可「跟随全局」或单独覆盖，右侧显示当前全局值。
+- **程序专属生效通道**：
+  1. **最大帧速率按程序名生效**：NVMTL 驱动原生支持 `程序名=帧率,*=默认` 语法（已实测给探针配置 `程序名=25,*=0` 时实测恰为 **25.00 FPS**），点「应用程序配置到驱动」后正常启动该程序也会命中限速。
+  2. **带档案启动**：点「以此程序配置启动」会把合并后的全局+程序环境变量注入该进程（带 `NVMTL_PROCESS_ENV=1` 确保驱动读取），之后点「读取该程序的驱动日志回执」可核验驱动真实加载的参数。
+- **集成 40HX 全权渲染模块**：原工具箱「40 系跨 GPU 渲染」的全部能力已收纳进程序设置页底部：
+  - **40HX 专属渲染管线**：渲染场景 100% 在 40HX Metal 设备着色，输出至 `IOSurface` 再由核显上屏（附跨 GPU 像素一致性自检，实测误差为 0；支持独立大窗口与 1–5 档负载档位）。
+  - **指定程序负载实测**：把程序同步到实测列表后，可分别「常规启动」「带环境变量启动」，并实时读取 40HX 利用率与温度，客观核实该程序是否把负载交给 40HX（受 macOS SIP 与核显合成架构限制，闭源第三方 App 是否选择 40HX 由其自身/环境变量决定，面板不做虚假注入）。
 
-此前 §25.7 与旧证据文档记录的 **Vulkan 裸调用读回失败（0/1024）** 和 **OpenCL 无 NVIDIA 设备（0 设备）** 两项，已于 **2026-12-27 同一系统、不重启**（PCIe Gen3 x16 `LNKSTA=0x11030140`、GSP ON）全部实测通过，且均给出非 root RUSD 硬件遥测（功耗/频率/利用率）佐证：
+**（4）通过预览调整图像设置**
+- 左侧实时生成「**性能**」「**质量**」两张离屏缩略图；右侧大窗口预览强制指定 **40HX Metal 设备**渲染（非核显，左下角标注 `✓ 在 40HX GPU 上渲染` 和实时 FPS）。
+- 提供 `暂停 (P)` 按钮、三个单选（`由 3D 应用程序决定` / `使用“高级 3D 图像”设置`（带 `通过高级设置` 跳转按钮） / `使用我的优先选择` 的 `性能 ↔ 质量` 滑块）。
+- 拖滑块可直观看到画面在 1x–8x MSAA、AlphaToCoverage、各向异性/三线性/最近邻采样、Gamma 与锐度之间的变化；点「应用」可把当前预览画质同步回全局 3D 设置档案。
 
-| API | 测试项 | 实测结果 | 12 秒满载硬件遥测（RUSD 直读） |
-|---|---|---|---|
-| **Vulkan（NVK 1.4.363）** | 1024 项 `i*3+7`（纯 VRAM + DMA 回读） | **1024/1024 PASS**（`7 / 37 / 3076`） | — |
-| **Vulkan（NVK）** | 4,194,304（4M）项 `i*3+7` | **4,194,304/4,194,304 PASS** | — |
-| **Vulkan（NVK）** | 12 秒整数 LCG（每线程 2048 次，262,144 线程，32,096 次 dispatch） | **262,144/262,144 逐位 PASS**，吞吐 **1435.24 G-iter/s** | 均值 **114.52W** / 峰值 **145.72W**、核心峰值 **1950MHz**、利用率峰值 **99%**、温度峰值 **48.50°C** |
-| **OpenCL（CLVK 3.0 + clspv on NVK）** | 平台 `clvk`、设备 `NVIDIA CMP 40HX (NVK TU106-A)`；OpenCL C 源码现场编译 | **枚举与编译 PASS**（显存 8192MB、maxWG 1024） | — |
-| **OpenCL（CLVK）** | 1024 项与 4,194,304（4M）项 `i*3+7` | **1024/1024 与 4,194,304/4,194,304 全部 PASS** | — |
-| **OpenCL（CLVK）** | 12 秒整数 LCG（同公式，30,592 次 dispatch） | **262,144/262,144 逐位 PASS**，吞吐 **1367.73 G-iter/s**；样本哈希与 Vulkan **完全相同** | 均值 **111.87W** / 峰值 **143.12W**、核心峰值 **1935MHz**、利用率峰值 **98%**、温度峰值 **51.56°C** |
+**（5）实验性「显示与信号输出」（默认隐藏收纳在设置中）**
+- 该功能标注 **`实验性功能 · 非技术人员不要使用`**，**默认不出现在侧栏**。
+- 需要在 `右上角 设置 → 实验性功能` 打开开关后，才会浮现在侧栏（带橙色「实验性」徽标和页面顶部警示横幅）；关闭开关立即从侧栏收回。
+- 开启后功能：通过显示器 DDC/CI 通道切换物理输入源（核显默认 `0x11`、J5 DVI `0x03`、J1 DP `0x0F`，支持「记当前」自学习；已按硬件实况移除 HDMI 按钮），试切默认 **30 秒自动切回核显**（可自由输入 3–600 秒），支持 CoreGraphics 切换 macOS 主桌面。
 
-**原失败根因与解决方式（简述）**
-- **Vulkan**：`NAK_DEBUG=print` 导出中间 IR 显示，原测试的 `StorageBuffer` 描述符访问在 NAK 生成代码里丢失了数组字节偏移（`st.global [rZ+ur2..4]`，1024 个线程全写偏移 0，结果由最后写入的线程决定）。改用 **`PhysicalStorageBuffer`（Buffer Device Address / `vkGetBufferDeviceAddress`）** 物理地址寻址（与 NVMTL 内部的 `nvmtl_lower_buffer_addresses` 思路一致）后全部通过。SPIR-V 经 Khronos `spirv-val` 校验零错误。
-- **OpenCL**：macOS 原生 `OpenCL.framework` 的 GPU 枚举依赖 CGL/OpenGL 渲染器列表，而实测 CGL 列表只有 Intel UHD 630（`0x1000004c4`）与软件渲染器，无显示头的 40HX 不在其中。通过在本机构建标准 OpenCL-over-Vulkan 实现 **CLVK**（`kpet/clvk` 提交 `6f1494a`）+ Google **clspv**（提交 `bdd5e45`，配预编译 LLVM 23.1.7 与自编译完整 `libclc.bc`）并运行于 NVK，OpenCL C 源码经 `clCreateProgramWithSource` + `clBuildProgram` 编译后全量数值精确通过。
+**（6）保留的硬件控制与诊断分组（固定显示在侧栏）**
+- **`PCIe 链路` 分组（固定保留）**：`Gen2 → Gen3 切换`（实时读 LNKSTA/LCAP/GEN_INFO 并一键调速）与 `开机自动 Gen3`（安装/卸载 LaunchDaemon 自动调速守护）。
+- **`诊断与压力测试` 分组（固定保留）**：`带宽基准`（Gen1/Gen2/Gen3 H2D/D2H/D2D 对比）与 `烤机与稳定性`（满载烤机与稳定性报告）。
+- **`性能` 与系统工具**：`系统信息`（驱动/GSP 状态与 ESP 7 项体检修复）、`性能监控（RUSD）`（非 root 直读功耗/频率/利用率/显存）、`温度与风扇`（实时 RPM、温度保护、可拖拽自定义风扇曲线与守护看门狗）、`显卡主控 / 计算日志`。
 
-**边界说明（诚实标注）**：系统原生 Apple `OpenCL.framework` 的 `clGetPlatformIDs` 仍只列出 CPU + UHD 630；40HX 的 OpenCL 需加载 CLVK 构建出的 `OpenCL` 动态库调用。Vulkan 裸调用建议走物理地址（BDA）路径以规避当前 NVK 描述符偏移缺陷。
+**（7）右上角「设置」中心与多语言**
+- 窗口右上角常驻 **`设置`** 按钮（快捷键 `⌘,`），打开分类设置弹窗：
+  - **通用**：外观模式（跟随系统 / 浅色 / 深色）、侧栏底部实时链路/温度状态开关、硬件状态刷新间隔（1s / 2s / 5s）、登录 macOS 自动启动（`SMAppService` 系统登录项）、一键打开配置与日志目录、恢复面板界面默认偏好（不动驱动文件）。
+  - **语言**：内置 **简体中文 / English / 繁體中文**，一键即时切换侧栏、3D 设置项名称/下拉选项/说明与典型情形、预览页、宣传页及设置弹窗；底层驱动参数键值不受影响。
+  - **实验性功能**：「显示与信号输出」收纳开关与风险警告。
+  - **关于**：显示当前版本 **v1.0** 与硬件状态；点击「关于」会弹出**独立的关于弹窗**（也可点弹窗按钮重开），展示本应用图标、Windows 8.1.969.0 → macOS 功能对照表与开源免责说明。
+- **检查更新**：在设置「通用」与「关于」页均提供 **`检查更新`** 按钮，真实联网查询本仓库 GitHub Releases API 最新发布版本并显示版本号与日期，可一键在浏览器打开发布页（同时明确提示控制面板自身版本为 v1.0）。
 
-📄 **完整证据报告与下载（含日志、遥测 CSV/PNG 曲线、测试源码、SPIR-V 生成器、NAK IR 与复现脚本、SHA256SUMS）**：
-[`Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md`](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)
+### 26.3 实机运行截图
 
-### 25.6 署名
-- 实验显示解锁 EFI 二进制来自第三方开源项目 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) Release v3.2.0（MIT License，`40HXUNLK.EFI` 原文件，SHA-256 `f2fb02a6…`），其显示研究参考自 [cat3399/cmp40hx-display-unlock](https://github.com/cat3399/cmp40hx-display-unlock)。
+| 启动宣传首图页（默认简体中文） | 英文界面（三语即时切换） |
+|---|---|
+| ![启动宣传首图页](Docs/images/controlpanel-v1.0/01-welcome-splash.png) | ![英文界面](Docs/images/controlpanel-v1.0/04-english-ui.png) |
+
+| 程序设置（程序设置即开启 40HX 独立渲染 + 40HX 渲染管线） | 设置页版本 v1.0 与真实 GitHub 检查更新回显 |
+|---|---|
+| ![程序设置与40HX独立渲染](Docs/images/controlpanel-v1.0/02-program-40hx-render.png) | ![检查更新与版本](Docs/images/controlpanel-v1.0/03-settings-update-check.png) |
+
+### 26.4 已知边界（如实说明）
+- **视频输出（DP/DVI 点亮显示器）尚未完成**：目前显示输出仍由主板核显负责；`显示与信号输出` 只是给已连接显示器发送 DDC/CI 输入源切换指令。
+- **OpenCL 的调用方式**：40HX 的 OpenCL 通过 CLVK（OpenCL-over-Vulkan）实现并已在 40HX 上实测通过；应用需链接或加载适配后的 CLVK `libOpenCL` 动态库（macOS 自带默认 OpenCL 入口只按 CGL 渲染器列表枚举 GPU，不含无头 40HX）。
+- **品牌与许可**：本项目为独立技术研究项目，与 NVIDIA Corporation 无隶属关系；不包含、不分发 Windows 控制面板二进制或 NVIDIA 商标图标；软件图标为本项目原创素材，命名沿用 `CMP40HX` / `40hxGen3` 体系。
 
 ---
 
 ## English
 
-> **⚠️ v3.55Beta & 40hxGen3 v0.15Beta (for developers/technicians only — NOT recommended for general users):** Adds experimental **video output unlock** (`40HXDISP.EFI --experimental-display`), which is **currently unfinished** and may not drive DP/DVI outputs. **Turning off GSP disables Metal** on macOS because 40HX Metal 3D acceleration depends on GSP. **If you do not want to run video output unlock, choose `CMP40HX Gen3 Unlock (EFI)` at the OpenCore boot menu.** Both the EFI and `40hxGen3 v0.15Beta` (adds DDC/CI DVI/DP signal-source switching, HDMI removed, 30s user-configurable auto-revert timer) are published together in Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta) for further modification/research by technical users. Full details in [Chapter 25](#release-v3-55beta) and [EFI display audit](Docs/40HX-DISPLAY-EFI-AUDIT.md). **Update 2026-12-27: Metal, Vulkan and OpenCL compute all verified PASS on 40HX without reboot (see [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md); Vulkan via BDA physical pointers, OpenCL via CLVK+clspv on NVK).** 
+> **✅ Compute backends adapted and verified: Metal, Vulkan (NVK) and OpenCL (via CLVK) all run and pass on CMP 40HX** (with GSP enabled, using EFI `CMP40HX Gen3 Unlock (EFI)`).
+> - **Metal (NVMTL)**: native Metal device enumeration and compute (1024 and 4M bitwise PASS, plus Metal 3D rendering).
+> - **Vulkan (NVK)**: NVK Vulkan driver compute via `PhysicalStorageBuffer` (Buffer Device Address) pointers — 1024, 4M and 12s LCG stress bitwise PASS (peak 145.72W, 1950MHz, 99% util).
+> - **OpenCL (via CLVK)**: OpenCL-over-Vulkan using **CLVK + clspv** on NVK exposes an `NVIDIA CMP 40HX` OpenCL device and compiles OpenCL C source (1024, 4M and 12s LCG all PASS). Link or `dlopen` the CLVK-built **`libOpenCL`** dylib to call it (macOS's stock CGL-based OpenCL discovery only enumerates display-bound renderers).
+> - Evidence (logs, RUSD power/clock/utilization charts, sources, repro): [Compute Adaptation Evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md).
 
-
-> **🏆 Official release EFI v3.0 (2026-12-25 20:24): L6 Metal/Vulkan compute unlocked — L1–L7 all PASS** — Metal enumerates 2 devices: `Intel(R) UHD Graphics 630` + **`NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`** (`command-queue-OK`); real Metal compute **1024/1024 readback PASS**. Built with AuxKC aux kexts (`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`, source-built 3.1) + NullMoth 3.1 `GPUBundles` + `boot-args` `nvaccel=1 nvfb=1`. → [v3.0 notes](EFI-v3.0-METAL-VERIFIED-README.md) · [tree](EFI-v3.0-METAL-VERIFIED) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [checksums](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [full journey](Docs/research/17-L6-METAL-JOURNEY.md)
->
-> **🧭 Phase 1 closed / Phase 2 roadmap** — phase 1 wraps up as-is (L1–L7 PASS); next: attempt **PCIe Gen2/Gen3 link-rate unlock** and evaluate **DP output limits** → [ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md)
->
-> **📦 Previous release EFI v2.0 (2026-12-25 16:42): RM gate & GSP resolved** — real RM gate `NV_OK`, GSP-RM `pass2-ok`, `NVRMDisplay`, 8 GB VRAM, no panic. → [v2.0 notes](EFI-v2.0-RM-GSP-VERIFIED-README.md)
->
-> **✅ Earlier baseline (2026-12-23): [EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** — in-house `NVRM 0.1.0` + probe `0.4.3` loaded, `GPU_ALIVE` / `PMC_ALIVE` measured; **BUG-P630-001 (iGPU acceleration) FIXED** (`-igfxvesa` removed).
+- **Latest GUI: [CMP40HX Control Panel v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)** (`CMP40HX-ControlPanel-1.0.dmg` + `.sha256`) — native SwiftUI control panel with global/program 3D settings, 40HX dedicated rendering, 3D quality preview, hardware monitoring, Simplified Chinese / English / Traditional Chinese UI switcher and GitHub update check. Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · Full Chinese feature guide: [§26](#controlpanel-v1).
+- **Recommended stable EFI: v3.5** — cold boot → choose `CMP40HX Gen3 Unlock (EFI)` in OpenCore → in macOS run root PCIe speed to Gen3. [Notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [Gen3 report](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md).
+- **Older versions (brief)**:
+  - `EFI v3.0` — first Metal compute release ([notes](EFI-v3.0-METAL-VERIFIED-README.md) · [journey](Docs/research/17-L6-METAL-JOURNEY.md)).
+  - `EFI v2.0` — RM gate `NV_OK` and GSP-RM bring-up ([notes](EFI-v2.0-RM-GSP-VERIFIED-README.md)).
+  - `toolbox-v0.1` — original `40hxGen3` GUI ([Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)).
+  - `v3.55Beta` — experimental video-output beta (video output unfinished, technicians only; for compute use the standard `CMP40HX Gen3 Unlock (EFI)` entry on EFI v3.5, where Metal/Vulkan/OpenCL compute all pass) ([Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)).
+- Full [Bug audit](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · [Hardware](HARDWARE.md) · Tools & logs in [`Tools/`](Tools/README.md) and [`Logs/`](Logs/).
 
 ### PCIe Gen2 / Gen3 x16 unlock — EFI v3.5 (2026-12-26)
 
@@ -878,7 +729,7 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
 - **Mechanism**: (1) EFI fuse-shadow unlock (`OPT_DISABLE_GEN3_SPEED` / `OPT_PCIE_BOOT_GEN23_DISABLE` / `OPT_PCIE_BOOT_GEN3_DISABLE` → 0, Gen3 XVE/XP_PL/XP3G strategies, `LnkCtl2.TLS=3`, PLM gate closed; `FUSEWDATA=0`, nothing written to OTP); (2) NVRM writes the RM registry from `boot-args nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` (`RMPcieLinkSpeed` bits[1:0] = Gen2 permission, bits[3:2] = Gen3 permission); (3) root `SET_PCIE_SPEED(2→3)` over the NVAccel/NVRM user-client ESC bridge.
 - **Two fixes**: OpenCore `Misc->Tools` entry must have **`RealPath=true`** — with `RealPath=false`, OC 1.0.8 hands the tool a DevicePath-only dummy storage handle and `40HXUNLK` exits with `LOG_FAILED` before touching the GPU; NullMoth NVRM's `os_strtoul` was a return-0 weak stub, so `RMPcieLinkSpeed=0x5` was parsed as 0 → RM clamped capability to Gen2 (`SET_PCIE_SPEED(3)` → `0x56`). Implemented a real `os_strtoul` (patch `0006`), rebuilt and ad-hoc signed NVRM → SHA-256 `2dca2511…`.
 - **Evidence**: [report + evidence index](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) (`L0000004.LOG`, `gen3-root-run.txt`, `metal-compute-and-link.txt`, `build-and-verify.txt`) · **Release**: [EFI v3.5 notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [EFI-v3.5-GEN2-GEN3-VERIFIED.zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [checksums](Checksums/CMP40HX-v3.5-20261226-files.sha256) · **Tools**: [Tools/README.md](Tools/README.md) (`CMP40HX-gen3-pcie-tool`, `CMP40HX-install-gen3-efi.command`, patch `0006`).
-- **Pros / cons**: (+) real 2.5 → 8.0 GT/s link, Gen2 x16 intermediate also works, Metal compute verified at Gen3, no vBIOS flash and no OTP write (volatile, reboot reverts), reversible via `gen1/gen2/gen3`. (−) volatile: every cold boot needs the EFI picker entry + a root speed request (no boot automation yet); root required for `SET_PCIE_SPEED` (`0x1b` otherwise); `system_profiler`/`ioreg` still show the cached 2.5 GT/s snapshot; depends on third-party `40HXUNLK.EFI` (SHA `43fd2722…`) and a self-built signed NVRM; no bandwidth benchmark / Vulkan-OpenCL-at-Gen3 / sleep testing; measured on one platform; research use at your own risk. The GUI tools are **not** uploaded in this repository/release.
+- **Pros / cons**: (+) real 2.5 → 8.0 GT/s link, Gen2 x16 intermediate also works, Metal compute verified at Gen3, no vBIOS flash and no OTP write (volatile, reboot reverts), reversible via `gen1/gen2/gen3`. (−) volatile: every cold boot needs the EFI picker entry + a root speed request (no boot automation yet); root required for `SET_PCIE_SPEED` (`0x1b` otherwise); `system_profiler`/`ioreg` still show the cached 2.5 GT/s snapshot; depends on third-party `40HXUNLK.EFI` (SHA `43fd2722…`) and a self-built signed NVRM; sleep behavior untested (Metal/Vulkan/OpenCL compute at Gen3 subsequently verified PASS); measured on one platform; research use at your own risk. The GUI tools are **not** uploaded in this repository/release.
 - **Credits**: [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker) v3.1.5 — `40HXUNLK.EFI`, the 4-gate fuse-shadow method, `RMPcieLinkSpeed` semantics and RM wire decoding; [NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver) @ `87e524ab` — NVRM base; NVIDIA open-gpu-kernel-modules 620.70.06 — RM source reference; [Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 1.0.8 and kext ecosystem. Many thanks to all upstream authors.
 
 ### Tools, scripts and experiment logs
@@ -887,13 +738,9 @@ Every script executed during this research, plus the from-scratch IOKit probe ke
 
 You are welcome to learn from, reuse and improve any of it under the non-commercial terms of the [LICENSE](LICENSE) (ideas and methods may be referenced freely); if you republish or build on it, please credit this repository (https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI) and note "based on the CMP 40HX EFI project" (and "modified" if changed). Commercial use and commercial promotion/endorsement references require the author's prior written permission.
 
-### CMP 40HX Toolbox (macOS GUI, v0.1)
+### CMP 40HX Toolbox (macOS GUI, v0.1 — earlier toolbox)
 
-`40hxGen3` — a native SwiftUI + C-helper GUI for CMP 40HX on this EFI v3.5 stack: one-click Gen2→Gen3 switching, auto-Gen3 LaunchDaemon, Metal bandwidth benchmark, 7-item ESP/environment check & repair, live GPU temperature & fan RPM/PWM with custom draggable fan curves (root daemon with temperature guard, lease watchdog and auto-restore), cross-GPU Metal rendering (40HX renders to `IOSurface`, Intel iGPU presents), program launcher with 40HX load verification, profile slots P1–P5, 6-channel telemetry charts, CSV logging, permission-free PNG report snapshots, a desktop overlay HUD with global Carbon hotkeys, and a 3-scenario GPU burn/stress test with PASS/FAIL reports.
-
-- **DMG download**: [`40hxGen3-v0.1.dmg` from Release `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) (ad-hoc signed: right-click → Open on first launch). App name: **40hxGen3** (`40hxGen3.app`) (`com.cmp40hx.gen3switch`).
-- **Source & build**: [`Tools/40hxGen3/`](Tools/40hxGen3/) — run `bash build.sh` (Command Line Tools only).
-- **Full Chinese guide (features, tutorial, ABI internals, bug post-mortems)**: see [§24](#toolbox-v0-1). Locked firmware features (clock offsets, voltage, power-limit writes, forced P-state) were verified non-functional on CMP 40HX GSP and intentionally removed from the UI.
+`40hxGen3` v0.1 is the earlier SwiftUI toolbox covering Gen2→Gen3 switching, auto-Gen3, bandwidth, ESP checkup, fan curves, cross-GPU rendering, telemetry/HUD and stress test. DMG in Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) (`40hxGen3-v0.1.dmg`, ad-hoc signed — right-click Open); source in [`Tools/40hxGen3/`](Tools/40hxGen3/). **For the latest 3D-settings and independent-render features, use [CMP40HX Control Panel v1.0](#controlpanel-v1).** Full original guide archived in [Docs/40hxGen3-v0.1-完整说明存档.md](Docs/40hxGen3-v0.1-完整说明存档.md).
 
 ### Introduction
 
@@ -974,7 +821,7 @@ This is a “platform-specific template”, not a ready-to-boot EFI. Skipping an
 1. Authored against Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II (before EFI v1.1-beta: E-2124G + Z370-F); evaluate other platforms item by item.
 2. Re-verify the injection path on your own hardware.
 3. No NVIDIA driver is bundled; NullMoth is a separate third-party project (PolyForm Noncommercial license — evaluate yourself).
-4. OpenCL is listed in the NullMoth feature scope but is unverified on the CMP 40HX; actual support depends on driver init results.
+4. Metal, Vulkan (NVK via BDA physical pointers) and OpenCL (via CLVK + clspv on NVK) compute are all adapted and verified PASS. For OpenCL, link or load the CLVK-built libOpenCL library.
 5. The package contains no identity data by design.
 
 ### Live Machine Status (updated 2026-12-25 20:24, measured on the author's machine)
@@ -1004,7 +851,7 @@ Verified working: Coffee Lake-S + Xeon + iGPU display + CMP 40HX PCI enumeration
 2. Onboard audio not adapted (no audio patch component).
 3. USB uses a generic mapping, not a board-specific one.
 4. ~~NullMoth's four components are blocked by the system `invalid codeful` signing policy since 11-28; RM / GSP remain NOT TESTED~~ — **Fully resolved**: fresh ID `com.cmp40hx.nvrm7` + exact 620.70.06 GSP firmware via OC injection passed the real RM gate and GSP-RM (L4/L5); source-built 3.1 aux kexts in AuxKC + 3.1 `GPUBundles` unlocked L6 — **Metal enumeration + compute PASS** (§23.8 in the Chinese section).
-5. ~~Vulkan / OpenCL compute not separately verified~~ **Verified PASS on 2026-12-27** (Vulkan via physical-address BDA: 1024, 4M and 12s LCG all bitwise exact; OpenCL via CLVK+clspv on NVK: 40HX enumerated and same suites all PASS — see [evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)). Onboard audio, custom USB mapping and sleep remain NOT TESTED. PCIe is currently Gen1 (2.5 GT/s); Gen2/Gen3 and DP limits are Phase 2 ([ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)).
+5. Metal / Vulkan / OpenCL compute are all adapted and verified PASS (see top evidence). Only onboard audio, custom USB port mapping and sleep remain untested (NOT TESTED); PCIe Gen2/Gen3 x16 is unlocked via EFI v3.5.
 
 Full records in the Bug Records section below.
 
@@ -1050,7 +897,7 @@ Full records in the Bug Records section below.
 | 6 | Matching research: fallback gate admits 1F0B; no identity edits | whitelist lacks CMP but NVIDIA official table includes it |
 | 7 | Subsystem ID resolved: 1043:8804 (Windows PnP + nvidia-smi + macOS IORegistry, triple-source); historical value 0x8B04 marked as an error record | resolved (2026-11-01) |
 | 8 | Headless compute on the roadmap | upstream headlessCheck confirmed; prerequisite = Intel IOFramebuffer present |
-| 9 | OpenCL: included in the upstream feature scope, unverified on the CMP 40HX — status NOT TESTED | corrected per upstream README (2026-11-01) |
+| 9 | OpenCL compute adapted via CLVK (OpenCL-over-Vulkan) + clspv on NVK | verified PASS on 2026-12-27 |
 | 10 | Memory/Wi-Fi left blank | no measurement evidence; guessing forbidden |
 
 ### Privacy Cleaning Details
@@ -1074,9 +921,9 @@ Full records in the Bug Records section below.
 | BUG-EFI-010 | med | USB generic mapping | baseline not customized | on-machine port capture | OPEN |
 | BUG-P630-001 | high | iGPU acceleration not working (~20 FPS / 14 MB VRAM) | **EFI-layer config**: `boot-args` contains `-igfxvesa` forcing VESA (NOT a CMP 40HX driver/RM issue) | Removed on the live EFI 2026-11-01 (FIX-6); L4 re-verified 2026-12-23: Metal 3 / 1536 MB / 2560×1440@60 | **FIXED (EFI layer)** |
 | BUG-CMP-001 | info | 1F0B not in extraction table | extraction excludes CMP SKUs | none needed (fallback admits) | WONTFIX |
-| BUG-CMP-002 | high | headless compute untested | driver not installed | staged plan | NOT TESTED |
+| BUG-CMP-002 | high | headless compute bring-up | driver not installed | Metal 1024/1024; Vulkan (BDA) and OpenCL (CLVK) bitwise PASS | **FIXED (all three)** |
 | BUG-CMP-004 | low | two historical Subsystem values (8B04/8804) | record inconsistency | resolved to 0x8804 by dual-side measurement | — | RESOLVED |
-| BUG-CMP-005 | med | OpenCL support unverified (listed in upstream scope) | device init not completed | stage B4 validation | — | NOT TESTED |
+| BUG-CMP-005 | med | OpenCL device discovery entry | stock OpenCL enumerates CGL renderers only | adapted via CLVK + clspv on NVK; full checks PASS | **FIXED (via CLVK)** |
 
 ### References
 
@@ -1179,38 +1026,25 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 ## 繁體中文（中国台湾省）
 
-> **⚠️ v3.55Beta 與 40hxGen3 v0.15Beta（僅供技術人員二次完善或修改，不建議一般使用者使用）**：新增**視訊輸出解鎖**（實驗性 `40HXDISP.EFI`），**目前尚未完成**，不保證點亮 DP/DVI；**因為關閉 GSP 無法啟用 Metal**（macOS 下 40HX 的 Metal 加速依賴 GSP）。**若不想跑視訊輸出，開機時在 OpenCore 選單選擇 `CMP40HX Gen3 Unlock (EFI)`**。EFI 與軟體（新增 DDC/CI DVI/DP 輸入源切換、移除 HDMI、預設 30 秒可自訂自動切回倒數）已同步發布於 Release [v3.55Beta](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)，詳見[第二十五章](#release-v3-55beta)與[顯示 EFI 稽核文件](Docs/40HX-DISPLAY-EFI-AUDIT.md)。**2026-12-27 補充：Metal、Vulkan 與 OpenCL 運算已在 40HX 上免重啟實測全過（見 [證據報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)；Vulkan 走 BDA 物理指標，OpenCL 經 CLVK+clspv on NVK）。**
-
-
 > Taiwan Province of China
 
-> **🏆 正式版 EFI v3.0（2026-12-25 20:24）：L6 Metal／Vulkan 運算打通，L1–L7 全 PASS** —— Metal 列舉 2 裝置：`Intel(R) UHD Graphics 630` + **`NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`**（`command-queue-OK`）；真實 Metal compute **1024/1024 回讀 PASS**。由 AuxKC 三件套（`com.cmp40hx.{NVAccel,NVRMFB,NVRMAGDC}`，原始碼版 3.1）+ NullMoth 3.1 `GPUBundles` + `boot-args` `nvaccel=1 nvfb=1` 組成。→ [v3.0 說明](EFI-v3.0-METAL-VERIFIED-README.md) · [完整樹](EFI-v3.0-METAL-VERIFIED) · [zip](EFI-v3.0-METAL-VERIFIED.zip) · [校驗清單](Checksums/CMP40HX-v3.0-20261225-files.sha256) · [全部曲折與思路](Docs/research/17-L6-METAL-JOURNEY.md)
->
-> **🧭 第一階段收官／第二階段企劃** —— 第一階段按現狀收尾（L1–L7 PASS）；下一步嘗試 **PCIe Gen2/Gen3 鏈路速率解鎖** 並評估 **DP 輸出限制** → [ROADMAP-PHASE2.md](Docs/ROADMAP-PHASE2.md)
->
-> **📦 歷史正式版 EFI v2.0（2026-12-25 16:42）：RM 門檻與 GSP 正式解完** —— 真實 RM 門禁 `NV_OK`、GSP-RM `pass2-ok`、`NVRMDisplay`、8 GB VRAM、無 panic。→ [v2.0 說明](EFI-v2.0-RM-GSP-VERIFIED-README.md)
->
-> **✅ 先前基線（2026-12-23）：[EFI-v1.2-LOCAL-VERIFIED-README.md](EFI-v1.2-LOCAL-VERIFIED-README.md)** —— 自研 `NVRM 0.1.0` + 探針 `0.4.3` 已載入，實測 `GPU_ALIVE`／`PMC_ALIVE`；**BUG-P630-001（內顯加速）已修復**（移除 `-igfxvesa`）。
+> **✅ 運算後端已適配：Metal、Vulkan（NVK）、OpenCL（CLVK）皆已在 CMP 40HX 上適配並實測通過**（開啟 GSP、使用 EFI `CMP40HX Gen3 Unlock (EFI)` 環境）。
+> - **Metal（NVMTL）**：原生 Metal 裝置列舉與運算（1024 與 4M 全量 PASS）及 3D 渲染。
+> - **Vulkan（NVK）**：NVK 驅動搭配 `PhysicalStorageBuffer`（BDA 物理位址）尋址，1024 / 4M / 12 秒 LCG 逐位精確 PASS。
+> - **OpenCL（CLVK）**：透過 OpenCL-over-Vulkan 方案 **CLVK + clspv**（運行於 NVK 上）提供 40HX OpenCL 裝置與 OpenCL C 編譯執行；應用程式連結或載入 CLVK 編譯出的 `libOpenCL` 動態庫即可呼叫（1024 / 4M / 12 秒 LCG 全過）。
+> - 完整證據：[運算適配驗證報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)。
+
+- **最新圖形控制台：[CMP40HX 控制面板 v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（DMG：`CMP40HX-ControlPanel-1.0.dmg`）——原生 SwiftUI 控制台，含完整 3D 設定、40HX 獨立渲染、畫質預覽、硬體監控、簡/繁/英三語切換與檢查更新。原始碼：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · 詳細說明：[§26（簡體）](#controlpanel-v1)。
+- **穩定 EFI 推薦 v3.5**：冷啟動在 OpenCore 選 `CMP40HX Gen3 Unlock (EFI)`，進系統後以 root 調至 Gen3 x16（[v3.5 說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md)）。
+- **歷史版本簡介**：`v3.0`（首個 Metal 計算版，[說明](EFI-v3.0-METAL-VERIFIED-README.md)）· `v2.0`（RM/GSP 初通版，[說明](EFI-v2.0-RM-GSP-VERIFIED-README.md)）· `toolbox-v0.1`（早期工具箱，[Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)）· `v3.55Beta`（實驗視訊輸出 beta，未完成、僅供技術人員；日常算力請選 v3.5 的 `CMP40HX Gen3 Unlock (EFI)`）。
 
 ### PCIe Gen2／Gen3 x16 解鎖與 EFI v3.5（2026-12-26）
 
 **PASS。** 冷啟動 → OpenCore 選擇器選 `CMP40HX Gen3 Unlock (EFI)`（Cyridd/cmpunlocker v3.1.5 FULL EFI，易失熔絲 shadow 解鎖、不寫 OTP）→ macOS 內以 **root** 下發 `SET_PCIE_SPEED(2)`（到 **Gen2 x16**，`LNKSTA=0x11020140`）再 `(3)` → **Gen3 x16（8.0 GT/s，`LNKSTA=0x11030140`、`LCAP=0x00454d03`、`genInfo=0x00022000`）**；Gen3 下 Metal compute **PASS（1024/1024）**；閒置後保持 Gen3。兩處關鍵修復：OC 工具條目 `RealPath=true`（否則 `LOG_FAILED`）、NVRM `os_strtoul` 真實實作（`2dca2511…`）。原理、證據、利弊、思路與實作、借用項目與致謝詳見 [EFI v3.5 說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) 與 [實測報告](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)。感謝 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker)、[NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver)、[Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 與各上游作者。
 
-### CMP 40HX 多功能工具箱（macOS 圖形介面，v0.1）
+### CMP 40HX 多功能工具箱（macOS 圖形介面，v0.1 — 早期工具箱）
 
-內建於單一 macOS SwiftUI 應用（Bundle ID `com.cmp40hx.gen3switch`，版本 **v0.1**）：
-- **Gen2/Gen3 鏈路切換與實時讀回**：`LNKSTA / LCAP / GEN_INFO` 實時讀取、2→3 調速、開機自動 Gen3 LaunchDaemon、Metal 頻寬基準、7 項 ESP/驅動環境體檢與一鍵修復。
-- **溫度與風扇控制**：即時核心溫度、轉速 RPM、PWM/level；手動轉速與可拖曳多點風扇曲線（線性/階梯插值）。透過一次性管理員授權啟動 root 風扇守護，之後調速免密碼；內建溫度上限保護、租約看門狗與退出自動恢復預設曲線。
-- **即時遙測與記錄**：RUSD 共享記憶體直讀核心/顯存頻率、功耗、利用率、P-State 與降頻原因；多通道歷史曲線、CSV 記錄、免螢幕錄製權限的 PNG 快照報告、桌面置頂懸浮監控窗。
-- **跨 GPU 渲染、烤機與快捷鍵**：40HX 渲染至 `IOSurface` 由核顯取樣上屏（像素自檢誤差為 0）；3 場景 GPU 滿載烤機與 PASS/FAIL 報告；Carbon 全域熱鍵（`⌃⌥⌘H` 懸浮窗、`⌃⌥⌘1–5` 配置檔、`⌃⌥⌘B` 烤機、`⌃⌥⌘L` CSV、`⌃⌥⌘S` 快照）。
-- 經實測被 GSP 韌體鎖死的超頻/電壓/功耗牆寫入功能已自介面移除，不提供假滑塊。所有圖形與文字均為通用命名，不含第三方工具品牌。
-
-下載與安裝：
-1. 至 [Release `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) 下載 **`40hxGen3-v0.1.dmg`**，掛載後將 `40hxGen3.app` 拖入 Applications。
-2. 首次開啟若提示無法驗證開發者，請右鍵點擊應用選擇「打開」（ad-hoc 簽名未經 Apple 公證）。
-3. 使用前提：EFI v3.5 + 修復版 NVRM；每次完全冷啟動仍需先在 OpenCore 選擇 `CMP40HX Gen3 Unlock (EFI)`。
-
-完整原始碼：[`Tools/40hxGen3/`](Tools/40hxGen3/)（`bash build.sh` 即可建置，只需 Command Line Tools）。詳細功能教學、ABI 實作原理與 Bug 踩坑復盤見簡體中文 [§24](#toolbox-v0-1)。
+早期 `40hxGen3` v0.1 提供 Gen2/Gen3 切換、開機自動 Gen3、頻寬基準、環境體檢、風扇曲線、跨 GPU 渲染、遙測懸浮窗與烤機。下載：Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)（`40hxGen3-v0.1.dmg`，首次右鍵「打開」）；原始碼：[`Tools/40hxGen3/`](Tools/40hxGen3/)。**需要完整 3D 設定與 40HX 獨立渲染請使用最新 [CMP40HX 控制面板 v1.0](#controlpanel-v1)。**
 
 ### 專案簡介
 
@@ -1321,7 +1155,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 1. 本包以「作者機器（Coffee Lake-S + Xeon E-2174G + PRIME Z370M-PLUS II；EFI v1.1-beta 之前為 E-2124G + Z370-F）」為參照；其他平台逐項評估，不可照搬。
 2. `model` 注入路徑必須按你自己的 IORegistry 複核。
 3. 本包**不提供** NVIDIA 驅動；NullMoth 為獨立第三方專案，其授權（PolyForm Noncommercial）與系統要求自行評估。
-4. OpenCL 在 NullMoth 功能範圍內，但 CMP 40HX 上尚未實測；支援程度取決於驅動初始化結果。
+4. Metal / Vulkan（NVK，走 BDA 物理位址）/ OpenCL（CLVK）運算皆已適配並實測通過；OpenCL 應用請連結或載入 CLVK 的 libOpenCL 函式庫。
 5. 公開版不含任何序號類身分資料——這是隱私移除的結果，不是疏漏。
 
 ### 實機狀態速覽（2026-12-25 20:24 更新，作者機器實測）
@@ -1351,7 +1185,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 2. 板載音效未適配（缺音效補丁元件）。
 3. USB 為通用映射，未做板級埠定制。
 4. ~~驅動層（NullMoth）全部 NOT TESTED~~ —— **已全部打通**：全新 ID `com.cmp40hx.nvrm7` + 620.70.06 同版本 GSP 韌體經 OC 注入完成真實 RM 門禁與 GSP-RM（L4／L5 PASS）；原始碼版 3.1 三件套經 AuxKC + 3.1 `GPUBundles` 打通 L6，**Metal 列舉 + compute 實測 PASS**（簡中 §23.8）。
-5. ~~Vulkan／OpenCL 運算尚未單獨實測~~ **2026-12-27 已實測全部 PASS**（Vulkan 物理位址 BDA 1024/1024、4M、12s LCG 全過；OpenCL 經 CLVK+clspv 列舉到 40HX 並全量通過，見 [證據報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)）；板載音效、USB 定制、睡眠仍 NOT TESTED；PCIe 目前 Gen1（2.5 GT/s），Gen2/Gen3 與 DP 限制列為第二階段（[ROADMAP-PHASE2](Docs/ROADMAP-PHASE2.md)）。
+5. **Metal / Vulkan / OpenCL 運算均已適配實測 PASS**（見頂部證據連結）；尚未驗證的僅為板載音效、USB 連接埠定制與睡眠（NOT TESTED），PCIe 可經 EFI v3.5 解鎖至 Gen2/Gen3 x16。
 
 完整記錄見下文「Bug 記錄」。
 
@@ -1397,7 +1231,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | 6 | 匹配研究：回退門檻放行，不改任何身分 | 白名單不含 CMP 但回退 ≥0x1E00 接受；NVIDIA 官方表含 1F0B |
 | 7 | Subsystem ID 已定案：1043:8804（Windows PnP + nvidia-smi + macOS IORegistry 三源一致）；歷史值 0x8B04 標記為錯誤記錄，不再沿用 | 已定案（2026-11-01） |
 | 8 | 無頭運算寫入路線圖 | 上游 headlessCheck 原始碼確認；前置 = Intel IOFramebuffer 存在 |
-| 9 | OpenCL：上游功能範圍包含，CMP 40HX 未實測——狀態 NOT TESTED | 依據上游 README 修正（2026-11-01） |
+| 9 | OpenCL 運算經 CLVK（OpenCL-over-Vulkan）+ clspv on NVK 適配 | 2026-12-27 全量運算實測 PASS |
 | 10 | 記憶體／Wi-Fi 不填寫 | 無實測證據，禁止猜測 |
 
 ### 隱私清理明細
@@ -1423,9 +1257,9 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 | BUG-EFI-010 | 中 | USB 為通用映射 | 基線未定制 | 實機採集出映射 | OPEN |
 | BUG-P630-001 | 高 | 內顯加速未生效（桌面約 20FPS／14MB VRAM） | **EFI 層設定**：`boot-args` 含 `-igfxvesa` 強制 VESA（非 CMP 40HX 驅動／RM 問題） | 2026-11-01 在用 EFI 移除 `-igfxvesa`（FIX-6）；2026-12-23 L4 複驗 Metal 3／1536MB／2560×1440@60 | **FIXED（EFI 層）** |
 | BUG-CMP-001 | 資訊 | 1F0B 不在提取表 | 提取口徑排除 CMP | 無需修復（回退放行） | WONTFIX |
-| BUG-CMP-002 | 高 | 無頭運算未實測 | 驅動未安裝 | 階段計畫 | NOT TESTED |
+| BUG-CMP-002 | 高 | 無頭運算鏈路打通 | 早期驅動未安裝 | Metal / Vulkan（BDA）/ OpenCL（CLVK）全量 PASS | **FIXED** |
 | BUG-CMP-004 | 低 | Subsystem 兩種歷史值（8B04/8804） | 記錄不一致 | 雙側實測定案 0x8804 | — | RESOLVED |
-| BUG-CMP-005 | 中 | OpenCL 支援未驗證（上游功能範圍包含） | 裝置初始化未完成 | 階段 B4 驗證 | — | NOT TESTED |
+| BUG-CMP-005 | 中 | OpenCL 裝置發現入口 | 系統預設 OpenCL 走 CGL 渲染器列表 | 採用 CLVK+clspv on NVK 適配，全量 PASS | **FIXED (via CLVK)** |
 
 ### 參考資料
 

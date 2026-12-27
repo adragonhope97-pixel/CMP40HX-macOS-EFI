@@ -1,0 +1,444 @@
+// AppSettings.swift — CMP40HX 控制面板全局设置（右上角「设置」弹窗）与多语言支持
+// 支持：简体中文 / English / 繁體中文（即时切换，所有页面读取同一 AppSettings 实例）
+// 其他设置：外观模式、启动默认页、侧栏状态栏与刷新间隔、开机自动启动(SMAppService)、侧栏分组显隐、恢复面板默认设置。
+
+import Foundation
+import AppKit
+import ServiceManagement
+
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case zhHans = "zh-Hans"
+    case en = "en"
+    case zhHant = "zh-Hant"
+
+    var id: String { rawValue }
+    var nativeName: String {
+        switch self {
+        case .zhHans: return "简体中文"
+        case .en: return "English"
+        case .zhHant: return "繁體中文"
+        }
+    }
+}
+
+final class AppSettings: ObservableObject {
+    static let shared = AppSettings()
+    private let ud = UserDefaults.standard
+
+    @Published var language: AppLanguage { didSet { ud.set(language.rawValue, forKey: "cp.language") } }
+    @Published var appearance: String { didSet { ud.set(appearance, forKey: "cp.appearance") } } // system / light / dark
+    @Published var experimentalSignal: Bool { didSet { ud.set(experimentalSignal, forKey: "cp.experimentalSignal") } }
+    @Published var startupCategory: String { didSet { ud.set(startupCategory, forKey: "cp.startupCategory") } }
+    @Published var refreshSeconds: Double { didSet { ud.set(refreshSeconds, forKey: "cp.refreshSeconds") } }
+    @Published var showSidebarFooterStatus: Bool { didSet { ud.set(showSidebarFooterStatus, forKey: "cp.showSidebarFooterStatus") } }
+    @Published var showPerformanceGroup: Bool { didSet { ud.set(showPerformanceGroup, forKey: "cp.showPerformanceGroup") } }
+    @Published var showPCIeGroup: Bool { didSet { ud.set(showPCIeGroup, forKey: "cp.showPCIeGroup") } }
+    @Published var showDiagGroup: Bool { didSet { ud.set(showDiagGroup, forKey: "cp.showDiagGroup") } }
+    @Published var launchAtLogin: Bool { didSet { applyLaunchAtLogin(launchAtLogin) } }
+    @Published var settingsStatusNote = ""
+
+    private var suppressLoginApply = false
+
+    init() {
+        let langRaw = ud.string(forKey: "cp.language") ?? AppLanguage.zhHans.rawValue
+        language = AppLanguage(rawValue: langRaw) ?? .zhHans
+        appearance = ud.string(forKey: "cp.appearance") ?? "system"
+        experimentalSignal = ud.bool(forKey: "cp.experimentalSignal") // 默认 false：实验性信号切换不进侧栏
+        startupCategory = ud.string(forKey: "cp.startupCategory") ?? "manage3D"
+        let r = ud.double(forKey: "cp.refreshSeconds")
+        refreshSeconds = r > 0 ? r : 1.0
+        showSidebarFooterStatus = ud.object(forKey: "cp.showSidebarFooterStatus") as? Bool ?? true
+        showPerformanceGroup = true
+        showPCIeGroup = true
+        showDiagGroup = true
+        suppressLoginApply = true
+        launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        suppressLoginApply = false
+    }
+
+    var colorScheme: ColorSchemeKind {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return .system
+        }
+    }
+
+    enum ColorSchemeKind { case system, light, dark }
+
+    private func applyLaunchAtLogin(_ enable: Bool) {
+        if suppressLoginApply { return }
+        do {
+            if enable {
+                if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+            } else {
+                if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            }
+            settingsStatusNote = enable ? t("loginEnabledNote") : t("loginDisabledNote")
+        } catch {
+            suppressLoginApply = true
+            launchAtLogin = !enable
+            suppressLoginApply = false
+            settingsStatusNote = String(format: t("loginFailFmt"), error.localizedDescription)
+        }
+    }
+
+    func resetPanelDefaults() {
+        experimentalSignal = false
+        appearance = "system"
+        startupCategory = "manage3D"
+        refreshSeconds = 1.0
+        showSidebarFooterStatus = true
+        showPerformanceGroup = true
+        showPCIeGroup = true
+        showDiagGroup = true
+        settingsStatusNote = t("resetDoneNote")
+    }
+
+    func t(_ key: String) -> String { L10n.ui(key, language) }
+}
+
+// MARK: - 多语言字符串表
+
+enum L10n {
+    static func ui(_ key: String, _ lang: AppLanguage) -> String {
+        guard let e = strings[key] else { return key }
+        switch lang {
+        case .zhHans: return e.0
+        case .en: return e.1
+        case .zhHant: return e.2
+        }
+    }
+
+    // value 三元组：(简体, English, 繁體)
+    private static let strings: [String: (String, String, String)] = [
+        "appTitle": ("CMP40HX 控制面板", "CMP40HX Control Panel", "CMP40HX 控制台"),
+        "appSub": ("macOS 原生 · 对应 Windows 8.1.969.0", "Native macOS · parallels Windows 8.1.969.0", "macOS 原生 · 對應 Windows 8.1.969.0"),
+        "settings": ("设置", "Settings", "設定"),
+        "done": ("完成", "Done", "完成"),
+        "close": ("关闭", "Close", "關閉"),
+        "openAboutWindow": ("在弹窗中打开关于与功能对照", "Open About & Mapping Popup", "在彈窗中開啟關於與功能對照"),
+        "aboutWindowTitle": ("关于 CMP40HX 控制面板", "About CMP40HX Control Panel", "關於 CMP40HX 控制台"),
+
+        // Settings dialog tabs
+        "stGeneral": ("通用", "General", "一般"),
+        "stLanguage": ("语言", "Language", "語言"),
+        "stExperimental": ("实验性功能", "Experimental", "實驗性功能"),
+        "stAbout": ("关于", "About", "關於"),
+
+        // General settings
+        "appearance": ("外观模式", "Appearance", "外觀模式"),
+        "appSystem": ("跟随系统", "System", "跟隨系統"),
+        "appLight": ("浅色", "Light", "淺色"),
+        "appDark": ("深色", "Dark", "深色"),
+        "startupPage": ("启动默认页", "Default startup page", "啟動預設頁"),
+        "footerStatus": ("侧栏底部显示实时链路/温度状态", "Show live PCIe & temperature in sidebar footer", "側邊欄底部顯示即時鏈路/溫度狀態"),
+        "refreshInterval": ("硬件状态刷新间隔", "Hardware status refresh interval", "硬體狀態刷新間隔"),
+        "refresh1s": ("1 秒（实时）", "1 second (real-time)", "1 秒（即時）"),
+        "refresh2s": ("2 秒", "2 seconds", "2 秒"),
+        "refresh5s": ("5 秒（省电）", "5 seconds (low power)", "5 秒（省電）"),
+        "launchAtLogin": ("登录 macOS 后自动启动控制面板", "Launch control panel automatically at login", "登入 macOS 後自動啟動控制台"),
+        "loginEnabledNote": ("已注册到 macOS 登录项（SMAppService）。", "Registered with macOS login items (SMAppService).", "已註冊到 macOS 登入項目（SMAppService）。"),
+        "loginDisabledNote": ("已取消登录自动启动。", "Login auto-start disabled.", "已取消登入自動啟動。"),
+        "loginFailFmt": ("登录项设置失败：%@", "Failed to update login item: %@", "登入項目設定失敗：%@"),
+        "sidebarGroups": ("侧栏分组显隐（精简工作台）", "Sidebar section visibility (declutter sidebar)", "側邊欄分組顯隱（精簡工作台）"),
+        "showPerfGroup": ("显示「性能」分组", "Show Performance section", "顯示「效能」分組"),
+        "showPCIeGroup": ("显示「PCIe 链路」分组", "Show PCIe Link section", "顯示「PCIe 鏈路」分組"),
+        "showDiagGroup": ("显示「诊断与压力测试」分组", "Show Diagnostics & Stress section", "顯示「診斷與壓力測試」分組"),
+        "openSupportDir": ("打开面板配置与驱动日志目录", "Open profile & driver log folder", "開啟面板設定與驅動日誌目錄"),
+        "resetPanel": ("恢复面板显示与设置默认值（不动驱动）", "Reset panel UI preferences (driver files untouched)", "還原面板顯示與設定預設值（不更動驅動）"),
+        "resetDoneNote": ("已恢复面板界面偏好默认值（3D 驱动档案未改动）。", "Panel UI preferences reset (3D driver profiles untouched).", "已還原面板介面偏好預設值（3D 驅動檔案未更動）。"),
+
+        // Language tab
+        "langTitle": ("界面语言", "Interface Language", "介面語言"),
+        "langDesc": ("切换后侧边栏、3D 设置、程序设置、预览页与设置弹窗立即改用所选语言。程序标识与已保存的 3D 参数值保持不变，不影响驱动映射。", "Sidebar, 3D settings, Program Settings, Preview and this dialog switch immediately. Stored 3D profile values and driver mappings are unchanged.", "切換後側邊欄、3D 設定、程式設定、預覽頁與設定彈窗立即改用所選語言。已儲存的 3D 參數值與驅動映射不受影響。"),
+
+        // Experimental tab
+        "expSignalTitle": ("显示与信号输出（DDC/CI 输入源切换）", "Display & Signal Output (DDC/CI input switching)", "顯示與信號輸出（DDC/CI 輸入源切換）"),
+        "expBadge": ("实验性", "Experimental", "實驗性"),
+        "expWarnShort": ("实验性功能 · 非技术人员不要使用", "EXPERIMENTAL · Not for non-technical users", "實驗性功能 · 非技術人員請勿使用"),
+        "expWarnDetail": ("此功能通过 DDC/CI 直接向显示器发送输入源切换指令（核显 / J5 DVI / J1 DP）。当 40HX 没有正常视频信号输出时切到其通道，可能导致显示器黑屏、无信号或误切换其他输入源；虽然有默认 30 秒自动切回核显保护，仍仅供具备排障能力的技术人员测试。默认关闭且不在侧栏显示；开启后才会浮现在左侧边栏。", "Sends DDC/CI input-source commands directly to the monitor (iGPU / J5 DVI / J1 DP). Switching to an output with no valid video signal may blank the screen or select the wrong input. A 30s auto-revert guard exists, but this is for technicians only. Off by default and hidden from the sidebar; enabling adds it to the sidebar.", "此功能透過 DDC/CI 直接向顯示器發送輸入源切換指令（核顯 / J5 DVI / J1 DP）。切到無正常訊號的通道可能導致黑屏或誤切其他輸入源；雖有預設 30 秒自動切回核顯保護，仍僅供具備排障能力的技術人員測試。預設關閉且不進側邊欄；開啟後才會浮現在左側側邊欄。"),
+        "expEnableSwitch": ("在侧栏显示「显示与信号输出」入口", "Show Display & Signal Output entry in sidebar", "在側邊欄顯示「顯示與信號輸出」入口"),
+        "expOtherNote": ("其他实验性模块（如 40HX 跨 GPU 渲染管线）已收纳到「管理 3D 设置 › 程序设置」中，标注「程序设置即开启 40HX 独立渲染」。", "Other experimental modules (40HX dedicated render pipeline) now live under Manage 3D Settings › Program Settings.", "其他實驗性模組（40HX 跨 GPU 渲染管線）已收納至「管理 3D 設定 › 程式設定」中。"),
+
+        // About tab / dialog
+        "aboutVersion": ("版本", "Version", "版本"),
+        "aboutHardware": ("当前 40HX 状态", "CMP 40HX Status", "目前 40HX 狀態"),
+        "aboutBtnInTab": ("点击「关于」选项后弹出独立窗口展示应用信息、与 Windows 8.1.969.0 的功能拆解对照与开源/免责声明。若窗口被关闭，可点击下方按钮重新弹出。", "Click About in the left list to pop up a standalone window showing app info, Windows 8.1.969.0 feature mapping and disclaimers. Use the button below to bring it back.", "點擊左側「關於」選項會彈出獨立視窗顯示應用資訊、與 Windows 8.1.969.0 的功能拆解對照與免責聲明。若視窗被關閉，可點下方按鈕重新彈出。"),
+        "whyNotRecompile": ("为什么不能把 Windows 控制面板直接重编译到 macOS", "Why the Windows NVIDIA Control Panel Cannot Be Recompiled for macOS", "為什麼不能把 Windows 控制台直接重編譯到 macOS"),
+        "whyBody": ("参考包为 Microsoft Store x64 MSIX（NVIDIACorp.NVIDIAControlPanel 8.1.969.0）。其中只有 PE 二进制（nvcplui.exe 14.1MB、nvcpluir.dll 11.0MB、nvImage.dll、NvGpuUtilization.exe）与 AppxManifest/resources.pri，没有 C++/C#/XAML 源码。它依赖 WinRT/MFC、DXGI SetDisplayConfigOutputPath、NVAPI 与 Windows 内核显卡驱动，macOS 无对应接口，因此不可重编译或直接运行。本面板以原生 SwiftUI + IOKit/RUSD/RM 重新实现同类能力。", "The reference package is a Microsoft Store x64 MSIX (NVIDIACorp.NVIDIAControlPanel 8.1.969.0). It contains only compiled PE binaries (nvcplui.exe, nvcpluir.dll, nvImage.dll, NvGpuUtilization.exe) and resources — no source code. It depends on WinRT/MFC, DXGI SetDisplayConfigOutputPath, NVAPI and Windows kernel drivers, none of which exist on macOS. This app re-implements equivalent capabilities natively with SwiftUI + IOKit/RUSD/RM.", "參考包為 Microsoft Store x64 MSIX（NVIDIACorp.NVIDIAControlPanel 8.1.969.0）。其中只有 PE 二進位與資源檔，沒有原始碼，且依賴 WinRT/MFC、DXGI、NVAPI 與 Windows 核心驅動，macOS 無對應介面，無法重編譯或直接執行。本控制台以原生 SwiftUI + IOKit/RUSD/RM 重新實作同類能力。"),
+        "mappingTitle": ("Windows 版功能 → macOS 原生实现对照", "Windows Control Panel → macOS Native Mapping", "Windows 版功能 → macOS 原生實作對照"),
+        "disclaimer": ("本应用为技术研究用途的原生 macOS 实现，与 NVIDIA Corporation 无隶属或背书关系，不包含、不分发任何 Windows 二进制或 NVIDIA 商标图标；命名与 Bundle ID 沿用 40hxGen3 体系以规避冲突。硬件数据均由本机 IOKit / RUSD / RM 实时读取。", "Independent macOS research project; not affiliated with or endorsed by NVIDIA Corporation. Contains and distributes no Windows binaries or NVIDIA trademark icons. Hardware metrics are read live via IOKit / RUSD / RM.", "本應用為技術研究用途的原生 macOS 實作，與 NVIDIA Corporation 無隸屬或背書關係，不包含或分發任何 Windows 二進位或 NVIDIA 商標圖示。硬體數據均由本機 IOKit / RUSD / RM 即時讀取。"),
+
+        // 3D pages chrome
+        "manage3DTitle": ("管理 3D 设置", "Manage 3D Settings", "管理 3D 設定"),
+        "previewPageTitle": ("通过预览调整图像设置", "Adjust Image Settings with Preview", "透過預覽調整影像設定"),
+        "restoreDefaults": ("恢复默认设置", "Restore Defaults", "恢復預設設定"),
+        "manageIntro": ("您可以更改全局 3D 设置，并建立特定程序的覆盖值。macOS 上各参数的实际生效通道见每项说明。", "Change global 3D settings and create per-program overrides. Actual macOS driver channels are noted per item.", "您可以更改全域 3D 設定，並建立特定程式的覆寫值。macOS 上各參數的實際生效通道見每項說明。"),
+        "subGlobal": ("全局设置", "Global Settings", "全域設定"),
+        "subProgram": ("程序设置", "Program Settings", "程式設定"),
+        "dirtyHint": ("有未写入驱动的更改", "Unapplied changes to driver", "有未寫入驅動的更改"),
+        "useFollowing": ("我要使用以下 3D 设置：", "I would like to use the following 3D settings:", "我要使用以下 3D 設定："),
+        "apply": ("应用", "Apply", "套用"),
+        "applyOnlyProfile": ("仅保存档案", "Save Profile Only", "僅儲存設定檔"),
+        "discardChanges": ("放弃未写入更改", "Discard Unapplied", "放棄未寫入更改"),
+        "applyFootnote": ("「应用」弹一次管理员密码框，写 nvrm610.conf 与电源模式；不影响正在运行的进程。", "Apply prompts once for admin password to write nvrm610.conf & power mode. Running processes unaffected.", "「套用」會彈一次管理員密碼框寫入 nvrm610.conf 與電源模式；不影響正在執行的處理程序。"),
+        "tableLabel": ("设置(S):", "Settings(S):", "設定(S):"),
+        "colFeature": ("功能", "Feature", "功能"),
+        "colSetting": ("设置", "Setting", "設定"),
+        "legendGreen": ("驱动全局生效", "Driver global", "驅動全域生效"),
+        "legendOrange": ("预览实时/档案", "Preview/profile", "預覽即時/檔案"),
+        "legendGold": ("仅档案保留", "Profile only", "僅檔案保留"),
+        "legendGray": ("本机不支持", "Unsupported", "本機不支援"),
+        "followGlobal": ("跟随全局", "Use global setting", "跟隨全域"),
+        "globalPrefix": ("全局: ", "Global: ", "全域: "),
+        "descLabel": ("说明：", "Description:", "說明："),
+        "scenLabel": ("典型的使用情形：", "Typical use cases:", "典型的使用情形："),
+
+        // Program independent render banner
+        "progIndepTitle": ("程序设置即开启 40HX 独立渲染", "Program Settings = Enable 40HX Dedicated Rendering", "程式設定即開啟 40HX 獨立渲染"),
+        "progIndepBody": ("为指定程序配置独立的 40HX 渲染/计算档案并直接下发到 40HX 运行：上方按程序覆盖驱动参数（帧率上限可写入 nvrm610.conf 按程序名匹配），下方集成原「40 系跨 GPU 渲染」的 40HX 专属渲染管线、跨 GPU 像素自检与目标程序 40HX 负载实测。", "Configure a dedicated 40HX render/compute profile for a specific app and run it on the 40HX: per-program driver overrides above (FPS limit can be written per-process-name into nvrm610.conf), and the full 40HX render pipeline, cross-GPU pixel self-test and per-app 40HX load verification integrated below.", "為指定程式配置獨立的 40HX 渲染/計算檔案並直接下發到 40HX 運行：上方按程式覆寫驅動參數（幀率上限可寫入 nvrm610.conf 按程式名匹配），下方整合原「40 系跨 GPU 渲染」的 40HX 專屬渲染管線、跨 GPU 像素自檢與目標程式 40HX 負載實測。"),
+        "selectProg": ("选择程序：", "Select a program:", "選擇程式："),
+        "noProg": ("（尚未添加程序）", "(No programs added)", "（尚未新增程式）"),
+        "addProg": ("添加程序…", "Add Program…", "新增程式…"),
+        "removeProg": ("移除", "Remove", "移除"),
+        "execNameLabel": ("执行名（驱动 getprogname 匹配名）：", "Executable name (matched by driver getprogname): ", "執行名（驅動 getprogname 匹配名）："),
+        "pathLabel": ("路径：", " Path: ", "路徑："),
+        "progHowTitle": ("程序档案生效方式说明", "How per-program profiles take effect", "程式檔案生效方式說明"),
+        "applyProgConf": ("应用程序配置到驱动（写入程序帧率项）", "Apply Program Profile to Driver (FPS entry)", "套用程式設定到驅動（寫入程式幀率項）"),
+        "launchWithProfile": ("以此程序配置启动（开启 40HX 独立渲染）", "Launch with This Profile (40HX Dedicated)", "以此程式設定啟動（開啟 40HX 獨立渲染）"),
+        "readReceipt": ("读取该程序的驱动日志回执", "Read Program Driver Log Receipt", "讀取該程式的驅動日誌回執"),
+        "syncTo40List": ("同步该程序到下方 40HX 负载实测", "Add Program to 40HX Load Test Below", "同步該程式到下方 40HX 負載實測"),
+        "emptyProgHint": ("尚未添加程序。点击「添加程序…」选择 .app 应用或命令行可执行文件；添加后即可在此开启 40HX 独立渲染档案与负载实测。", "No program added yet. Click Add Program to pick a .app or executable, then enable its 40HX dedicated render profile and load test here.", "尚未新增程式。點擊「新增程式…」選擇 .app 或可執行檔；新增後即可在此開啟 40HX 獨立渲染檔案與負載實測。"),
+        "verifyTitle": ("实测验证与驱动回执", "Live Verification & Driver Receipts", "實測驗證與驅動回執"),
+        "clear": ("清空", "Clear", "清空"),
+        "verifyIdleHint": ("点击「实测」按钮：内置探针会在 40HX Metal 设备上连续呈现 40 帧测真实帧率，并抓取驱动写出的日志（frame-rate limit / G-SUB 在途深度 / nvrm610.conf 读取记录）作为回执。", "Click a Verify button: the built-in probe presents 40 frames on the 40HX Metal device, measures real FPS and captures driver log receipts.", "點擊「實測」按鈕：內建探針會在 40HX Metal 裝置上連續呈現 40 幀測真實幀率，並抓取驅動寫出的日誌作為回執。"),
+        "verifyBtn1": ("实测当前面板设置（探针，无需先写入）", "Test Current Panel Settings (Probe)", "實測目前面板設定（探針，無需先寫入）"),
+        "verifyBtn2": ("实测已写入驱动的配置（读 nvrm610.conf）", "Test Written Driver Config (nvrm610.conf)", "實測已寫入驅動的設定（讀 nvrm610.conf）"),
+        "verifyBtn3": ("验证电源模式对频率/功耗的影响", "Verify Power Mode Clock/Power Impact", "驗證電源模式對頻率/功耗的影響"),
+
+        // Preview page
+        "previewIntro": ("预览图像与渲染设置的变化，作为 Metal / Vulkan / OpenCL 硬件加速应用的参考。（40HX 显示头为 0，桌面应用自身画质仍以应用内设置为准。）", "Preview changes to image and rendering settings as a reference for Metal / Vulkan / OpenCL apps. (40HX has 0 display heads; other apps follow their own settings.)", "預覽影像與渲染設定的變化，作為 Metal / Vulkan / OpenCL 硬體加速應用的參考。（40HX 顯示頭為 0，其他應用自身畫質仍以應用內設定為準。）"),
+        "perfThumb": ("性能:", "Performance:", "效能:"),
+        "qualThumb": ("质量:", "Quality:", "品質:"),
+        "refreshThumbs": ("刷新缩略图", "Refresh Thumbnails", "刷新縮圖"),
+        "previewLabel": ("预览：", "Preview:", "預覽："),
+        "renderingOn40": ("✓ 在 40HX GPU 上渲染", "✓ Rendering on 40HX GPU", "✓ 在 40HX GPU 上渲染"),
+        "pause": ("暂停 (P)", "Pause (P)", "暫停 (P)"),
+        "resume": ("继续 (P)", "Resume (P)", "繼續 (P)"),
+        "whatDoINeed": ("我需要的是什么？", "What do I need?", "我需要的是什麼？"),
+        "sliderHelp": ("向“性能”一端移动滑块以增加帧速率，但画面质量会出现下降。\n向“质量”一端移动滑块以改善图像质量，但可能会降低性能。", "Move the slider toward Performance to increase frame rate at the cost of image quality.\nMove toward Quality to improve image quality at the cost of performance.", "向「效能」一端移動滑桿以增加幀速率，但畫面品質會下降。\n向「品質」一端移動滑桿以改善影像品質，但可能降低效能。"),
+        "radioApp": ("由 3D 应用程序决定", "Let the 3D application decide", "由 3D 應用程式決定"),
+        "radioAdv": ("使用“高级 3D 图像”设置", "Use the advanced 3D image settings", "使用「進階 3D 影像」設定"),
+        "viaAdvanced": ("通过高级设置", "Advanced settings", "透過進階設定"),
+        "radioPref": ("使用我的优先选择，侧重于(M)：", "Use my preference emphasizing:", "使用我的偏好選擇，側重於(M)："),
+        "perf": ("性能", "Performance", "效能"),
+        "quality": ("质量", "Quality", "品質"),
+        "prefPerf": ("偏性能", "Perf-leaning", "偏效能"),
+        "balanced": ("平衡", "Balanced", "平衡"),
+        "prefQual": ("偏质量", "Quality-leaning", "偏品質"),
+        "writeDriverAdmin": ("写入驱动配置（管理员）", "Write to Driver (Admin)", "寫入驅動設定（管理員）"),
+
+        // FanRenderTabs 40HX render panel
+        "r40PipelineTitle": ("40HX 专属渲染管线（已在本机验证像素通路）", "40HX Dedicated Render Pipeline (pixel path verified)", "40HX 專屬渲染管線（已在本機驗證像素通路）"),
+        "r40Stop": ("停止渲染预览", "Stop Render Preview", "停止渲染預覽"),
+        "r40Start": ("启动 40HX 渲染预览", "Start 40HX Render Preview", "啟動 40HX 渲染預覽"),
+        "r40BigWin": ("打开独立大窗口", "Open Standalone Window", "開啟獨立大視窗"),
+        "r40SelfTest": ("跨 GPU 像素自检", "Cross-GPU Pixel Self-Test", "跨 GPU 像素自檢"),
+        "r40Placeholder": ("点击「启动 40HX 渲染预览」观看实时霓虹隧道（100% 由 40HX 着色器渲染）", "Click Start 40HX Render Preview to view the neon tunnel (100% shaded on 40HX)", "點擊「啟動 40HX 渲染預覽」觀看即時霓虹隧道（100% 由 40HX 著色器渲染）"),
+        "r40Stress": ("负载强度档位：", "Load stress level: ", "負載強度檔位："),
+        "r40AppsTitle": ("添加指定程序（启动并实测其 40HX 负载）", "Specific Programs (launch and measure 40HX load)", "新增指定程式（啟動並實測其 40HX 負載）"),
+        "r40NoApp": ("尚未添加程序。点击「添加程序…」选择一个 .app 或可执行文件。", "No programs yet. Click Add Program to pick a .app or executable.", "尚未新增程式。點擊「新增程式…」選擇一個 .app 或可執行檔。"),
+        "launchNormal": ("常规启动", "Normal Launch", "常規啟動"),
+        "launchEnv": ("带环境变量启动", "Launch with Env", "帶環境變數啟動"),
+        "terminate": ("终止", "Terminate", "終止"),
+        "envLabel": ("环境变量", "Env vars", "環境變數"),
+
+        // misc sidebar/status
+        "linkNotReady": ("链路未就绪", "Link not ready", "鏈路未就緒"),
+        "driverReady": ("NVAccel 已就绪", "NVAccel ready", "NVAccel 已就緒"),
+        "driverChecking": ("驱动检测中…", "Checking driver…", "驅動檢測中…"),
+        "expPageWarnBody": ("当前页面为实验性 DDC/CI 信号源切换。非技术人员请立即在右上角「设置 → 实验性功能」中关闭此入口；试切请保持默认自动切回秒数，出现黑屏勿强制断电，等待自动切回核显。", "This page performs experimental DDC/CI input switching. Non-technical users should turn this entry off under Settings → Experimental (top-right). Keep auto-revert timer enabled and wait for revert if the screen goes black.", "目前頁面為實驗性 DDC/CI 信號源切換。非技術人員請立即在右上角「設定 → 實驗性功能」中關閉此入口；試切請保持自動切回秒數，出現黑屏勿強制斷電，等待自動切回核顯。"),
+
+        // 启动宣传首图页
+        "welcomeCrumbTitle": ("CMP40HX Gen3 · 宣传展示", "CMP40HX Gen3 · Showcase", "CMP40HX Gen3 · 宣傳展示"),
+        "welcomeCrumbSub": ("本页仅在每次启动软件时初始显示，点击左侧任意功能即进入功能页", "Shown only on launch. Click any sidebar feature to begin.", "本頁僅在每次啟動時初始顯示，點擊左側任意功能即進入"),
+        "welcomeTitle": ("CMP40HX Gen3 — Unlock the Potential", "CMP40HX Gen3 — Unlock the Potential", "CMP40HX Gen3 — Unlock the Potential"),
+        "welcomeTagline": ("CMP 40HX 专业计算卡 PCIe Gen2→Gen3 全速解锁与 macOS 全能算力平台", "Unlock PCIe Gen2 → Gen3 bandwidth and full macOS compute potential on CMP 40HX.", "CMP 40HX 專業計算卡 PCIe Gen2→Gen3 全速解鎖與 macOS 全能算力平台"),
+        "welcomeHighlights": ("GSP 固件加载与 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 通用计算实测通过  ✅   ·   PCIe Gen3 x16 解锁  ✅", "GSP & GPU init ✅  ·  Metal / Vulkan / OpenCL verified ✅  ·  PCIe Gen3 x16 ✅", "GSP 載入與 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 實測通過  ✅   ·   PCIe Gen3 x16 解鎖  ✅"),
+        "welcomeOpenGitHub": ("前往项目 GitHub（欢迎 Star / 贡献代码）", "Open Project on GitHub (Star / Contribute)", "前往專案 GitHub（歡迎 Star / 貢獻程式碼）"),
+        "welcomeHint": ("提示：本宣传页每次启动仅显示一次，点击左侧任意功能后不再出现。", "This splash page appears once per launch and closes when you pick a feature.", "提示：本宣傳頁每次啟動僅顯示一次，點擊左側任意功能後不再出現。"),
+
+        // 版本与检查更新
+        "currentVersion": ("当前版本", "Current Version", "目前版本"),
+        "checkUpdate": ("检查更新", "Check for Updates", "檢查更新"),
+        "updateChecking": ("正在连接 GitHub 查询项目最新 Release…", "Querying GitHub for latest release…", "正在連線 GitHub 查詢最新 Release…"),
+        "updateRepoNote": ("注：GitHub Releases 对应 EFI/工具箱发布版本；控制面板当前版本为 v1.0。", "Note: repo releases track EFI/toolbox releases; this control panel is v1.0.", "註：GitHub Releases 對應 EFI/工具箱版本；控制面板目前版本為 v1.0。"),
+        "openReleasesPage": ("在浏览器中打开发布页", "Open Releases in Browser", "在瀏覽器開啟發布頁"),
+    ]
+
+    // 分类 title 本地化
+    static func catTitle(_ raw: String, _ lang: AppLanguage) -> String {
+        switch raw {
+        case "imagePreview": return ui("previewPageTitle", lang)
+        case "manage3D": return ui("manage3DTitle", lang)
+        case "system": return ["系统信息", "System Information", "系統資訊"][langIdx(lang)]
+        case "display": return ["显示与信号输出", "Display & Signal", "顯示與信號輸出"][langIdx(lang)]
+        case "performance": return ["性能监控（RUSD）", "Performance Monitor (RUSD)", "效能監控（RUSD）"][langIdx(lang)]
+        case "thermal": return ["温度与风扇", "Temperature & Fans", "溫度與風扇"][langIdx(lang)]
+        case "pcie": return ["Gen2 → Gen3 切换", "Gen2 → Gen3 Switch", "Gen2 → Gen3 切換"][langIdx(lang)]
+        case "autoGen3": return ["开机自动 Gen3", "Auto Gen3 at Boot", "開機自動 Gen3"][langIdx(lang)]
+        case "compute": return ["显卡主控 / 计算日志", "GPU Control / Compute Logs", "顯卡主控 / 計算日誌"][langIdx(lang)]
+        case "benchmark": return ["带宽基准", "PCIe Bandwidth Benchmark", "頻寬基準"][langIdx(lang)]
+        case "burn": return ["烤机与稳定性", "GPU Stress & Stability", "烤機與穩定性"][langIdx(lang)]
+        default: return raw
+        }
+    }
+
+    static func catSub(_ raw: String, _ lang: AppLanguage) -> String {
+        if lang == .zhHans {
+            switch raw {
+            case "imagePreview": return "性能 / 质量缩略预览 + 在 40HX 上实时渲染的 3D 预览 + 优先选择滑块"
+            case "manage3D": return "全局设置 / 程序设置：双列 3D 参数表，程序设置即开启 40HX 独立渲染"
+            case "system": return "驱动/GSP 状态、ESP 环境体检与一键修复"
+            case "display": return "实验性 · 非技术人员不要使用：核显 / J5 DVI / J1 DP 输入源切换"
+            case "performance": return "非 root 直读 40HX RUSD：功耗、核心频率、利用率、显存、PCIe"
+            case "thermal": return "温度、风扇 RPM、自定义温控/风扇曲线与守护状态"
+            case "pcie": return "实时 LCAP / LNKSTA / GEN_INFO 与 SET_PCIE_SPEED(2→3)"
+            case "autoGen3": return "安装/卸载开机自动下发 Gen3 的 LaunchDaemon"
+            case "compute": return "NVRM/RM 控制、计算后端状态与实时日志"
+            case "benchmark": return "Gen1 / Gen2 / Gen3 实时链路带宽对比"
+            case "burn": return "GPU 满载烤机与遥测曲线"
+            default: return ""
+            }
+        }
+        let en: [String: String] = [
+            "imagePreview": "Performance/quality thumbnails + live 3D preview on 40HX + preference slider",
+            "manage3D": "Global / Program settings; Program Settings enables 40HX dedicated rendering",
+            "system": "Driver/GSP status, ESP environment checkup and repair",
+            "display": "Experimental — technicians only: iGPU / J5 DVI / J1 DP input switching",
+            "performance": "Rootless RUSD metrics: power, core clock, utilization, VRAM, PCIe",
+            "thermal": "Temperature, fan RPM, custom fan curves and daemon status",
+            "pcie": "Live LCAP / LNKSTA / GEN_INFO and SET_PCIE_SPEED(2→3)",
+            "autoGen3": "Install/uninstall LaunchDaemon for automatic Gen3 after boot",
+            "compute": "NVRM/RM control, compute backend status and live logs",
+            "benchmark": "Gen1 / Gen2 / Gen3 live link bandwidth comparison",
+            "burn": "GPU full-load stress test and telemetry curves",
+        ]
+        let tc: [String: String] = [
+            "imagePreview": "效能/品質縮圖 + 40HX 即時 3D 預覽 + 偏好滑桿",
+            "manage3D": "全域 / 程式設定；程式設定即開啟 40HX 獨立渲染",
+            "system": "驅動/GSP 狀態、ESP 環境體檢與一鍵修復",
+            "display": "實驗性 · 非技術人員不要使用：核顯 / J5 DVI / J1 DP 輸入源切換",
+            "performance": "免 root 直讀 40HX RUSD：功耗、核心頻率、利用率、顯存、PCIe",
+            "thermal": "溫度、風扇 RPM、自訂風扇曲線與守護狀態",
+            "pcie": "即時 LCAP / LNKSTA / GEN_INFO 與 SET_PCIE_SPEED(2→3)",
+            "autoGen3": "安裝/解除安裝開機自動下發 Gen3 的 LaunchDaemon",
+            "compute": "NVRM/RM 控制、計算後端狀態與即時日誌",
+            "benchmark": "Gen1 / Gen2 / Gen3 即時鏈路頻寬比較",
+            "burn": "GPU 滿載烤機與遙測曲線",
+        ]
+        return (lang == .en ? en : tc)[raw] ?? ""
+    }
+
+    static func sectionTitle(_ rawKey: String, _ lang: AppLanguage) -> String {
+        if lang == .zhHans { return rawKey }
+        let en: [String: String] = ["3D 设置": "3D Settings", "系统": "System", "显示": "Display", "性能": "Performance", "PCIe 链路": "PCIe Link", "3D / 计算设置": "GPU / Compute", "诊断与压力测试": "Diagnostics & Stress"]
+        let tc: [String: String] = ["3D 设置": "3D 設定", "系统": "系統", "显示": "顯示", "性能": "效能", "PCIe 链路": "PCIe 鏈路", "3D / 计算设置": "GPU / 計算", "诊断与压力测试": "診斷與壓力測試"]
+        return (lang == .en ? en : tc)[rawKey] ?? rawKey
+    }
+
+    static func langIdx(_ l: AppLanguage) -> Int { l == .zhHans ? 0 : (l == .en ? 1 : 2) }
+
+    // 28 项设置名称（仅显示翻译，不改选项存储值）
+    static func specTitle(_ id: String, fallback: String, _ lang: AppLanguage) -> String {
+        if lang == .zhHans { return fallback }
+        let en: [String: String] = [
+            "sharpen": "Image Sharpening", "cudaGpus": "CUDA - GPUs", "cudaFallback": "CUDA - Sysmem Fallback Policy",
+            "openglGdi": "OpenGL GDI Compatibility", "openglGpu": "OpenGL Rendering GPU", "presentMethod": "Vulkan/OpenGL Present Method",
+            "tripleBuffer": "Triple Buffering", "lowLatency": "Low Latency Mode", "aniso": "Anisotropic Filtering",
+            "bgMaxFps": "Background Application Max Frame Rate", "vsync": "Vertical Sync", "mfaa": "Multi-Frame Sampled AA (MFAA)",
+            "fxaa": "Antialiasing - FXAA", "aaMode": "Antialiasing - Mode", "aaGamma": "Antialiasing - Gamma Correction",
+            "aaSamples": "Antialiasing - Setting", "aaTransparency": "Antialiasing - Transparency", "maxFps": "Max Frame Rate",
+            "ambientOcc": "Ambient Occlusion", "powerMode": "Power Management Mode", "shaderCache": "Shader Cache Size",
+            "texTrilinear": "Texture Filtering - Trilinear Optimization", "texAnisoOpt": "Texture Filtering - Anisotropic Sample Optimization",
+            "texLodBias": "Texture Filtering - Negative LOD Bias", "texQuality": "Texture Filtering - Quality",
+            "threadOpt": "Threaded Optimization", "vrVrs": "VR - Variable Rate Supersampling", "vrPreFrames": "Virtual Reality Pre-Rendered Frames"
+        ]
+        let tc: [String: String] = [
+            "sharpen": "影像銳化", "cudaGpus": "CUDA - GPUs", "cudaFallback": "CUDA - 系統記憶體回退策略",
+            "openglGdi": "OpenGL GDI 相容性", "openglGpu": "OpenGL 渲染 GPU", "presentMethod": "Vulkan/OpenGL 現行方法",
+            "tripleBuffer": "三重緩衝", "lowLatency": "低延時模式", "aniso": "各向異性過濾",
+            "bgMaxFps": "背景應用程式最大幀速率", "vsync": "垂直同步", "mfaa": "多幀取樣 AA (MFAA)",
+            "fxaa": "平滑處理 - FXAA", "aaMode": "平滑處理 - 模式", "aaGamma": "平滑處理 - 灰度校正",
+            "aaSamples": "平滑處理 - 設定", "aaTransparency": "平滑處理 - 透明度", "maxFps": "最大幀速率",
+            "ambientOcc": "環境光遮蔽", "powerMode": "電源管理模式", "shaderCache": "著色器快取大小",
+            "texTrilinear": "紋理過濾 - 三線性最佳化", "texAnisoOpt": "紋理過濾 - 各向異性取樣最佳化",
+            "texLodBias": "紋理過濾 - 負 LOD 偏移", "texQuality": "紋理過濾 - 品質",
+            "threadOpt": "執行緒最佳化", "vrVrs": "虛擬實境 - 可變速率超級取樣", "vrPreFrames": "虛擬實境預渲染幀數"
+        ]
+        return (lang == .en ? en : tc)[id] ?? fallback
+    }
+
+    static func optionDisplay(_ opt: String, _ lang: AppLanguage) -> String {
+        if lang == .zhHans { return opt }
+        let en: [String: String] = [
+            "关": "Off", "开": "On", "自动": "Auto", "锐化": "Sharpen", "全部": "All",
+            "偏好无系统内存回退": "Prefer No Sysmem Fallback", "自动（由显示 GPU 决定）": "Auto (Display GPU)", "偏好 CMP 40HX": "Prefer CMP 40HX",
+            "内联立即呈现": "Inline Present", "串行队列呈现": "Queued Present", "超高": "Ultra",
+            "应用程序控制": "Application-controlled", "自适应": "Adaptive", "提高应用程序设置": "Enhance app setting", "替换所有应用程序设置": "Override app setting",
+            "驱动程序默认值": "Driver Default", "禁用": "Disabled", "无限制": "Unlimited",
+            "允许": "Allow", "锁定（Clamp）": "Clamp", "高质量": "High Quality", "质量": "Quality", "性能": "Performance", "高性能": "High Performance",
+            "始终打开": "Always On", "最高性能优先": "Prefer Maximum Performance", "最佳功率": "Optimal Power",
+            "应用程序配置到驱动": "Apply", "偏好 CMP 40HX  ": "Prefer CMP 40HX"
+        ]
+        let tc: [String: String] = [
+            "关": "關", "开": "開", "自动": "自動", "锐化": "銳化", "全部": "全部",
+            "偏好无系统内存回退": "偏好無系統記憶體回退", "自动（由显示 GPU 决定）": "自動（由顯示 GPU 決定）", "偏好 CMP 40HX": "偏好 CMP 40HX",
+            "内联立即呈现": "內聯立即呈現", "串行队列呈现": "序列佇列呈現", "超高": "超高",
+            "应用程序控制": "應用程式控制", "自适应": "自適應", "提高应用程序设置": "提高應用程式設定", "替换所有应用程序设置": "取代所有應用程式設定",
+            "驱动程序默认值": "驅動程式預設值", "禁用": "停用", "无限制": "無限制",
+            "允许": "允許", "锁定（Clamp）": "鎖定（Clamp）", "高质量": "高品質", "质量": "品質", "性能": "效能", "高性能": "高效能",
+            "始终打开": "始終開啟", "最高性能优先": "最高效能優先", "最佳功率": "最佳功率"
+        ]
+        return (lang == .en ? en : tc)[opt] ?? opt
+    }
+
+    // Windows 对照表三语
+    static var aboutMappingRows: [(String, String, String)] {
+        _ = langIdx
+        return AboutMappingHolder.rows(for: AboutMappingHolder.lang)
+    }
+}
+
+enum AboutMappingHolder {
+    static var lang: AppLanguage = .zhHans
+    static func rows(for l: AppLanguage) -> [(String, String, String)] {
+        switch l {
+        case .zhHans: return [
+            ("系统信息 (System Information)", "驱动版本、GPU/显存/总线、系统诊断", "「系统信息」→ 环境体检（ESP/NVRM/EFI 7 项）与实时 RM/GSP 状态"),
+            ("显示 (Resolution / Multiple Displays)", "分辨率、多屏、彩色、输入源切换", "「显示与信号输出」（实验性，默认收纳在设置中）→ DDC/CI 输入源切换 + 30s 安全试切"),
+            ("调整视频 / Surround / PhysX", "视频叠加、颜色、Surround 多屏拼接", "40HX 无显示头，Surround/视频叠加无对应硬件路径；3D 预览直接绑定 40HX"),
+            ("管理 3D 设置 (Manage 3D Settings)", "全局/程序 3D 设置、PowerMizer", "「管理 3D 设置」28 项参数 + 程序设置（即开启 40HX 独立渲染）+ RM 电源升频"),
+            ("性能 / GPU 利用率 / 温度风扇", "时钟、温度、风扇、功耗、利用率", "「性能监控（RUSD）」+「温度与风扇」+「烤机」：功耗/频率/利用率/风扇曲线"),
+            ("带宽与 PCIe 链路（本卡特有）", "Windows 版无对应项", "「Gen2 → Gen3 切换」「开机自动 Gen3」「带宽基准」")
+        ]
+        case .en: return [
+            ("System Information", "Driver version, GPU/VRAM/bus, diagnostics", "System Information → ESP/NVRM/EFI checkup & live RM/GSP status"),
+            ("Display (Resolution / Multiple Displays)", "Resolution, multi-monitor, input source", "Display & Signal (Experimental, hidden in Settings by default) → DDC/CI switching + 30s safe revert"),
+            ("Video / Surround / PhysX", "Video overlay, color, Surround", "40HX has no display heads; Surround/video overlay N/A on macOS. 3D preview renders directly on 40HX"),
+            ("Manage 3D Settings", "Global/Program 3D settings, PowerMizer", "Manage 3D Settings (28 knobs) + Program Settings (= 40HX dedicated rendering) + RM PERF_BOOST"),
+            ("Performance / Utilization / Fans", "Clocks, temperature, fan, power, utilization", "Performance Monitor (RUSD) + Temperature & Fans + Stress Test with custom fan curves"),
+            ("PCIe Link & Bandwidth (40HX specific)", "Not present in Windows NVCP", "Gen2 → Gen3 Switch, Auto Gen3 at Boot, and Bandwidth Benchmark")
+        ]
+        case .zhHant: return [
+            ("系統資訊 (System Information)", "驅動版本、GPU/顯存/匯流排、系統診斷", "「系統資訊」→ 環境體檢（ESP/NVRM/EFI 7 項）與即時 RM/GSP 狀態"),
+            ("顯示 (Resolution / Multiple Displays)", "解析度、多螢幕、輸入源切換", "「顯示與信號輸出」（實驗性，預設收納在設定中）→ DDC/CI 切換 + 30 秒安全試切"),
+            ("影片 / Surround / PhysX", "影片疊加、色彩、Surround 拼接", "40HX 無顯示頭，Surround/影片疊加無對應硬體路徑；3D 預覽直接綁定 40HX"),
+            ("管理 3D 設定 (Manage 3D Settings)", "全域/程式 3D 設定、PowerMizer", "「管理 3D 設定」28 項參數 + 程式設定（即開啟 40HX 獨立渲染）+ RM 電源升頻"),
+            ("效能 / GPU 利用率 / 風扇", "時脈、溫度、風扇、功耗、利用率", "「效能監控（RUSD）」+「溫度與風扇」+「烤機」：功耗/頻率/利用率/風扇曲線"),
+            ("頻寬與 PCIe 鏈路（本卡特有）", "Windows 版無對應項", "「Gen2 → Gen3 切換」「開機自動 Gen3」「頻寬基準」")
+        ]
+        }
+    }
+}
