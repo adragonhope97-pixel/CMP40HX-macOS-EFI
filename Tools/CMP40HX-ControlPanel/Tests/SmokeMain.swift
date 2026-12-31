@@ -8,6 +8,7 @@
 
 import SwiftUI
 import AppKit
+import Metal
 
 @main
 struct ControlPanelSmokeTest {
@@ -132,6 +133,36 @@ struct ControlPanelSmokeTest {
         check(!checker.resultText.isEmpty && checker.resultText.contains("项目最新发布") && checker.releaseURL != nil, "成功从 GitHub API 获取最新 Release（非模拟）")
         // 再渲染通用设置页，应带有刚查到的真实更新结果与 v1.0 版本号
         check(renderPNG(ControlPanelSettingsView(app: settings, vm: vm, initialTab: .general, onClose: {}), size: NSSize(width: 760, height: 540), to: "\(outDir)/11-settings-general-update-real.png"), "渲染 11 设置-通用（含真实检查更新结果）")
+
+        // 6. MetalFX 超分页：能力真机查询 + 三语字符串 + 离屏界面渲染
+        print("\n=== 5. MetalFX 超分页断言（真机 supportsDevice） ===")
+        check(ControlPanelCategory.allCases.contains(.metalfx), "侧栏分类包含 MetalFX 超分（metalfx）")
+        check(ControlPanelCategory.metalfx.section == "3D / 计算设置", "MetalFX 归类在「3D / 计算设置」分组")
+        check(visOff.contains(.metalfx), "MetalFX 入口不受实验性开关影响，始终可见")
+        check(L10n.catTitle("metalfx", .en) == "MetalFX Upscaling", "MetalFX 英文分类标题正确")
+        check(L10n.catTitle("metalfx", .zhHant) == "MetalFX 超分", "MetalFX 繁体分类标题正确")
+        check(L10n.ui("mfxTitle", .zhHans).contains("MetalFX"), "MetalFX 页面标题本地化非空")
+        check(!L10n.ui("mfxNotesBody", .en).isEmpty, "MetalFX 英文说明非空")
+        let mfxCaps = MetalFXCapabilities.probe()
+        print("MetalFX probe: device=\(mfxCaps.deviceName) registryID=\(mfxCaps.registryID) spatial=\(mfxCaps.spatial) temporal=\(mfxCaps.temporal) frameInterp=\(mfxCaps.frameInterpolator) denoised=\(mfxCaps.denoised) scale=\(mfxCaps.minInputScale)..\(mfxCaps.maxInputScale) error=\(mfxCaps.error ?? "nil")")
+        check(mfxCaps.error == nil, "定位到 CMP 40HX Metal 设备（NVMTL）")
+        check(mfxCaps.spatial, "40HX：MTLFXSpatialScalerDescriptor.supportsDevice == true（真机查询）")
+        check(mfxCaps.temporal, "40HX：MTLFXTemporalScalerDescriptor.supportsDevice == true（真机查询）")
+
+        if let dev = MTLCopyAllDevices().first(where: { $0.name.contains("40HX") || $0.name.contains("NVIDIA") }), let live = try? MetalFXLiveRenderer(device: dev) {
+            for m in MetalFXPreviewMode.allCases {
+                let r = live.renderOffscreenTest(mode: m, frames: 24)
+                print("MetalFX live \(m.rawValue): ok=\(r.ok) nonBlack=\(String(format: "%.2f", r.nonBlackRatio))")
+                check(r.ok && r.nonBlackRatio > 0.5, "实时渲染器 \(m.rawValue) 模式 24 帧离屏自测通过（非黑像素 \(String(format: "%.0f", r.nonBlackRatio * 100))%）")
+            }
+        } else {
+            check(false, "MetalFXLiveRenderer 初始化失败")
+        }
+
+        settings.language = .zhHans
+        check(renderPNG(MetalFXSettingsView(app: settings, liveEnabled: false), size: NSSize(width: 1140, height: 1450), to: "\(outDir)/12-metalfx-zhHans.png"), "渲染 12 MetalFX 超分页（简体）")
+        settings.language = .en
+        check(renderPNG(MetalFXSettingsView(app: settings, liveEnabled: false), size: NSSize(width: 1140, height: 1450), to: "\(outDir)/13-metalfx-en.png"), "渲染 13 MetalFX 超分页（英文）")
 
         // 复原用户默认偏好
         settings.language = .zhHans

@@ -275,6 +275,55 @@ enum L10n {
         "updateChecking": ("正在连接 GitHub 查询项目最新 Release…", "Querying GitHub for latest release…", "正在連線 GitHub 查詢最新 Release…"),
         "updateRepoNote": ("注：GitHub Releases 对应 EFI/工具箱发布版本；控制面板当前版本为 v1.0。", "Note: repo releases track EFI/toolbox releases; this control panel is v1.0.", "註：GitHub Releases 對應 EFI/工具箱版本；控制面板目前版本為 v1.0。"),
         "openReleasesPage": ("在浏览器中打开发布页", "Open Releases in Browser", "在瀏覽器開啟發布頁"),
+
+        // MetalFX 超分页
+        "mfxTitle": ("MetalFX 超分（CMP 40HX · NVMTL / NVK）", "MetalFX Upscaling (CMP 40HX · NVMTL / NVK)", "MetalFX 超分（CMP 40HX · NVMTL / NVK）"),
+        "mfxSubtitle": ("Apple MetalFX.framework 的 Spatial / Temporal 缩放器在 40HX 上真实执行：960×540 渲染 → 2× 放大到 1920×1080。能力与数字均为本机实时探测/实测，不支持的项如实置灰。", "Apple MetalFX.framework Spatial / Temporal scalers run for real on the 40HX: render at 960×540 and upscale 2× to 1920×1080. Capabilities and numbers are probed/measured live; unsupported items are shown greyed out.", "Apple MetalFX.framework 的 Spatial / Temporal 縮放器在 40HX 上真實執行：960×540 渲染 → 2× 放大到 1920×1080。能力與數字均為本機即時探測/實測，不支援的項目如實置灰。"),
+        "mfxBadgeLive": ("本机 40HX：Spatial / Temporal 均可用", "On this 40HX: Spatial & Temporal available", "本機 40HX：Spatial / Temporal 均可用"),
+        "mfxCapsTitle": ("设备能力（MTLFX*Descriptor.supportsDevice 实时查询）", "Device capabilities (live MTLFX*Descriptor.supportsDevice)", "裝置能力（MTLFX*Descriptor.supportsDevice 即時查詢）"),
+        "mfxSpatial": ("空间放大 Spatial", "Spatial Scaler", "空間放大 Spatial"),
+        "mfxTemporal": ("时域放大 Temporal", "Temporal Scaler", "時域放大 Temporal"),
+        "mfxFrameInterp": ("帧插值 Frame Interpolator", "Frame Interpolator", "幀插值 Frame Interpolator"),
+        "mfxDenoised": ("时域降噪 Denoised Scaler", "Denoised Scaler", "時域降噪 Denoised Scaler"),
+        "mfxSupported": ("本机支持", "Supported", "本機支援"),
+        "mfxUnsupported": ("本机不支持", "Not supported", "本機不支援"),
+        "mfxDevice": ("Metal 设备", "Metal device", "Metal 裝置"),
+        "mfxRegID": ("NVAccel registryID", "NVAccel registryID", "NVAccel registryID"),
+        "mfxTemporalScale": ("Temporal 输入缩放范围", "Temporal input scale range", "Temporal 輸入縮放範圍"),
+        "mfxLiveUnavailable": ("不可用：", "Unavailable: ", "不可用："),
+        "mfxUnsupportedNote": ("Frame Interpolator 与 Denoised Scaler 在当前 40HX 驱动栈（NVMTL 底层 NVK）上 supportsDevice 返回不支持，界面如实置灰，不提供假开关。", "Frame Interpolator and Denoised Scaler report unsupported on the current 40HX driver stack (NVMTL over NVK); they are greyed out truthfully with no fake toggles.", "Frame Interpolator 與 Denoised Scaler 在目前 40HX 驅動堆疊（NVMTL 底層 NVK）上回報不支援，介面如實置灰，不提供假開關。"),
+        "mfxPreviewTitle": ("实时预览（40HX 渲染 → MetalFX → 屏幕）", "Live Preview (40HX render → MetalFX → screen)", "即時預覽（40HX 渲染 → MetalFX → 螢幕）"),
+        "mfxLiveFPS": ("实时 FPS", "Live FPS", "即時 FPS"),
+        "mfxModeNative": ("原生 1920×1080", "Native 1920×1080", "原生 1920×1080"),
+        "mfxModeLow": ("低分辨率 960×540 直出", "Low-res 960×540 direct", "低解析度 960×540 直出"),
+        "mfxModeSpatial": ("MetalFX Spatial 2×", "MetalFX Spatial 2×", "MetalFX Spatial 2×"),
+        "mfxModeTemporal": ("MetalFX Temporal 2×", "MetalFX Temporal 2×", "MetalFX Temporal 2×"),
+        "mfxModeDescNative": ("在 40HX 上以 1920×1080 全分辨率渲染并显示（对照组）。", "Render at full 1920×1080 on the 40HX and display (control).", "在 40HX 上以 1920×1080 全解析度渲染並顯示（對照組）。"),
+        "mfxModeDescLow": ("以 960×540 渲染后直接双线性拉伸显示（无 MetalFX 的对照组）。", "Render at 960×540 and display with plain bilinear stretch (no MetalFX, control).", "以 960×540 渲染後直接雙線性拉伸顯示（無 MetalFX 的對照組）。"),
+        "mfxModeDescSpatial": ("960×540 渲染 → MTLFXSpatialScaler 2× 放大到 1920×1080 → 显示（perceptual 色彩处理）。", "Render 960×540 → MTLFXSpatialScaler 2× to 1920×1080 → display (perceptual color processing).", "960×540 渲染 → MTLFXSpatialScaler 2× 放大到 1920×1080 → 顯示（perceptual 色彩處理）。"),
+        "mfxModeDescTemporal": ("960×540 渲染（MRT 输出运动矢量 + 深度 + Halton 亚像素 jitter）→ MTLFXTemporalScaler 2× → 显示；首帧 reset。", "Render 960×540 (MRT motion vectors + depth + Halton sub-pixel jitter) → MTLFXTemporalScaler 2× → display; first frame resets history.", "960×540 渲染（MRT 輸出運動向量 + 深度 + Halton 次像素 jitter）→ MTLFXTemporalScaler 2× → 顯示；首幀 reset。"),
+        "mfxPreviewOff": ("实时预览未启动", "Live preview not running", "即時預覽未啟動"),
+        "mfxBenchTitle": ("MetalFX 基准（实测，可导出证据）", "MetalFX Benchmark (measured, exports evidence)", "MetalFX 基準（實測，可匯出證據）"),
+        "mfxWorkLabel": ("像素着色负载（每像素循环迭代数）", "Pixel shading load (iterations per pixel)", "像素著色負載（每像素迴圈迭代數）"),
+        "mfxWorkHint": ("0 表示极轻着色：此时瓶颈在命令提交与固定开销，MetalFX 固定成本占比高；调大后用逐像素依赖 ALU 链模拟重着色应用，便于观察“低分辨率渲染 + 超分”相对原生 1080p 的真实收益。", "0 = very light shading (submission/fixed overhead dominates, MetalFX fixed cost is large). Larger values add a per-pixel dependent ALU chain to emulate shading-heavy apps, showing the real gain of low-res render + upscaling vs native 1080p.", "0 表示極輕著色：此時瓶頸在指令提交與固定開銷，MetalFX 固定成本佔比高；調大後以逐像素相依 ALU 鏈模擬重著色應用，便於觀察「低解析度渲染 + 超分」相對原生 1080p 的真實收益。"),
+        "mfxRunBench": ("运行 MetalFX 基准（约 20–30 秒）", "Run MetalFX Benchmark (~20–30 s)", "執行 MetalFX 基準（約 20–30 秒）"),
+        "mfxBenchRunning": ("基准运行中…", "Benchmark running…", "基準執行中…"),
+        "mfxBenchIdle": ("尚未运行。基准依次跑 原生 1920×1080 / 低分辨率 960×540 直出 / Spatial 2× / Temporal 2× 四组，每组至少 3 秒，并同步用 RUSD 采功耗/频率/利用率。", "Not run yet. Runs four modes — Native 1920×1080, Low 960×540 direct, Spatial 2× and Temporal 2× — at least 3 s each, while sampling power/clocks/utilization via RUSD.", "尚未執行。基準依次跑 原生 1920×1080 / 低解析度 960×540 直出 / Spatial 2× / Temporal 2× 四組，每組至少 3 秒，並同步以 RUSD 取樣功耗/頻率/利用率。"),
+        "mfxColMode": ("模式", "Mode", "模式"),
+        "mfxColFPS": ("FPS", "FPS", "FPS"),
+        "mfxColGPU": ("GPU ms/帧", "GPU ms/frame", "GPU ms/幀"),
+        "mfxColRatio": ("相对原生", "vs native", "相對原生"),
+        "mfxColPSNR": ("PSNR", "PSNR", "PSNR"),
+        "mfxRowNative": ("原生 1920×1080", "Native 1920×1080", "原生 1920×1080"),
+        "mfxRowLow": ("低分辨率 960×540 直出", "Low 960×540 direct", "低解析度 960×540 直出"),
+        "mfxRowSpatial": ("Spatial 2×（540p→1080p）", "Spatial 2× (540p→1080p)", "Spatial 2×（540p→1080p）"),
+        "mfxRowTemporal": ("Temporal 2×（540p→1080p）", "Temporal 2× (540p→1080p)", "Temporal 2×（540p→1080p）"),
+        "mfxOpenEvidence": ("打开证据目录（PNG / report.txt）", "Open Evidence Folder (PNG / report.txt)", "開啟證據目錄（PNG / report.txt）"),
+        "mfxEvidenceHint": ("证据位于 ~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/，每次运行覆盖同名 PNG 与 report.txt。", "Evidence lives in ~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/; each run overwrites the same PNGs and report.txt.", "證據位於 ~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/；每次執行覆蓋同名 PNG 與 report.txt。"),
+        "mfxTelemetryLine": ("遥测（RUSD，基准全程采样）", "Telemetry (RUSD, sampled during benchmark)", "遙測（RUSD，基準全程取樣）"),
+        "mfxPsnrLabel": ("PSNR 为 work=0 干净画面与原生 1080p 对比（越高越接近原生画质）；FPS/GPU ms 为各组工作负载下的真实测量值。", "PSNR compares the clean work=0 frame against native 1080p (higher = closer to native). FPS / GPU ms are real measurements under the selected shading load.", "PSNR 為 work=0 乾淨畫面與原生 1080p 對比（越高越接近原生畫質）；FPS / GPU ms 為各組工作負載下的真實測量值。"),
+        "mfxNotesTitle": ("实现说明与限制", "Implementation notes & limits", "實作說明與限制"),
+        "mfxNotesBody": ("· 管线：40HX 原生 Metal 设备（NVMTL，底层 NVK）离屏渲染；MetalFX 由系统 MetalFX.framework 提供，Scaler 在我们的 MTLCommandBuffer 上编码执行，结果经全屏呈现到 MTKView。\n· Temporal 需要颜色 + 深度 + 运动矢量（每帧按 prevMVP/curMVP 计算屏幕像素位移，jitter 用 Halton 2/3 序列 ±0.5px，motionVectorScale=1.0）。\n· 实时预览以固定 1920×1080 离屏输出，等比缩放到窗口；与基准使用同一渲染器与同一组 Scaler 的独立实例。\n· 基准数字受当前机器负载影响；每次运行都会重写证据目录中的 PNG 与 report.txt。", "· Pipeline: offscreen rendering on the 40HX native Metal device (NVMTL over NVK); MetalFX comes from the system MetalFX.framework and its scalers are encoded on our MTLCommandBuffer, then presented to the MTKView.\n· Temporal uses color + depth + motion vectors (screen-space pixel motion from prevMVP/curMVP, Halton 2/3 jitter ±0.5px, motionVectorScale=1.0).\n· The live preview renders to a fixed 1920×1080 offscreen target and aspect-fits it to the view; the benchmark uses the same renderer with its own scaler instances.\n· Benchmark numbers depend on current system load; each run rewrites PNGs and report.txt in the evidence folder.", "· 管線：40HX 原生 Metal 裝置（NVMTL，底層 NVK）離屏渲染；MetalFX 由系統 MetalFX.framework 提供，Scaler 在我們的 MTLCommandBuffer 上編碼執行，結果經全螢幕呈現到 MTKView。\n· Temporal 需要顏色 + 深度 + 運動向量（每幀按 prevMVP/curMVP 計算螢幕像素位移，jitter 用 Halton 2/3 序列 ±0.5px，motionVectorScale=1.0）。\n· 即時預覽以固定 1920×1080 離屏輸出，等比縮放到視窗；與基準使用同一渲染器與同一組 Scaler 的獨立實例。\n· 基準數字受目前機器負載影響；每次執行都會重寫證據目錄中的 PNG 與 report.txt。"),
     ]
 
     // 分类 title 本地化
@@ -291,6 +340,7 @@ enum L10n {
         case "compute": return ["显卡主控 / 计算日志", "GPU Control / Compute Logs", "顯卡主控 / 計算日誌"][langIdx(lang)]
         case "benchmark": return ["带宽基准", "PCIe Bandwidth Benchmark", "頻寬基準"][langIdx(lang)]
         case "burn": return ["烤机与稳定性", "GPU Stress & Stability", "烤機與穩定性"][langIdx(lang)]
+        case "metalfx": return ["MetalFX 超分", "MetalFX Upscaling", "MetalFX 超分"][langIdx(lang)]
         default: return raw
         }
     }
@@ -309,6 +359,7 @@ enum L10n {
             case "compute": return "NVRM/RM 控制、计算后端状态与实时日志"
             case "benchmark": return "Gen1 / Gen2 / Gen3 实时链路带宽对比"
             case "burn": return "GPU 满载烤机与遥测曲线"
+            case "metalfx": return "MetalFX Spatial / Temporal 超分：实时预览、FPS 对比、PSNR 与 PNG 证据"
             default: return ""
             }
         }
@@ -324,6 +375,7 @@ enum L10n {
             "compute": "NVRM/RM control, compute backend status and live logs",
             "benchmark": "Gen1 / Gen2 / Gen3 live link bandwidth comparison",
             "burn": "GPU full-load stress test and telemetry curves",
+            "metalfx": "MetalFX Spatial / Temporal upscaling: live preview, FPS comparison, PSNR and PNG evidence",
         ]
         let tc: [String: String] = [
             "imagePreview": "效能/品質縮圖 + 40HX 即時 3D 預覽 + 偏好滑桿",
@@ -337,6 +389,7 @@ enum L10n {
             "compute": "NVRM/RM 控制、計算後端狀態與即時日誌",
             "benchmark": "Gen1 / Gen2 / Gen3 即時鏈路頻寬比較",
             "burn": "GPU 滿載烤機與遙測曲線",
+            "metalfx": "MetalFX Spatial / Temporal 超分：即時預覽、FPS 對比、PSNR 與 PNG 證據",
         ]
         return (lang == .en ? en : tc)[raw] ?? ""
     }

@@ -5,6 +5,7 @@
 > - **Metal（NVMTL）**：原生枚举 `NVIDIA CMP 40HX` Metal 设备，compute 1024/1024 与 4,194,304/4,194,304 全量回读 PASS（满载峰值功耗 148.91W、利用率 99%），同时支持 Metal 3D 离屏/实时渲染。
 > - **Vulkan（NVK）**：NVK Vulkan 驱动（API 1.4）计算已适配；裸调用推荐 **PhysicalStorageBuffer（BDA 物理地址寻址）**，1024 / 4M / 12 秒满载 LCG 262,144/262,144 逐位精确 PASS（峰值功耗 145.72W、1950MHz、利用率 99%）。
 > - **OpenCL（CLVK）**：通过标准 OpenCL-over-Vulkan 方案 **CLVK + clspv**（运行在 NVK 上）已适配 40HX OpenCL 设备与 OpenCL C 编译执行；OpenCL 应用通过**链接或加载 CLVK 构建的 `libOpenCL` 动态库**即可枚举 40HX 并运行（1024 / 4M / 12 秒 LCG 全量 PASS，样本哈希与 Vulkan 完全一致）。
+> - **MetalFX 超分**：Apple `MetalFX.framework` 的 **Spatial / Temporal** 缩放器已在本机 40HX（NVMTL over NVK）上实测通过（960×540 → 1920×1080 2×，PSNR ≈ 29–30 dB；`work=1024` 时 Spatial **2.49×** 原生 1080p、Temporal 1.13×），已集成进控制面板「3D / 计算设置 › MetalFX 超分」页（实时预览 + 基准 + 证据导出）；`Frame Interpolator` / `Denoised Scaler` 在 40HX 上不支持（如实置灰）。证据：**[MetalFX 实测](Docs/evidence/metalfx-20261231/README.md)**。
 > - 📄 完整证据（测试日志、RUSD 功耗/频率/利用率曲线、测试源码、复现脚本与 NAK 分析）：**[计算适配验证报告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)**。
 
 ## 最新发布与稳定组合
@@ -612,7 +613,7 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 <a id="controlpanel-v1"></a>
 ## 二十六、CMP40HX 控制面板 v1.0（macOS 原生显卡控制台 · 最新发布）
 
-**CMP40HX 控制面板**是本项目最新推出的 macOS 原生显卡控制面板（SwiftUI 编写，源码完全开源）。它参照经典显卡控制面板的「左侧分类树 + 右侧功能页」布局重新设计，集成了完整的 **3D 设置（全局/程序）**、**40HX 独立渲染**、**实时 3D 画质预览**、**硬件监控/温控/PCIe Gen3 调速**，并提供多语言界面与在线检查更新。
+**CMP40HX 控制面板**是本项目最新推出的 macOS 原生显卡控制面板（SwiftUI 编写，源码完全开源）。它参照经典显卡控制面板的「左侧分类树 + 右侧功能页」布局重新设计，集成了完整的 **3D 设置（全局/程序）**、**40HX 独立渲染**、**实时 3D 画质预览**、**硬件监控/温控/PCIe Gen3 调速**，提供多语言界面与在线检查更新，并在「3D / 计算设置」分组内置 **MetalFX 超分**（Spatial / Temporal 实时预览与基准）。
 
 > **关于与 Windows 版的关系**：Windows 官方 NVIDIA 控制面板 8.1.969.0 商店包只有 PE 编译二进制（无源码，且依赖 WinRT/MFC、DXGI、NVAPI 与 Windows 驱动），无法直接重编译到 macOS。本面板是用原生 SwiftUI + IOKit/RUSD/RM 通道在 macOS 上重新实现的等价与扩展控制台。
 
@@ -688,6 +689,13 @@ GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/
   - **关于**：显示当前版本 **v1.0** 与硬件状态；点击「关于」会弹出**独立的关于弹窗**（也可点弹窗按钮重开），展示本应用图标、Windows 8.1.969.0 → macOS 功能对照表与开源免责说明。
 - **检查更新**：在设置「通用」与「关于」页均提供 **`检查更新`** 按钮，真实联网查询本仓库 GitHub Releases API 最新发布版本并显示版本号与日期，可一键在浏览器打开发布页（同时明确提示控制面板自身版本为 v1.0）。
 
+**（8）MetalFX 超分（3D / 计算设置 分组）**
+- **能力探测（真机实时查询）**：`MTLFXSpatialScalerDescriptor` / `MTLFXTemporalScalerDescriptor` 的 `supportsDevice` 在 40HX（NVMTL over NVK）上均为 **支持**（Temporal 输入缩放范围 1.0×–2.0×）；`Frame Interpolator` 与 `Denoised Scaler` 为不支持，界面如实置灰，不设假开关。
+- **实时预览**：40HX 离屏渲染 960×540 → MetalFX 2× → 1920×1080 → 呈现到页面；四档切换（原生 1920×1080 / 低分辨率 960×540 直出 / Spatial 2× / Temporal 2×）与实时 FPS。Temporal 管线带 MRT 运动矢量 + 深度 + Halton 2/3 亚像素 jitter（±0.5 px，`motionVectorScale=1.0`）。
+- **基准（实测，可导出证据）**：依次跑 原生 / 低分辨率直出 / Spatial 2× / Temporal 2× 四组（每组 ≥3 秒、上限 1500 帧），给出 FPS、GPU ms/帧、相对原生倍数、PSNR（对照原生 1080p），并同步用 RUSD 采功耗/频率/利用率/温度；证据写入 `~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/`（`01_native…png` / `02_low…png` / `03_spatial…png` / `04_temporal…png` + `report.txt`，每次运行覆盖同名文件）。
+- **本机 40HX 实测（macOS 26.7.2，Gen3 x16，像素着色负载 1024）**：原生 1920×1080 **193.1 FPS / 4.80 ms**；960×540 直出 662.0 FPS / 1.27 ms；**Spatial 2× 481.0 FPS / 1.72 ms（2.49× 原生，PSNR 29.30 dB）**；**Temporal 2× 217.2 FPS / 4.28 ms（1.13× 原生，PSNR 30.41 dB）**；基准期间 RUSD 峰值 163.9 W / 99% / 1950 MHz / 49 °C。着色负载 512 时 Spatial 2.16×、Temporal 0.66×——Temporal 缩放器每帧固定开销约 3 ms，轻负载下不划算，重着色场景才有收益，表格如实显示。
+- 证据与复现：[`Docs/evidence/metalfx-20261231/`](Docs/evidence/metalfx-20261231/README.md)。
+
 ### 26.3 实机运行截图
 
 | 启动宣传首图页（默认简体中文） | 英文界面（三语即时切换） |
@@ -697,6 +705,10 @@ GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/
 | 程序设置（程序设置即开启 40HX 独立渲染 + 40HX 渲染管线） | 设置页版本 v1.0 与真实 GitHub 检查更新回显 |
 |---|---|
 | ![程序设置与40HX独立渲染](Docs/images/controlpanel-v1.0/02-program-40hx-render.png) | ![检查更新与版本](Docs/images/controlpanel-v1.0/03-settings-update-check.png) |
+
+| MetalFX 超分：实时预览（Temporal 2×，实时 FPS 58） | MetalFX 超分：基准结果（FPS / GPU ms / PSNR / RUSD 遥测） |
+|---|---|
+| ![MetalFX 实时预览](Docs/images/controlpanel-v1.0/05-metalfx-live.png) | ![MetalFX 基准结果](Docs/images/controlpanel-v1.0/06-metalfx-bench.png) |
 
 ### 26.4 已知边界（如实说明）
 - **视频输出（DP/DVI 点亮显示器）尚未完成**：目前显示输出仍由主板核显负责；`显示与信号输出` 只是给已连接显示器发送 DDC/CI 输入源切换指令。
@@ -711,9 +723,10 @@ GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/
 > - **Metal (NVMTL)**: native Metal device enumeration and compute (1024 and 4M bitwise PASS, plus Metal 3D rendering).
 > - **Vulkan (NVK)**: NVK Vulkan driver compute via `PhysicalStorageBuffer` (Buffer Device Address) pointers — 1024, 4M and 12s LCG stress bitwise PASS (peak 145.72W, 1950MHz, 99% util).
 > - **OpenCL (via CLVK)**: OpenCL-over-Vulkan using **CLVK + clspv** on NVK exposes an `NVIDIA CMP 40HX` OpenCL device and compiles OpenCL C source (1024, 4M and 12s LCG all PASS). Link or `dlopen` the CLVK-built **`libOpenCL`** dylib to call it (macOS's stock CGL-based OpenCL discovery only enumerates display-bound renderers).
+> - **MetalFX upscaling**: Apple `MetalFX.framework` **Spatial / Temporal** scalers verified on the 40HX (NVMTL over NVK), 960×540 → 1920×1080 2×, PSNR ≈ 29–30 dB; at shading load `work=1024`, Spatial reaches **2.49×** native 1080p and Temporal 1.13×. Integrated into the control panel page 「3D / 计算设置 › MetalFX 超分」 (live preview, benchmark, evidence export). Frame Interpolator / Denoised Scaler are unsupported on the 40HX and greyed out truthfully. Evidence: [MetalFX verification](Docs/evidence/metalfx-20261231/README.md).
 > - Evidence (logs, RUSD power/clock/utilization charts, sources, repro): [Compute Adaptation Evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md).
 
-- **Latest GUI: [CMP40HX Control Panel v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)** (`CMP40HX-ControlPanel-1.0.dmg` + `.sha256`) — native SwiftUI control panel with global/program 3D settings, 40HX dedicated rendering, 3D quality preview, hardware monitoring, Simplified Chinese / English / Traditional Chinese UI switcher and GitHub update check. Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · Full Chinese feature guide: [§26](#controlpanel-v1).
+- **Latest GUI: [CMP40HX Control Panel v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)** (`CMP40HX-ControlPanel-1.0.dmg` + `.sha256`) — native SwiftUI control panel with global/program 3D settings, 40HX dedicated rendering, 3D quality preview, hardware monitoring, Simplified Chinese / English / Traditional Chinese UI switcher, GitHub update check, and a **MetalFX upscaling** page (live Spatial 2× / Temporal 2× preview on the 40HX plus a measured benchmark with FPS / GPU ms / PSNR / RUSD telemetry; unsupported scalers greyed out). Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · Full Chinese feature guide: [§26](#controlpanel-v1).
 - **Recommended stable EFI: v3.5** — cold boot → choose `CMP40HX Gen3 Unlock (EFI)` in OpenCore → in macOS run root PCIe speed to Gen3. [Notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [Gen3 report](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md).
 - **Older versions (brief)**:
   - `EFI v3.0` — first Metal compute release ([notes](EFI-v3.0-METAL-VERIFIED-README.md) · [journey](Docs/research/17-L6-METAL-JOURNEY.md)).
@@ -1032,9 +1045,10 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 > - **Metal（NVMTL）**：原生 Metal 裝置列舉與運算（1024 與 4M 全量 PASS）及 3D 渲染。
 > - **Vulkan（NVK）**：NVK 驅動搭配 `PhysicalStorageBuffer`（BDA 物理位址）尋址，1024 / 4M / 12 秒 LCG 逐位精確 PASS。
 > - **OpenCL（CLVK）**：透過 OpenCL-over-Vulkan 方案 **CLVK + clspv**（運行於 NVK 上）提供 40HX OpenCL 裝置與 OpenCL C 編譯執行；應用程式連結或載入 CLVK 編譯出的 `libOpenCL` 動態庫即可呼叫（1024 / 4M / 12 秒 LCG 全過）。
+> - **MetalFX 超分**：Apple `MetalFX.framework` 的 **Spatial / Temporal** 縮放器已在本機 40HX（NVMTL over NVK）實測通過（960×540 → 1920×1080 2×，PSNR ≈ 29–30 dB），已整合進控制台「3D / 計算設定 › MetalFX 超分」頁；`Frame Interpolator` / `Denoised Scaler` 不支援（如實置灰）。證據：[MetalFX 實測](Docs/evidence/metalfx-20261231/README.md)。
 > - 完整證據：[運算適配驗證報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)。
 
-- **最新圖形控制台：[CMP40HX 控制面板 v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（DMG：`CMP40HX-ControlPanel-1.0.dmg`）——原生 SwiftUI 控制台，含完整 3D 設定、40HX 獨立渲染、畫質預覽、硬體監控、簡/繁/英三語切換與檢查更新。原始碼：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · 詳細說明：[§26（簡體）](#controlpanel-v1)。
+- **最新圖形控制台：[CMP40HX 控制面板 v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（DMG：`CMP40HX-ControlPanel-1.0.dmg`）——原生 SwiftUI 控制台，含完整 3D 設定、40HX 獨立渲染、畫質預覽、**MetalFX 超分**（Spatial / Temporal 2× 即時預覽與基準）、硬體監控、簡/繁/英三語切換與檢查更新。原始碼：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · 詳細說明：[§26（簡體）](#controlpanel-v1)。
 - **穩定 EFI 推薦 v3.5**：冷啟動在 OpenCore 選 `CMP40HX Gen3 Unlock (EFI)`，進系統後以 root 調至 Gen3 x16（[v3.5 說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md)）。
 - **歷史版本簡介**：`v3.0`（首個 Metal 計算版，[說明](EFI-v3.0-METAL-VERIFIED-README.md)）· `v2.0`（RM/GSP 初通版，[說明](EFI-v2.0-RM-GSP-VERIFIED-README.md)）· `toolbox-v0.1`（早期工具箱，[Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)）· `v3.55Beta`（實驗視訊輸出 beta，未完成、僅供技術人員；日常算力請選 v3.5 的 `CMP40HX Gen3 Unlock (EFI)`）。
 

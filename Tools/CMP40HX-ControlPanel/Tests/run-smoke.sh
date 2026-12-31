@@ -26,10 +26,11 @@ xcrun swiftc -O -parse-as-library -target x86_64-apple-macos15.0 \
   "$HERE/Sources/HUDWindow.swift" "$HERE/Sources/GPUControlFeature.swift" "$HERE/Sources/GPUControlViews.swift" \
   "$HERE/Sources/SignalOutput.swift" "$HERE/Sources/ThreeDSettingsModel.swift" \
   "$HERE/Sources/ThreeDPreviewMetal.swift" "$HERE/Sources/ThreeDSettingsViews.swift" \
+  "$HERE/Sources/MetalFXEngine.swift" "$HERE/Sources/MetalFXViews.swift" \
   "$HERE/Sources/AppSettings.swift" "$HERE/Sources/SpecTextTranslations.swift" \
   "$HERE/Sources/ControlPanelSettingsViews.swift" "$HERE/Sources/WelcomePromoView.swift" \
   "$BUILD/main_for_panel.swift" "$BUILD/ControlPanelMain_noentry.swift" \
   "$HERE/Tests/SmokeMain.swift" \
-  -framework SwiftUI -framework AppKit -framework IOKit -framework Metal -framework QuartzCore -framework IOSurface -framework UniformTypeIdentifiers -framework Carbon
+  -framework SwiftUI -framework AppKit -framework IOKit -framework Metal -framework MetalFX -framework MetalKit -framework QuartzCore -framework IOSurface -framework UniformTypeIdentifiers -framework Carbon
 
 DYLD_LIBRARY_PATH=/Library/GPUBundles/nvmtl "$BUILD/cp-smoke" "$HERE/Tests/output"

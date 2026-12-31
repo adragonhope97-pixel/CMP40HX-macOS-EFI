@@ -8,6 +8,7 @@
 - 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.0`** → `CMP40HX-ControlPanel-1.0.dmg`（附 `.sha256` 校验文件）。
 - 首次打开若提示无法验证开发者：右键 `CMP40HX-ControlPanel.app` → **打开** → 再点一次**打开**（未做 Apple 公证，源码完全公开可自行构建）。
 - **强烈建议先把 App 拷入「应用程序」（`/Applications`）再启动**，不要直接从 DMG 窗口里双击运行：直接跑 DMG 内 App 会触发 macOS App Translocation（隔离到临时路径运行）。
+- **v1.0 功能更新（覆盖原 DMG 同名发布）**：侧栏「3D / 计算设置」新增 **MetalFX 超分** 页（Spatial / Temporal 实时预览 + 实测基准 + PNG/报告证据导出，详见功能总览第 7 项）。
 - **v1.0 稳定性修订（覆盖原 DMG 同名发布）**：启动宣传首图改为预解码 PNG（绕开 AppleVPA/JPEG 硬件解码路径）；链路/传感器后台轮询限频并改为 `.utility` 优先级，RUSD 高频采样仅在监控页开启；开机自启 `gen3auto` 增加早期 NVRM 未就绪自动重试（`KeepAlive.SuccessfulExit=false` + 10s 间隔）与失败原因落盘。
 - 源码构建（只需 Xcode Command Line Tools，macOS 15+ / x86_64）：
   ```bash
@@ -51,9 +52,16 @@
 - **实验性功能**：「显示与信号输出」开关与风险说明。
 - **关于与版本更新**：显示当前版本 **v1.0**；**检查更新**按钮真实请求本项目 GitHub Releases API 返回最新发布信息并可在浏览器打开发布页；点击「关于」弹出独立窗口展示 Windows 版功能对照与免责说明。
 
+### 7. MetalFX 超分（3D / 计算设置 分组）
+- **能力探测**：真机实时查询 `supportsDevice`——Spatial / Temporal 为支持（Temporal 输入缩放 1.0×–2.0×），Frame Interpolator / Denoised Scaler 为不支持并如实置灰。
+- **实时预览**：40HX 离屏渲染 960×540 → MetalFX 2× → 1920×1080，四档切换（原生 / 低分辨率直出 / Spatial / Temporal）与实时 FPS；Temporal 带 MRT 运动矢量、深度与 Halton 亚像素 jitter。
+- **基准**：原生 / 低分辨率直出 / Spatial 2× / Temporal 2× 四组实测（FPS、GPU ms/帧、相对原生倍数、PSNR），RUSD 同步采功耗/频率/利用率；证据导出到 `~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/`（同名 PNG 覆盖 + `report.txt`）。
+- 本机实测（`work=1024`）：Spatial 481 FPS（2.49× 原生，PSNR 29.30 dB）、Temporal 217 FPS（1.13×，PSNR 30.41 dB）。详见仓库 `Docs/evidence/metalfx-20261231/`。
+
 ## 目录结构
 - `Sources/ControlPanelMain.swift`：主窗口外壳、侧栏分类与可见性规则、设置入口。
 - `Sources/AppSettings.swift`：全局偏好持久化、三语字符串表 `L10n`。
+- `Sources/MetalFXEngine.swift`、`MetalFXViews.swift`：MetalFX 超分引擎（场景渲染器、能力探测、实时预览、基准与证据导出）与页面视图。
 - `Sources/ThreeDSettings*.swift`、`ThreeDPreviewMetal.swift`、`SpecTextTranslations.swift`：3D 设置模型、40HX Metal 预览器、三语视图与说明翻译。
 - `Sources/ControlPanelSettingsViews.swift`：设置弹窗（通用/语言/实验性/关于）、独立关于窗口与 `UpdateChecker`。
 - `Sources/WelcomePromoView.swift`：启动宣传首图页。

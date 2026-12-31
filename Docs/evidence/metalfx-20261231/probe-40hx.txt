@@ -1,0 +1,30 @@
+=== MetalFX probe 2026-12-31 09:33:10 +0000 ===
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+MTLCopyAllDevices count=2
+DEVICE name=Intel(R) UHD Graphics 630 registryID=4294968541 lowPower=true headless=false removable=false unifiedMem=true location=0 maxBufferLength=2147483648 recWorkingSet=1610612736
+  families: apple7=false apple9=false mac2=true common3=true metal3=true
+  hasUnifiedMemory=true
+DEVICE name=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A)) registryID=4294968486 lowPower=false headless=false removable=false unifiedMem=false location=1 maxBufferLength=4294967295 recWorkingSet=6098853587
+  families: apple7=false apple9=false mac2=true common3=true metal3=true
+  hasUnifiedMemory=false
+
+--- per-device MetalFX checks ---
+DEVICE: NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))
+  [spatial] supportsDevice=true
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)
+  [spatial] scaler created: colorUsage=1 outUsage=5
+  [spatial] cb.status=4 gpuStart=455.143784385 gpuEnd=455.144058817 err=nil
+  [spatial] out TL(B=0 G=0 R=255 A=255) TR(B=0 G=255 R=0 A=255) BL(B=255 G=0 R=0 A=255) BR(B=0 G=255 R=255 A=255)
+  [spatial] RESULT=PASS
+  [temporal] supportsDevice=true inScaleMin=1.0 max=2.0
+  [temporal] scaler created: colorUsage=1 depthUsage=1 motionUsage=1 outUsage=2
+  [temporal] frame0 cb.status=4 err=nil
+  [temporal] frame1 cb.status=4 err=nil
+  [temporal] out TL(B=0 G=0 R=255 A=255) TR(B=0 G=255 R=0 A=255) BL(B=255 G=0 R=0 A=255) BR(B=0 G=255 R=255 A=255)
+  [temporal] RESULT=PASS
+  [frameInterpolator] supportsDevice=false
+  [denoised] supportsDevice=false
+
+PROBE_DONE

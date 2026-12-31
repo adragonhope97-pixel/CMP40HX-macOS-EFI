@@ -1,0 +1,16 @@
+nvrm_xnu: CPU mappings share hub connections (NVRM_ONE_CONN_PER_MAP=unset, kext token maps yes)
+nvrm: upload queue async copy engine: found (engine type 0xb, 3D class 0xc597)
+nvk: command-pool chunks carved from shared slabs (NVK_CMDMEM_SLAB_KB=1024, 16 chunks per slab, spare 4, keep 1, idle 5000 ms)
+nvk: command-pool chunk recycler off (NVK_CMDMEM_RECYCLE=0, NVK_CMDMEM_LIVE_MAX=512)
+PROGRESS 基准 1/4：原生 1920×1080 …
+PROGRESS 基准 2/4：低分辨率 960×540 直出 …
+PROGRESS 基准 3/4：MetalFX Spatial 2× …
+PROGRESS 基准 4/4：MetalFX Temporal 2× …
+PROGRESS 导出 PNG 与 PSNR …
+REPORT date=2026-12-31 09:41:52 +0000 work=512 total=11.1s dir=/Users/macos_dragon/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence
+ROW native frames=1248 sec=3.04 fps=410.9 gpu_ms=2.40 psnr=- P_avg=137.2 P_max=149.4 util_avg=64 util_max=99 clk_max=1965 temp=40
+ROW low frames=1500 sec=0.99 fps=1509.3 gpu_ms=0.64 psnr=- P_avg=145.7 P_max=147.1 util_avg=98 util_max=98 clk_max=1950 temp=41
+ROW spatial frames=1500 sec=1.69 fps=889.3 gpu_ms=1.09 psnr=29.30 P_avg=161.3 P_max=164.0 util_avg=97 util_max=97 clk_max=1935 temp=42
+ROW temporal frames=816 sec=3.01 fps=271.3 gpu_ms=3.62 psnr=30.41 P_avg=163.2 P_max=164.7 util_avg=96 util_max=99 clk_max=1935 temp=44
+GAIN spatial=2.16 temporal=0.66
+HARNESS_DONE

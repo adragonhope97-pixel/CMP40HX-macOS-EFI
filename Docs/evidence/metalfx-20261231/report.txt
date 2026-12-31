@@ -1,0 +1,13 @@
+CMP40HX MetalFX benchmark — 2026-12-31 17:49:42
+device: NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A)) registryID=4294968486
+input=960x540  output=1920x1080  pixel-shading-work=1024
+
+native frames=592 sec=3.07 fps=193.1 gpu_ms=4.80 | P_avg=136.9W P_max=150.3W util_avg=74% util_max=100 clk_max=1950MHz temp_max=45C
+low frames=1500 sec=2.27 fps=662.0 gpu_ms=1.27 | P_avg=144.2W P_max=151.8W util_avg=97% util_max=98 clk_max=1935MHz temp_max=46C
+spatial frames=1456 sec=3.03 fps=481.0 gpu_ms=1.72 psnr=29.30 dB | P_avg=157.5W P_max=162.6W util_avg=99% util_max=99 clk_max=1935MHz temp_max=48C
+temporal frames=656 sec=3.02 fps=217.2 gpu_ms=4.28 psnr=30.41 dB | P_avg=161.5W P_max=163.9W util_avg=99% util_max=99 clk_max=1920MHz temp_max=49C
+
+spatial=2.49x native   temporal=1.13x native
+PSNR spatial  = 29.30 dB (vs native, work=0 capture)
+PSNR temporal = 30.41 dB (vs native, work=0 capture)
+evidence: 01_native_1920x1080.png / 02_low_960x540.png / 03_spatial_960x540_to_1920x1080.png / 04_temporal_960x540_to_1920x1080.png
