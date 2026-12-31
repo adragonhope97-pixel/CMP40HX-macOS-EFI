@@ -10,8 +10,8 @@
 
 ## 最新发布与稳定组合
 
-- **🖥️ 最新图形控制台：[CMP40HX 控制面板 v1.0](#controlpanel-v1)**（macOS 原生 SwiftUI，完整 3D 设置 + 40HX 独立渲染 + 硬件监控 + 三语界面）：
-  - **下载 DMG**：GitHub Release [`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)（`CMP40HX-ControlPanel-1.0.dmg` + `.sha256` 校验文件）
+- **🖥️ 最新图形控制台：[CMP40HX 控制面板 v1.05](#controlpanel-v1)**（macOS 原生 SwiftUI，完整 3D 设置 + 40HX 独立渲染 + MetalFX/FSR 超分 + 硬件监控 + 三语界面）：
+  - **下载 DMG**：GitHub Release [`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)（`CMP40HX-ControlPanel-1.05.dmg` + `.sha256` 校验文件）
   - **开源代码**：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)（一条脚本构建） · [详细功能介绍](#controlpanel-v1)
 - **✅ 稳定推荐 EFI：v3.5**（PCIe Gen2→Gen3 x16 解锁）：冷启动在 OpenCore 菜单选 **`CMP40HX Gen3 Unlock (EFI)`**（纯 Gen3 解锁，不做视频解锁实验），进系统后 root 下调至 Gen3。→ [v3.5 说明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [完整 EFI 树](EFI-v3.5-GEN2-GEN3-VERIFIED) · [Gen3 实测报告](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) · [调速工具](Tools/README.md)
 - **📚 审计与硬件资料**：[全项目 Bug 二进制级审计报告](Docs/research/15-BINARY-LEVEL-BUG-AUDIT.md) · [硬件明细 HARDWARE.md](HARDWARE.md) · [PCI 路径复核方法](Docs/pci-path-verification.md)
@@ -586,7 +586,7 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 <a id="toolbox-v0-1"></a>
 ## 二十四、40hxGen3 图形界面工具箱（macOS，v0.1）
 
-早期首版 GUI 工具箱（已被更新的 [`CMP40HX 控制面板 v1.0`](#controlpanel-v1) 在体验与 3D 设置上扩展升级；本版本仍保留供参考）。
+早期首版 GUI 工具箱（已被更新的 [`CMP40HX 控制面板 v1.05`](#controlpanel-v1) 在体验与 3D 设置上扩展升级；本版本仍保留供参考）。
 `40hxGen3` 是原生 SwiftUI + C helper 工具，源码在 [`Tools/40hxGen3/`](Tools/40hxGen3/)，DMG 下载见 Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)（`40hxGen3-v0.1.dmg`，附 `.sha256`）。
 
 - **九个页签**：Gen2→Gen3 切换、开机自动 Gen3、带宽基准、环境体检与一键修复、温度与风扇（手动滑块/可拖拽曲线）、40HX 专属渲染（IOSurface 跨 GPU 上屏 + 程序负载监测）、显卡主控面板（P1–P5 配置档）、硬件监控与日志（RUSD 曲线、CSV/PNG 报告、置顶悬浮窗）、满载烤机与基准。
@@ -611,29 +611,30 @@ CMP 40HX 是 class `0302` 的 headless 3D 控制器、无显示引擎。这正�
 - 仓库内目录：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/) · 本 beta 详细历史章节存档：[`Docs/v3.55Beta-详细说明存档.md`](Docs/v3.55Beta-详细说明存档.md)
 
 <a id="controlpanel-v1"></a>
-## 二十六、CMP40HX 控制面板 v1.0（macOS 原生显卡控制台 · 最新发布）
+## 二十六、CMP40HX 控制面板 v1.05（macOS 原生显卡控制台 · 最新发布）
 
-**CMP40HX 控制面板**是本项目最新推出的 macOS 原生显卡控制面板（SwiftUI 编写，源码完全开源）。它参照经典显卡控制面板的「左侧分类树 + 右侧功能页」布局重新设计，集成了完整的 **3D 设置（全局/程序）**、**40HX 独立渲染**、**实时 3D 画质预览**、**硬件监控/温控/PCIe Gen3 调速**，提供多语言界面与在线检查更新，并在「3D / 计算设置」分组内置 **MetalFX 超分**（Spatial / Temporal 实时预览与基准）。
+**CMP40HX 控制面板**是本项目最新推出的 macOS 原生显卡控制面板（SwiftUI 编写，源码完全开源）。它参照经典显卡控制面板的「左侧分类树 + 右侧功能页」布局重新设计，集成了完整的 **3D 设置（全局/程序）**、**40HX 独立渲染**、**实时 3D 画质预览**、**硬件监控/温控/PCIe Gen3 调速**，提供多语言界面与在线检查更新，并在「3D / 计算设置」分组内置 **MetalFX 超分**（Spatial / Temporal 实时预览与基准）与 **FSR 超分**（AMD FidelityFX EASU+RCAS Metal 移植）。
+
+> **v1.05 更新要点**：v1.01 新增 MetalFX 超分页与驱动钩子；v1.02 新增 Metal 全局覆盖层（6 项全局生效）；v1.03 新增屏幕空间后处理（FXAA/锐化/AO 近似/灰度纠正/MFAA）与强制 MSAA；v1.04 修复 OpenGL 渲染 GPU（NVAccel kext + SkyLight 拦截，GL 4.1 Metal on 40HX）；v1.05 转绿「负 LOD 偏移」「VR 可变速率超级取样」、系统体检新增「扩展驱动体检与补全」（NVAccel/NVRMFB/NVRMAGDC 内置源补全 + 重建 AuxKC）、新增 FSR 超分页与 CLI `cmp40hx-ctl`（驱动控制 + 带注释配置）。
 
 > **关于与 Windows 版的关系**：Windows 官方 NVIDIA 控制面板 8.1.969.0 商店包只有 PE 编译二进制（无源码，且依赖 WinRT/MFC、DXGI、NVAPI 与 Windows 驱动），无法直接重编译到 macOS。本面板是用原生 SwiftUI + IOKit/RUSD/RM 通道在 macOS 上重新实现的等价与扩展控制台。
 
 ### 26.1 下载与安装
 
-GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（注：仓库历史 tag `v1.0` 属于早期 EFI v1.0，故控制面板 Release tag 使用 `controlpanel-v1.0`，应用版本号显示为 **v1.0**）。
+GitHub Release：**[`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)**（应用版本号显示为 **v1.05**；历史 Release `controlpanel-v1.0` 与之并存）。
 
 | 资产 | 内容 | 链接 |
 |---|---|---|
-| `CMP40HX-ControlPanel-1.0.dmg` | macOS 安装镜像（拖入 Applications 即可） | [直接下载 DMG](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-1.0.dmg) |
-| `CMP40HX-ControlPanel-1.0.dmg.sha256` | DMG 的 SHA-256 校验文件 | [下载校验文件](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-1.0.dmg.sha256) |
-| `CMP40HX-ControlPanel-v1.0-source.zip` | 控制面板 v1.0 独立源码打包（亦可直接从 `Tools/` 获取） | [下载源码 zip](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.0/CMP40HX-ControlPanel-v1.0-source.zip) |
+| `CMP40HX-ControlPanel-1.05.dmg` | macOS 安装镜像（拖入 Applications 即可） | [直接下载 DMG](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg) |
+| `CMP40HX-ControlPanel-1.05.dmg.sha256` | DMG 的 SHA-256 校验文件 | [下载校验文件](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg.sha256) |
 
-- **源码目录**：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)
-- **安装步骤**：下载并挂载 DMG → 将 `CMP40HX-ControlPanel.app` 拖入 Applications → 首次打开右键图标选「**打开**」再确认一次（本应用为 ad-hoc 签名、未做 Apple 公证；信任源码可自行构建）。校验完整性：`shasum -a 256 -c CMP40HX-ControlPanel-1.0.dmg.sha256`。
+- **源码目录**：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)（v1.05 源码已随 main 分支同步，含 `FSREngine.swift`/`FSRViews.swift`/`cmp40hx-3dshim.m`/`cmp40hx-ctl.swift` 与带注释驱动键文档）
+- **安装步骤**：下载并挂载 DMG → 将 `CMP40HX-ControlPanel.app` 拖入 Applications → 首次打开右键图标选「**打开**」再确认一次（本应用为 ad-hoc 签名、未做 Apple 公证；信任源码可自行构建）。校验完整性：`shasum -a 256 -c CMP40HX-ControlPanel-1.05.dmg.sha256`。
 - **权限说明**：界面浏览与只读遥测免密码；点击「应用」写入驱动配置 `nvrm610.conf`、调节 PCIe 链路或风扇时会弹出 macOS 管理员密码框，请留意密码提示。
 - **从源码构建**（macOS 15+ / x86_64，只需 Xcode Command Line Tools）：
   ```bash
   cd Tools/CMP40HX-ControlPanel
-  bash build-control-panel.sh   # 输出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.0.dmg
+  bash build-control-panel.sh   # 输出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.05.dmg
   bash Tests/run-smoke.sh       # 可选：运行逻辑断言、真实 GitHub 检查更新与离屏渲染测试
   ```
 
@@ -645,7 +646,7 @@ GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/
 - **自动消失规则**：点击左侧边栏任意功能后，该宣传页立即消失，本次运行内不再出现；下次重新启动软件时再出现。
 
 **（2）管理 3D 设置 — 全局设置**
-- 按经典控制面板「功能 / 设置」双列表格呈现 **28 项设置**，点击任意行底部显示「**说明：**」「**典型的使用情形：**」，支持单项恢复默认、右上角「恢复默认设置」与底部 `应用 / 仅保存档案 / 放弃未写入更改`。
+- 按经典控制面板「功能 / 设置」双列表格呈现 **29 项设置**，点击任意行底部显示「**说明：**」「**典型的使用情形：**」，支持单项恢复默认、右上角「恢复默认设置」与底部 `应用 / 仅保存档案 / 放弃未写入更改`。
 - 每项左侧圆点如实标明生效通道（不展示假滑块）：
 
 | 圆点 | 含义 | 对应设置与底层实现（已在 40HX 真机验证） |
@@ -726,7 +727,7 @@ GitHub Release：**[`controlpanel-v1.0`](https://github.com/adragonhope97-pixel/
 > - **MetalFX upscaling**: Apple `MetalFX.framework` **Spatial / Temporal** scalers verified on the 40HX (NVMTL over NVK), 960×540 → 1920×1080 2×, PSNR ≈ 29–30 dB; at shading load `work=1024`, Spatial reaches **2.49×** native 1080p and Temporal 1.13×. Integrated into the control panel page 「3D / 计算设置 › MetalFX 超分」 (live preview, benchmark, evidence export). Frame Interpolator / Denoised Scaler are unsupported on the 40HX and greyed out truthfully. Evidence: [MetalFX verification](Docs/evidence/metalfx-20261231/README.md).
 > - Evidence (logs, RUSD power/clock/utilization charts, sources, repro): [Compute Adaptation Evidence](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md).
 
-- **Latest GUI: [CMP40HX Control Panel v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)** (`CMP40HX-ControlPanel-1.0.dmg` + `.sha256`) — native SwiftUI control panel with global/program 3D settings, 40HX dedicated rendering, 3D quality preview, hardware monitoring, Simplified Chinese / English / Traditional Chinese UI switcher, GitHub update check, and a **MetalFX upscaling** page (live Spatial 2× / Temporal 2× preview on the 40HX plus a measured benchmark with FPS / GPU ms / PSNR / RUSD telemetry; unsupported scalers greyed out). Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · Full Chinese feature guide: [§26](#controlpanel-v1).
+- **Latest GUI: [CMP40HX Control Panel v1.05](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)** (`CMP40HX-ControlPanel-1.05.dmg` + `.sha256`) — native SwiftUI control panel with global/program 3D settings, 40HX dedicated rendering, 3D quality preview, hardware monitoring, Simplified Chinese / English / Traditional Chinese UI switcher, GitHub update check, a **MetalFX upscaling** page (Spatial/Temporal live preview + measured benchmark + translated Frame Interp / Denoised preview modes), an **FSR upscaling** page (AMD FidelityFX EASU+RCAS port), OpenGL rendering GPU fix (GL 4.1 on 40HX), a kext checkup/repair section, the Metal global override layer (18 global items), and the `cmp40hx-ctl` driver CLI. Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · Full Chinese feature guide: [§26](#controlpanel-v1).
 - **Recommended stable EFI: v3.5** — cold boot → choose `CMP40HX Gen3 Unlock (EFI)` in OpenCore → in macOS run root PCIe speed to Gen3. [Notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [Gen3 report](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md).
 - **Older versions (brief)**:
   - `EFI v3.0` — first Metal compute release ([notes](EFI-v3.0-METAL-VERIFIED-README.md) · [journey](Docs/research/17-L6-METAL-JOURNEY.md)).
@@ -753,7 +754,7 @@ You are welcome to learn from, reuse and improve any of it under the non-commerc
 
 ### CMP 40HX Toolbox (macOS GUI, v0.1 — earlier toolbox)
 
-`40hxGen3` v0.1 is the earlier SwiftUI toolbox covering Gen2→Gen3 switching, auto-Gen3, bandwidth, ESP checkup, fan curves, cross-GPU rendering, telemetry/HUD and stress test. DMG in Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) (`40hxGen3-v0.1.dmg`, ad-hoc signed — right-click Open); source in [`Tools/40hxGen3/`](Tools/40hxGen3/). **For the latest 3D-settings and independent-render features, use [CMP40HX Control Panel v1.0](#controlpanel-v1).** Full original guide archived in [Docs/40hxGen3-v0.1-完整说明存档.md](Docs/40hxGen3-v0.1-完整说明存档.md).
+`40hxGen3` v0.1 is the earlier SwiftUI toolbox covering Gen2→Gen3 switching, auto-Gen3, bandwidth, ESP checkup, fan curves, cross-GPU rendering, telemetry/HUD and stress test. DMG in Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) (`40hxGen3-v0.1.dmg`, ad-hoc signed — right-click Open); source in [`Tools/40hxGen3/`](Tools/40hxGen3/). **For the latest 3D-settings and independent-render features, use [CMP40HX Control Panel v1.05](#controlpanel-v1).** Full original guide archived in [Docs/40hxGen3-v0.1-完整说明存档.md](Docs/40hxGen3-v0.1-完整说明存档.md).
 
 ### Introduction
 
@@ -1048,7 +1049,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 > - **MetalFX 超分**：Apple `MetalFX.framework` 的 **Spatial / Temporal** 縮放器已在本機 40HX（NVMTL over NVK）實測通過（960×540 → 1920×1080 2×，PSNR ≈ 29–30 dB），已整合進控制台「3D / 計算設定 › MetalFX 超分」頁；`Frame Interpolator` / `Denoised Scaler` 不支援（如實置灰）。證據：[MetalFX 實測](Docs/evidence/metalfx-20261231/README.md)。
 > - 完整證據：[運算適配驗證報告](Docs/evidence/v3.55Beta-vulkan-opencl-compute-20261227/README.md)。
 
-- **最新圖形控制台：[CMP40HX 控制面板 v1.0](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.0)**（DMG：`CMP40HX-ControlPanel-1.0.dmg`）——原生 SwiftUI 控制台，含完整 3D 設定、40HX 獨立渲染、畫質預覽、**MetalFX 超分**（Spatial / Temporal 2× 即時預覽與基準）、硬體監控、簡/繁/英三語切換與檢查更新。原始碼：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · 詳細說明：[§26（簡體）](#controlpanel-v1)。
+- **最新圖形控制台：[CMP40HX 控制面板 v1.05](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)**（DMG：`CMP40HX-ControlPanel-1.05.dmg`）——原生 SwiftUI 控制台，含完整 3D 設定、40HX 獨立渲染、畫質預覽、**MetalFX 超分**（Spatial / Temporal 即時預覽與基準）、**FSR 超分**（EASU+RCAS Metal 移植）、OpenGL 渲染 GPU 修復（GL 4.1 on 40HX）、擴展驅動體檢與補全、**Metal 全域覆蓋層**（18 項全域生效）、硬體監控、簡/繁/英三語切換與檢查更新。原始碼：[`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) · 詳細說明：[§26（簡體）](#controlpanel-v1)。
 - **穩定 EFI 推薦 v3.5**：冷啟動在 OpenCore 選 `CMP40HX Gen3 Unlock (EFI)`，進系統後以 root 調至 Gen3 x16（[v3.5 說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md)）。
 - **歷史版本簡介**：`v3.0`（首個 Metal 計算版，[說明](EFI-v3.0-METAL-VERIFIED-README.md)）· `v2.0`（RM/GSP 初通版，[說明](EFI-v2.0-RM-GSP-VERIFIED-README.md)）· `toolbox-v0.1`（早期工具箱，[Release](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)）· `v3.55Beta`（實驗視訊輸出 beta，未完成、僅供技術人員；日常算力請選 v3.5 的 `CMP40HX Gen3 Unlock (EFI)`）。
 
@@ -1058,7 +1059,7 @@ NullMoth's `measureBootRaster()` / `headWatch()` read BAR0 display raster/head r
 
 ### CMP 40HX 多功能工具箱（macOS 圖形介面，v0.1 — 早期工具箱）
 
-早期 `40hxGen3` v0.1 提供 Gen2/Gen3 切換、開機自動 Gen3、頻寬基準、環境體檢、風扇曲線、跨 GPU 渲染、遙測懸浮窗與烤機。下載：Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)（`40hxGen3-v0.1.dmg`，首次右鍵「打開」）；原始碼：[`Tools/40hxGen3/`](Tools/40hxGen3/)。**需要完整 3D 設定與 40HX 獨立渲染請使用最新 [CMP40HX 控制面板 v1.0](#controlpanel-v1)。**
+早期 `40hxGen3` v0.1 提供 Gen2/Gen3 切換、開機自動 Gen3、頻寬基準、環境體檢、風扇曲線、跨 GPU 渲染、遙測懸浮窗與烤機。下載：Release [`toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1)（`40hxGen3-v0.1.dmg`，首次右鍵「打開」）；原始碼：[`Tools/40hxGen3/`](Tools/40hxGen3/)。**需要完整 3D 設定與 40HX 獨立渲染請使用最新 [CMP40HX 控制面板 v1.05](#controlpanel-v1)。**
 
 ### 專案簡介
 
