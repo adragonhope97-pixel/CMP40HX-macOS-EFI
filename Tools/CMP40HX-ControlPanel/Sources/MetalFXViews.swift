@@ -180,12 +180,18 @@ struct MetalFXSettingsView: View {
     // MARK: 能力
 
     private func capChip(_ title: String, _ ok: Bool, _ okText: String, _ noText: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle")
-                .foregroundStyle(ok ? Color.green : Color.secondary)
+        capChipT(title, ok, okText, noText)
+    }
+    private func capChipT(_ title: String, _ ok: Bool, _ okText: String, _ noText: String, translatedText: String? = nil) -> some View {
+        let translated = !ok && translatedText != nil
+        return HStack(spacing: 8) {
+            Image(systemName: ok ? "checkmark.circle.fill" : (translated ? "wand.and.stars" : "xmark.circle"))
+                .foregroundStyle(ok ? Color.green : (translated ? Color.blue : Color.secondary))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 12, weight: .semibold))
-                Text(ok ? okText : noText).font(.system(size: 10)).foregroundStyle(ok ? .green : .secondary)
+                Text(ok ? okText : (translated ? translatedText! : noText))
+                    .font(.system(size: 10))
+                    .foregroundStyle(ok ? .green : (translated ? Color.blue : .secondary))
             }
             Spacer()
         }
@@ -199,10 +205,10 @@ struct MetalFXSettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(app.t("mfxCapsTitle")).font(.system(size: 13, weight: .semibold))
             HStack(spacing: 10) {
-                capChip(app.t("mfxSpatial"), model.caps.spatial, app.t("mfxSupported"), app.t("mfxUnsupported"))
-                capChip(app.t("mfxTemporal"), model.caps.temporal, app.t("mfxSupported"), app.t("mfxUnsupported"))
-                capChip(app.t("mfxFrameInterp"), model.caps.frameInterpolator, app.t("mfxSupported"), app.t("mfxUnsupported"))
-                capChip(app.t("mfxDenoised"), model.caps.denoised, app.t("mfxSupported"), app.t("mfxUnsupported"))
+                capChipT(app.t("mfxSpatial"), model.caps.spatial, app.t("mfxSupported"), app.t("mfxUnsupported"))
+                capChipT(app.t("mfxTemporal"), model.caps.temporal, app.t("mfxSupported"), app.t("mfxUnsupported"))
+                capChipT(app.t("mfxFrameInterp"), model.caps.frameInterpolator, app.t("mfxSupported"), app.t("mfxUnsupported"), translatedText: app.t("mfxTranslated"))
+                capChipT(app.t("mfxDenoised"), model.caps.denoised, app.t("mfxSupported"), app.t("mfxUnsupported"), translatedText: app.t("mfxTranslated"))
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(app.t("mfxDevice")): \(model.caps.deviceName)")
@@ -228,6 +234,8 @@ struct MetalFXSettingsView: View {
         case .low: return app.t("mfxModeLow")
         case .spatial: return app.t("mfxModeSpatial")
         case .temporal: return app.t("mfxModeTemporal")
+        case .frameInterp: return app.t("mfxModeFrameInterp")
+        case .denoised: return app.t("mfxModeDenoised")
         }
     }
     private func modeDesc(_ m: MetalFXPreviewMode) -> String {
@@ -236,6 +244,8 @@ struct MetalFXSettingsView: View {
         case .low: return app.t("mfxModeDescLow")
         case .spatial: return app.t("mfxModeDescSpatial")
         case .temporal: return app.t("mfxModeDescTemporal")
+        case .frameInterp: return app.t("mfxModeDescFrameInterp")
+        case .denoised: return app.t("mfxModeDescDenoised")
         }
     }
 
@@ -411,6 +421,8 @@ struct MetalFXSettingsView: View {
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(app.t("mfxNotesTitle")).font(.system(size: 12.5, weight: .semibold))
+            Text(app.t("mfxSummary")).font(.system(size: 11, weight: .medium)).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(app.t("mfxNotesBody")).font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -80,7 +80,7 @@ private struct SettingTable: View {
 
     private func dotColor(_ spec: SettingSpec) -> Color {
         switch spec.scope {
-        case .nvmtlConf, .nvmtlConfFps, .powerBoost: return .green
+        case .nvmtlConf, .nvmtlConfFps, .powerBoost, .metalGlobal: return .green
         case .previewOnly: return .orange
         case .profileOnly: return Color(red: 0.85, green: 0.6, blue: 0.1)
         case .unsupported: return .gray
@@ -153,9 +153,62 @@ private func scopeBadge(_ scope: SettingScope) -> (String, Color) {
     case .nvmtlConf: return ("● 驱动级全局生效（写入 nvrm610.conf 用户块，对新启动的 NVMTL 进程生效）", .green)
     case .nvmtlConfFps: return ("● 驱动级帧率限制（NVMTL_FPS_LIMIT 原生支持全局值及「程序名=帧率」按程序项，新启动进程生效）", .green)
     case .powerBoost: return ("● RM 硬件级升频保持（NV2080_CTRL_PERF_BOOST，已真机验证 status=0x0；通过管理员守护生效）", .green)
+    case .metalGlobal: return ("● Metal 全局覆盖层（libcmp40hx3d.dylib 注入拦截：打开上方总开关并应用后，对之后启动的 Metal 应用生效）", .green)
     case .previewOnly: return ("● 预览实时生效并保存档案（macOS 无对应的全局驱动强制覆盖键，本项直接作用于预览页画面）", .orange)
     case .profileOnly: return ("● 仅保存档案（本驱动栈无对应全局覆盖键；请查看说明中的原因）", Color(red: 0.8, green: 0.55, blue: 0.05))
     case .unsupported: return ("● 本机不支持（macOS / 当前驱动栈无此功能，保留以对照 Windows 原界面）", .gray)
+    }
+}
+
+/// 实现 / 非 Windows 原生接口统一标注：每个真实生效项的说明区顶部按类别显示（三语）
+enum ThreeDImplBadge {
+    static func text(_ id: String, _ lang: AppLanguage) -> String {
+        guard let key = implKey(for: id) else { return "" }
+        let zh: [String: String] = [
+            "sampler": "⚙ 实现：非 Windows 原生接口 — Metal 全局覆盖层（libcmp40hx3d.dylib DYLD 注入）拦截 -[NVMTLDevice newSamplerStateWithDescriptor:]，改写 MTLSamplerDescriptor（各向异性 / 过滤组合 / lodMinClamp）后交给 NVMTL 真实采样",
+            "layer": "⚙ 实现：非 Windows 原生接口 — Metal 全局覆盖层（DYLD 注入）强制 CAMetalLayer 的 displaySyncEnabled / maximumDrawableCount，并在 nextDrawable 按前后台状态节流",
+            "post": "⚙ 实现：非 Windows 原生接口 — Metal 全局覆盖层在 present 前把 drawable 拷入临时纹理做屏幕空间后处理（近似实现）再写回呈现",
+            "msaa": "⚙ 实现：非 Windows 原生接口 — 拦截 NVMTL 管线创建与 render pass，把颜色/深度附件换成 MSAA 纹理并真实 resolve",
+            "gl": "⚙ 实现：非 Windows 原生接口 — 拦截 SkyLight SLSAcceleratorForDisplayAlias 把显示别名加速器替换为 NVAccel，配合 NVAccel kext 的 IOGLBundleName=AppleMetalOpenGLRenderer（GL on Metal 4.1）",
+            "driver": "⚙ 实现：非 Windows 原生接口 — NVMTL 驱动原生环境键（NVMTL_*，写入 nvrm610.conf 用户块；Windows 对应项走注册表 / NVAPI）",
+            "rm": "⚙ 实现：非 Windows 原生接口 — NVIDIA RM 控制命令 NV2080_CTRL_PERF_BOOST（管理员守护持续请求 BOOST_TO_MAX）",
+        ]
+        let en: [String: String] = [
+            "sampler": "⚙ Implementation: not a native Windows API — the Metal global override layer (libcmp40hx3d.dylib DYLD injection) intercepts -[NVMTLDevice newSamplerStateWithDescriptor:] and rewrites MTLSamplerDescriptor (AF / filter combo / lodMinClamp) before NVMTL samples for real",
+            "layer": "⚙ Implementation: not a native Windows API — the override layer (DYLD injection) forces CAMetalLayer displaySyncEnabled / maximumDrawableCount and throttles nextDrawable by frontmost-app state",
+            "post": "⚙ Implementation: not a native Windows API — pre-present screen-space post pass on a copied temp texture, then written back to the drawable (approximation)",
+            "msaa": "⚙ Implementation: not a native Windows API — NVMTL pipeline creation & render-pass interception, swapping color/depth attachments for MSAA textures with a real resolve",
+            "gl": "⚙ Implementation: not a native Windows API — intercepts SkyLight SLSAcceleratorForDisplayAlias and swaps the display-alias accelerator for NVAccel, paired with the NVAccel kext IOGLBundleName=AppleMetalOpenGLRenderer (GL on Metal 4.1)",
+            "driver": "⚙ Implementation: not a native Windows API — native NVMTL driver env keys (NVMTL_*, written to the nvrm610.conf user block; the Windows counterpart uses registry / NVAPI)",
+            "rm": "⚙ Implementation: not a native Windows API — NVIDIA RM control command NV2080_CTRL_PERF_BOOST (a root daemon holds BOOST_TO_MAX)",
+        ]
+        let tc: [String: String] = [
+            "sampler": "⚙ 實現：非 Windows 原生介面 — Metal 全域覆蓋層（libcmp40hx3d.dylib DYLD 注入）攔截 -[NVMTLDevice newSamplerStateWithDescriptor:]，改寫 MTLSamplerDescriptor（各向異性 / 過濾組合 / lodMinClamp）後交給 NVMTL 真實取樣",
+            "layer": "⚙ 實現：非 Windows 原生介面 — Metal 全域覆蓋層（DYLD 注入）強制 CAMetalLayer 的 displaySyncEnabled / maximumDrawableCount，並在 nextDrawable 按前後台狀態節流",
+            "post": "⚙ 實現：非 Windows 原生介面 — Metal 全域覆蓋層在 present 前把 drawable 拷入暫存紋理做螢幕空間後處理（近似實現）再寫回呈現",
+            "msaa": "⚙ 實現：非 Windows 原生介面 — 攔截 NVMTL 管線建立與 render pass，把顏色/深度附件換成 MSAA 紋理並真實 resolve",
+            "gl": "⚙ 實現：非 Windows 原生介面 — 攔截 SkyLight SLSAcceleratorForDisplayAlias 把顯示別名加速器替換為 NVAccel，配合 NVAccel kext 的 IOGLBundleName=AppleMetalOpenGLRenderer（GL on Metal 4.1）",
+            "driver": "⚙ 實現：非 Windows 原生介面 — NVMTL 驅動原生環境鍵（NVMTL_*，寫入 nvrm610.conf 使用者區塊；Windows 對應項走登錄檔 / NVAPI）",
+            "rm": "⚙ 實現：非 Windows 原生介面 — NVIDIA RM 控制命令 NV2080_CTRL_PERF_BOOST（管理員守護持續請求 BOOST_TO_MAX）",
+        ]
+        switch lang {
+        case .zhHans: return zh[key] ?? ""
+        case .en: return en[key] ?? ""
+        case .zhHant: return tc[key] ?? ""
+        }
+    }
+
+    private static func implKey(for id: String) -> String? {
+        switch id {
+        case "aniso", "texTrilinear", "texAnisoOpt", "texLodBias", "texQuality": return "sampler"
+        case "tripleBuffer", "bgMaxFps", "vsync": return "layer"
+        case "sharpen", "mfaa", "fxaa", "aaGamma", "ambientOcc", "vrVrs": return "post"
+        case "aaMode", "aaSamples", "aaTransparency": return "msaa"
+        case "openglGpu": return "gl"
+        case "presentMethod", "lowLatency", "threadOpt", "shaderCache", "vrPreFrames", "metalFX", "maxFps": return "driver"
+        case "powerMode": return "rm"
+        default: return nil
+        }
     }
 }
 
@@ -164,7 +217,7 @@ private struct SpecDescriptionBlock: View {
     @ObservedObject private var app = AppSettings.shared
     private var scopeColor: Color {
         switch spec.scope {
-        case .nvmtlConf, .nvmtlConfFps, .powerBoost: return .green
+        case .nvmtlConf, .nvmtlConfFps, .powerBoost, .metalGlobal: return .green
         case .previewOnly: return .orange
         case .profileOnly: return Color(red: 0.8, green: 0.55, blue: 0.05)
         case .unsupported: return .gray
@@ -177,8 +230,28 @@ private struct SpecDescriptionBlock: View {
                 Text(app.t("descLabel")).font(.system(size: 12, weight: .semibold))
                 Text(ThreeDScopeBadge.text(spec.scope, app.language)).font(.system(size: 10.5, weight: .medium)).foregroundStyle(scopeColor)
             }
+            if !ThreeDImplBadge.text(spec.id, app.language).isEmpty {
+                Text(ThreeDImplBadge.text(spec.id, app.language))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(SpecTextTranslations.desc(spec.id, fallback: spec.desc, app.language)).font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if spec.id == "metalFX" {
+                let installed = ThreeDSettingsCatalog.metalFXDLSSRuntimeInstalled
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: installed ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(installed ? Color.green : Color.orange)
+                    Text(app.t(installed ? "mfx3dRuntimeOK" : "mfx3dRuntimeMissing"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(installed ? Color.green : Color.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 2)
+            }
 
             Text(app.t("scenLabel")).font(.system(size: 11.5, weight: .semibold)).padding(.top, 3)
             ForEach(SpecTextTranslations.scenarios(spec.id, fallback: spec.scenarios, app.language), id: \.self) { s in
@@ -205,10 +278,11 @@ struct Manage3DSettingsView: View {
     @State private var selectedSpecId = "lowLatency"
     @State private var showProgramResult = false
 
-    init(store: ThreeDSettingsStore, vm: SwitchViewModel, initialSubTab: Int = 0) {
+    init(store: ThreeDSettingsStore, vm: SwitchViewModel, initialSubTab: Int = 0, initialSpecId: String = "lowLatency") {
         self.store = store
         self.vm = vm
         self._subTab = State(initialValue: initialSubTab)
+        self._selectedSpecId = State(initialValue: initialSpecId)
     }
 
     private var currentProgramLabel: String {
@@ -243,6 +317,8 @@ struct Manage3DSettingsView: View {
                     }
                     .padding(.top, 2)
 
+                    metalGlobalToggle
+
                     if subTab == 0 {
                         globalSection
                     } else {
@@ -276,6 +352,28 @@ struct Manage3DSettingsView: View {
             Rectangle().fill(active ? Color.accentColor : Color.clear).frame(height: 2)
         }
         .onTapGesture { subTab = idx }
+    }
+
+    private var metalGlobalToggle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(
+                get: { store.metalGlobalEnabled },
+                set: { newVal in
+                    store.metalGlobalEnabled = newVal
+                    store.dirty = true
+                    store.save()
+                }
+            )) {
+                Text(app.t("metalGlobalTitle")).font(.system(size: 12, weight: .semibold))
+            }
+            .toggleStyle(.switch)
+            Text(app.t("metalGlobalHint")).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1))
     }
 
     private var globalSection: some View {
@@ -727,6 +825,7 @@ struct ImagePreviewSettingsView: View {
             case .nvmtlConf: return "● 驱动级全局生效（写入 nvrm610.conf 用户块，对新启动的 NVMTL 进程生效）"
             case .nvmtlConfFps: return "● 驱动级帧率限制（NVMTL_FPS_LIMIT 原生支持全局值及「程序名=帧率」按程序项，新启动进程生效）"
             case .powerBoost: return "● RM 硬件级升频保持（NV2080_CTRL_PERF_BOOST，已真机验证 status=0x0；通过管理员守护生效）"
+            case .metalGlobal: return "● Metal 全局覆盖层（libcmp40hx3d.dylib 注入拦截：打开总开关并应用后，对之后启动的 Metal 应用生效）"
             case .previewOnly: return "● 预览实时生效并保存档案（macOS 无对应的全局驱动强制覆盖键，本项直接作用于预览页画面）"
             case .profileOnly: return "● 仅保存档案（本驱动栈无对应全局覆盖键；请查看说明中的原因）"
             case .unsupported: return "● 本机不支持（macOS / 当前驱动栈无此功能，保留以对照 Windows 原界面）"
@@ -736,6 +835,7 @@ struct ImagePreviewSettingsView: View {
             "nvmtlConf": "● Driver-global (writes nvrm610.conf user block; applies to newly launched NVMTL processes)",
             "nvmtlConfFps": "● Driver FPS limit (NVMTL_FPS_LIMIT supports global and prog=fps entries; new processes)",
             "powerBoost": "● RM hardware boost hold (NV2080_CTRL_PERF_BOOST verified status=0x0 via root daemon)",
+            "metalGlobal": "● Metal global override layer (libcmp40hx3d.dylib injection; applies to newly launched Metal apps after the toggle is on and Apply is pressed)",
             "previewOnly": "● Live in 3D Preview & saved in profile (no global macOS driver override for this knob)",
             "profileOnly": "● Stored in profile only (no global override in this driver stack; see description)",
             "unsupported": "● Unsupported on this Mac / driver stack (kept for parity with Windows layout)"
@@ -744,6 +844,7 @@ struct ImagePreviewSettingsView: View {
             "nvmtlConf": "● 驅動級全域生效（寫入 nvrm610.conf 使用者區塊，對新啟動的 NVMTL 處理程序生效）",
             "nvmtlConfFps": "● 驅動級幀率限制（NVMTL_FPS_LIMIT 原生支援全域值與「程式名=幀率」項）",
             "powerBoost": "● RM 硬體級升頻保持（NV2080_CTRL_PERF_BOOST 已驗證 status=0x0，由管理員守護生效）",
+            "metalGlobal": "● Metal 全域覆蓋層（libcmp40hx3d.dylib 注入攔截：開啟總開關並套用後，對之後啟動的 Metal 應用生效）",
             "previewOnly": "● 預覽即時生效並儲存檔案（macOS 無對應全域驅動強制鍵，直接作用於預覽畫面）",
             "profileOnly": "● 僅儲存檔案（本驅動堆疊無對應全域覆寫鍵；詳見說明）",
             "unsupported": "● 本機不支援（macOS / 目前驅動堆疊無此功能，保留以對照 Windows 介面）"
@@ -757,6 +858,7 @@ struct ImagePreviewSettingsView: View {
         case .nvmtlConf: return "nvmtlConf"
         case .nvmtlConfFps: return "nvmtlConfFps"
         case .powerBoost: return "powerBoost"
+        case .metalGlobal: return "metalGlobal"
         case .previewOnly: return "previewOnly"
         case .profileOnly: return "profileOnly"
         case .unsupported: return "unsupported"

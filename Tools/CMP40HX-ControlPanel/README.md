@@ -1,11 +1,17 @@
-# CMP40HX 控制面板 v1.0（macOS 原生显卡控制台）
+# CMP40HX 控制面板 v1.05（macOS 原生显卡控制台）
 
 面向 CMP 40HX（`10DE:1F0B`）在 macOS 上的原生 SwiftUI 图形控制台，采用经典显卡控制面板的左侧分类树 + 右侧功能页布局，并深度集成 3D 设置（全局/程序）、40HX 独立渲染与 RUSD/RM 硬件监控。
 
 > **计算后端已适配**：在本控制面板配合开启 GSP 的正式 EFI（v3.5 `CMP40HX Gen3 Unlock (EFI)`）环境下，**Metal（NVMTL）、Vulkan（NVK，推荐物理地址 BDA 寻址）、OpenCL（CLVK + clspv on NVK）均已实机适配验证通过**。
 
 ## 下载与安装
-- 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.0`** → `CMP40HX-ControlPanel-1.0.dmg`（附 `.sha256` 校验文件）。
+- 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.05`** → `CMP40HX-ControlPanel-1.05.dmg`（附 `.sha256` 校验文件）。
+- **v1.05 变更摘要**（详见下文「版本历史」）：
+  - **v1.05**：「纹理过滤 - 负 LOD 偏移」「虚拟现实 - 可变速率超级取样」转由 Metal 全局覆盖层真实生效（采样器 lodMinClamp 放行/钳制；呈现前固定注视点半速率近似）；系统体检新增「扩展驱动体检与补全」（/Library/Extensions 扫描 + AuxKC/EFI 注入扩展列出 + NVAccel/NVRMFB/NVRMAGDC 内置源一键补全 + 重建 AuxKC）；侧栏 3D / 计算设置新增 **FSR 超分** 页（AMD FidelityFX FSR 空间超分 EASU+RCAS Metal 移植，FSR 4 为 AMD RDNA4 专属如实标注不可用）；CLI `cmp40hx-ctl`（nvrm610.conf 用户块驱动控制 + 带注释配置）。
+  - **v1.04**：修复「OpenGL 渲染 GPU」——NVAccel kext 发布 `IOGLBundleName=AppleMetalOpenGLRenderer` + shim 拦截 SkyLight 显示别名→加速器映射（openglGpu=nv），新启动的 OpenGL 进程默认落在 40HX（GL 4.1 Metal - 90.5）。
+  - **v1.03**：Metal 全局覆盖层新增屏幕空间后处理（FXAA/锐化/环境光遮蔽近似/灰度纠正/MFAA）与强制 MSAA（管线与 render pass 拦截、真实 resolve）、各向异性采样优化、VR 预渲染帧数。
+  - **v1.02**：新增「Metal 全局覆盖层」（libcmp40hx3d.dylib DYLD 注入）：各向异性过滤、后台帧率、垂直同步、三重缓冲、三线性优化、纹理过滤-质量 6 项全局生效。
+  - **v1.01**：新增「MetalFX 超分」页（Spatial/Temporal 真机实测 2.49×/1.13×）与 MetalFX 超分（驱动钩子）项（NVMTL_DLSS/_FG/_RR）。
 - 首次打开若提示无法验证开发者：右键 `CMP40HX-ControlPanel.app` → **打开** → 再点一次**打开**（未做 Apple 公证，源码完全公开可自行构建）。
 - **强烈建议先把 App 拷入「应用程序」（`/Applications`）再启动**，不要直接从 DMG 窗口里双击运行：直接跑 DMG 内 App 会触发 macOS App Translocation（隔离到临时路径运行）。
 - **v1.0 功能更新（覆盖原 DMG 同名发布）**：侧栏「3D / 计算设置」新增 **MetalFX 超分** 页（Spatial / Temporal 实时预览 + 实测基准 + PNG/报告证据导出，详见功能总览第 7 项）。

@@ -186,7 +186,7 @@ enum L10n {
         "tableLabel": ("设置(S):", "Settings(S):", "設定(S):"),
         "colFeature": ("功能", "Feature", "功能"),
         "colSetting": ("设置", "Setting", "設定"),
-        "legendGreen": ("驱动全局生效", "Driver global", "驅動全域生效"),
+        "legendGreen": ("驱动 / 全局生效", "Driver / global", "驅動 / 全域生效"),
         "legendOrange": ("预览实时/档案", "Preview/profile", "預覽即時/檔案"),
         "legendGold": ("仅档案保留", "Profile only", "僅檔案保留"),
         "legendGray": ("本机不支持", "Unsupported", "本機不支援"),
@@ -265,7 +265,7 @@ enum L10n {
         "welcomeCrumbSub": ("本页仅在每次启动软件时初始显示，点击左侧任意功能即进入功能页", "Shown only on launch. Click any sidebar feature to begin.", "本頁僅在每次啟動時初始顯示，點擊左側任意功能即進入"),
         "welcomeTitle": ("CMP40HX Gen3 — Unlock the Potential", "CMP40HX Gen3 — Unlock the Potential", "CMP40HX Gen3 — Unlock the Potential"),
         "welcomeTagline": ("CMP 40HX 专业计算卡 PCIe Gen2→Gen3 全速解锁与 macOS 全能算力平台", "Unlock PCIe Gen2 → Gen3 bandwidth and full macOS compute potential on CMP 40HX.", "CMP 40HX 專業計算卡 PCIe Gen2→Gen3 全速解鎖與 macOS 全能算力平台"),
-        "welcomeHighlights": ("GSP 固件加载与 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 通用计算实测通过  ✅   ·   PCIe Gen3 x16 解锁  ✅", "GSP & GPU init ✅  ·  Metal / Vulkan / OpenCL verified ✅  ·  PCIe Gen3 x16 ✅", "GSP 載入與 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 實測通過  ✅   ·   PCIe Gen3 x16 解鎖  ✅"),
+        "welcomeHighlights": ("GSP 固件加载与 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 计算实测通过  ✅   ·   MetalFX Spatial / Temporal 超分  ✅   ·   PCIe Gen3 x16 解锁  ✅", "GSP & GPU init ✅  ·  Metal / Vulkan / OpenCL compute ✅  ·  MetalFX Spatial / Temporal ✅  ·  PCIe Gen3 x16 ✅", "GSP 載入與 GPU 初始化  ✅   ·   Metal / Vulkan / OpenCL 運算實測通過  ✅   ·   MetalFX Spatial / Temporal 超分  ✅   ·   PCIe Gen3 x16 解鎖  ✅"),
         "welcomeOpenGitHub": ("前往项目 GitHub（欢迎 Star / 贡献代码）", "Open Project on GitHub (Star / Contribute)", "前往專案 GitHub（歡迎 Star / 貢獻程式碼）"),
         "welcomeHint": ("提示：本宣传页每次启动仅显示一次，点击左侧任意功能后不再出现。", "This splash page appears once per launch and closes when you pick a feature.", "提示：本宣傳頁每次啟動僅顯示一次，點擊左側任意功能後不再出現。"),
 
@@ -273,7 +273,7 @@ enum L10n {
         "currentVersion": ("当前版本", "Current Version", "目前版本"),
         "checkUpdate": ("检查更新", "Check for Updates", "檢查更新"),
         "updateChecking": ("正在连接 GitHub 查询项目最新 Release…", "Querying GitHub for latest release…", "正在連線 GitHub 查詢最新 Release…"),
-        "updateRepoNote": ("注：GitHub Releases 对应 EFI/工具箱发布版本；控制面板当前版本为 v1.0。", "Note: repo releases track EFI/toolbox releases; this control panel is v1.0.", "註：GitHub Releases 對應 EFI/工具箱版本；控制面板目前版本為 v1.0。"),
+        "updateRepoNote": ("注：GitHub Releases 对应 EFI/工具箱发布版本；控制面板当前版本为 v1.05。", "Note: repo releases track EFI/toolbox releases; this control panel is v1.05.", "註：GitHub Releases 對應 EFI/工具箱版本；控制面板目前版本為 v1.05。"),
         "openReleasesPage": ("在浏览器中打开发布页", "Open Releases in Browser", "在瀏覽器開啟發布頁"),
 
         // MetalFX 超分页
@@ -291,7 +291,12 @@ enum L10n {
         "mfxRegID": ("NVAccel registryID", "NVAccel registryID", "NVAccel registryID"),
         "mfxTemporalScale": ("Temporal 输入缩放范围", "Temporal input scale range", "Temporal 輸入縮放範圍"),
         "mfxLiveUnavailable": ("不可用：", "Unavailable: ", "不可用："),
-        "mfxUnsupportedNote": ("Frame Interpolator 与 Denoised Scaler 在当前 40HX 驱动栈（NVMTL 底层 NVK）上 supportsDevice 返回不支持，界面如实置灰，不提供假开关。", "Frame Interpolator and Denoised Scaler report unsupported on the current 40HX driver stack (NVMTL over NVK); they are greyed out truthfully with no fake toggles.", "Frame Interpolator 與 Denoised Scaler 在目前 40HX 驅動堆疊（NVMTL 底層 NVK）上回報不支援，介面如實置灰，不提供假開關。"),
+        "mfxUnsupportedNote": ("Frame Interpolator 与 Denoised Scaler 在当前 40HX 驱动栈（NVMTL 底层 NVK）上 supportsDevice 返回不支持（MetalFX.framework 拒绝为 NVMTL 创建实例，伪装 apple8 family 后 Denoised 仍会触发 MPS 预编译 kernel 翻译失败），界面如实标注；两者提供「转译近似」预览模式（实验，非原生实现）。", "Frame Interpolator and Denoised Scaler report unsupported on the current 40HX driver stack (NVMTL over NVK; MetalFX.framework refuses instance creation for NVMTL, and even with the apple8 family faked the Denoised scaler still hits an MPS pre-compiled kernel translation failure), so they are labeled truthfully; both offer a translated-approximation preview mode (experimental, not native).", "Frame Interpolator 與 Denoised Scaler 在目前 40HX 驅動堆疊（NVMTL 底層 NVK）上回報不支援（MetalFX.framework 拒絕為 NVMTL 建立實例，偽裝 apple8 family 後 Denoised 仍會觸發 MPS 預編譯 kernel 翻譯失敗），介面如實標註；兩者提供「轉譯近似」預覽模式（實驗，非原生實現）。"),
+        "mfxTranslated": ("本机不支持 · 转译近似可用（实验）", "Unsupported natively · translated approximation available (experimental)", "本機不支援 · 轉譯近似可用（實驗）"),
+        "mfxModeFrameInterp": ("帧插值（转译）", "Frame Interp (translated)", "幀插值（轉譯）"),
+        "mfxModeDescFrameInterp": ("Apple Frame Interpolator 本机不支持（MetalFX.framework 对 NVMTL 拒绝创建）。转译近似：Temporal Scaler 输出与上一帧做 50% 混合生成插值帧，隔帧交替呈现（近似 2× 帧率；无真运动补偿，快速移动会有拖影）。实验特性，非原生实现。", "Apple Frame Interpolator is unsupported here (MetalFX.framework refuses creation for NVMTL). Translated approximation: mix the Temporal Scaler output with the previous frame at 50% to form an interpolated frame, alternating frames for a ~2× cadence (no true motion compensation; fast motion smears). Experimental, not native.", "Apple Frame Interpolator 本機不支援（MetalFX.framework 對 NVMTL 拒絕建立）。轉譯近似：Temporal Scaler 輸出與上一幀做 50% 混合產生插值幀，隔幀交替呈現（近似 2× 幀率；無真運動補償，快速移動會有拖影）。實驗特性，非原生實現。"),
+        "mfxModeDenoised": ("时域降噪（转译）", "Denoised (translated)", "時域降噪（轉譯）"),
+        "mfxModeDescDenoised": ("Apple Temporal Denoised Scaler 本机不支持（framework 拒绝创建，内部 MPS 预编译 kernel 亦无法翻译）。转译近似：Temporal Scaler 时域累积输出 + 3×3 亮度双边降噪。实验特性，非原生实现。", "Apple Temporal Denoised Scaler is unsupported here (framework refuses creation and its internal MPS pre-compiled kernels cannot translate). Translated approximation: Temporal Scaler temporal accumulation + a 3×3 luminance bilateral filter. Experimental, not native.", "Apple Temporal Denoised Scaler 本機不支援（framework 拒絕建立，內部 MPS 預編譯 kernel 亦無法翻譯）。轉譯近似：Temporal Scaler 時域累積輸出 + 3×3 亮度雙邊降噪。實驗特性，非原生實現。"),
         "mfxPreviewTitle": ("实时预览（40HX 渲染 → MetalFX → 屏幕）", "Live Preview (40HX render → MetalFX → screen)", "即時預覽（40HX 渲染 → MetalFX → 螢幕）"),
         "mfxLiveFPS": ("实时 FPS", "Live FPS", "即時 FPS"),
         "mfxModeNative": ("原生 1920×1080", "Native 1920×1080", "原生 1920×1080"),
@@ -324,6 +329,14 @@ enum L10n {
         "mfxPsnrLabel": ("PSNR 为 work=0 干净画面与原生 1080p 对比（越高越接近原生画质）；FPS/GPU ms 为各组工作负载下的真实测量值。", "PSNR compares the clean work=0 frame against native 1080p (higher = closer to native). FPS / GPU ms are real measurements under the selected shading load.", "PSNR 為 work=0 乾淨畫面與原生 1080p 對比（越高越接近原生畫質）；FPS / GPU ms 為各組工作負載下的真實測量值。"),
         "mfxNotesTitle": ("实现说明与限制", "Implementation notes & limits", "實作說明與限制"),
         "mfxNotesBody": ("· 管线：40HX 原生 Metal 设备（NVMTL，底层 NVK）离屏渲染；MetalFX 由系统 MetalFX.framework 提供，Scaler 在我们的 MTLCommandBuffer 上编码执行，结果经全屏呈现到 MTKView。\n· Temporal 需要颜色 + 深度 + 运动矢量（每帧按 prevMVP/curMVP 计算屏幕像素位移，jitter 用 Halton 2/3 序列 ±0.5px，motionVectorScale=1.0）。\n· 实时预览以固定 1920×1080 离屏输出，等比缩放到窗口；与基准使用同一渲染器与同一组 Scaler 的独立实例。\n· 基准数字受当前机器负载影响；每次运行都会重写证据目录中的 PNG 与 report.txt。", "· Pipeline: offscreen rendering on the 40HX native Metal device (NVMTL over NVK); MetalFX comes from the system MetalFX.framework and its scalers are encoded on our MTLCommandBuffer, then presented to the MTKView.\n· Temporal uses color + depth + motion vectors (screen-space pixel motion from prevMVP/curMVP, Halton 2/3 jitter ±0.5px, motionVectorScale=1.0).\n· The live preview renders to a fixed 1920×1080 offscreen target and aspect-fits it to the view; the benchmark uses the same renderer with its own scaler instances.\n· Benchmark numbers depend on current system load; each run rewrites PNGs and report.txt in the evidence folder.", "· 管線：40HX 原生 Metal 裝置（NVMTL，底層 NVK）離屏渲染；MetalFX 由系統 MetalFX.framework 提供，Scaler 在我們的 MTLCommandBuffer 上編碼執行，結果經全螢幕呈現到 MTKView。\n· Temporal 需要顏色 + 深度 + 運動向量（每幀按 prevMVP/curMVP 計算螢幕像素位移，jitter 用 Halton 2/3 序列 ±0.5px，motionVectorScale=1.0）。\n· 即時預覽以固定 1920×1080 離屏輸出，等比縮放到視窗；與基準使用同一渲染器與同一組 Scaler 的獨立實例。\n· 基準數字受目前機器負載影響；每次執行都會重寫證據目錄中的 PNG 與 report.txt。"),
+        // v1.01 更新说明（MetalFX）
+        "verHistoryTitle": ("v1.05 更新说明", "What's new in v1.05", "v1.05 更新說明"),
+        "verHistoryBody": ("【v1.05】「纹理过滤 - 负 LOD 偏移」与「虚拟现实 - 可变速率超级取样」两项从「仅存档」升级为 Metal 全局覆盖层真实生效：负 LOD 偏移由采样器层 lodMinClamp 实现——允许 = 把 40HX 采样器 lodMinClamp 从默认 0 放宽到 -4.0（放行负 LOD），锁定（Clamp）= 强制钳到 0；真机实测 lodMinClamp 钳制生效（2.5/3.0 → mip2/mip3，读数 170→157/145），但当前 NVMTL 后端把负 lodMinClamp 归一化到 mip0（-4 与 0 画面一致），允许/锁定画面差异暂不可观察，已如实说明。VR 可变速率超级取样由呈现前固定注视点后处理实现——始终打开 = 中心区（半径 ≤0.42）保持 1:1 全速率原像素、0.42→0.92 平滑过渡、边缘（≥0.92）为 2×2 邻域平均的半速率降采样；自动 = 仅 ≥1920×1080 像素启用；关 = 不处理；真机验证中心像素与未启用一致、四角方差显著下降（NVMTL 原生栅格化速率图实测不支持，故为屏幕空间近似）。转绿项 26/29（剩 3 灰）；所有绿项说明区新增统一实现标注（如何实现 + 非 Windows 原生接口：采样器描述改写 / CAMetalLayer 属性强制 / 屏幕空间后处理 / MSAA 拦截 / SkyLight 拦截 / NVMTL 环境键 / RM 控制命令）。\\n\\n【v1.04】修复「管理 3D 设置 › OpenGL 渲染 GPU」：配合 NVAccel kext 新增 IOGLBundleName=AppleMetalOpenGLRenderer，并由「Metal 全局覆盖层」拦截 SkyLight 显示别名→加速器映射（openglGpu=nv），OpenGL 应用现在真正可选/默认使用 40HX——打开总开关、把该项设为「偏好 CMP 40HX」并应用后，新启动的 OpenGL 进程 CGL 渲染器为 40HX（id 0x01027f00，8192 MB），实测 GL_VENDOR=NVIDIA / GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A)) / GL_VERSION=4.1 Metal - 90.5，离屏 FBO 清屏/回读正确；「自动」保持显示 GPU（Intel）。转绿项 24/29（剩 2 橙金：纹理过滤-负 LOD 偏移、VR 可变速率超级取样；3 灰未动）。\\n\\n【v1.03】「Metal 全局覆盖层」扩展：新增屏幕空间后处理（FXAA、图像锐化、环境光遮蔽近似、平滑处理-灰度纠正、多帧采样近似 MFAA）与强制 MSAA（平滑处理-模式/设置/透明度：拦截管线与 render pass，真实 MSAA resolve）、各向异性采样优化、VR 预渲染帧数（NVMTL_GSUB_INFLIGHT 与低延时模式取小合并）；转绿项由 6 增至 15（29 项中 23 绿 / 3 橙金 / 3 灰）。真机验证：FXAA 硬边过渡像素 0→212、强制 4x MSAA 0→152 且深度正常 resolve、锐化方差 4236.8→5003.7、AO 均值 40.07→38.06、MFAA 两帧 404→604。\n\n【v1.02】新增「Metal 全局覆盖层」（管理 3D 设置顶部开关）：各向异性过滤、后台应用程序最大帧速率、垂直同步、三重缓冲、三线性优化、纹理过滤-质量 6 项由 /Library/NullMoth/libcmp40hx3d.dylib 注入层全局生效（对之后启动的 Metal 应用生效；真机实测注入后 40HX 采样渲染 0.200→0.498，CAMetalLayer 属性被强制；其余确实无 macOS 对应机制的项保持橙色/金色如实标注）。\n\n【v1.01】新增「MetalFX 超分」页（侧栏 3D / 计算设置）：Apple MetalFX.framework 的 Spatial（空间放大）与 Temporal（时域放大）缩放器在本机 40HX 上实测可用——960×540 渲染经 MetalFX 2× 超分到 1920×1080。页面含：能力实时探测（Frame Interpolator / Denoised Scaler 本机不支持，如实置灰）、四档实时预览与实时 FPS、实测基准（FPS / GPU ms / 相对原生 / PSNR / RUSD 功耗频率利用率遥测）和 PNG+报告证据导出。本机参考（Gen3 x16，像素着色负载 1024）：Spatial 2× 481 FPS（2.49× 原生，PSNR 29.30 dB）；Temporal 2× 217 FPS（1.13×，PSNR 30.41 dB）。同时在「管理 3D 设置」新增「MetalFX 超分（驱动钩子）」项：可按全局或按程序把应用的 MetalFX 调用交给 NVMTL 驱动的 DLSS 原生管线（NVMTL_DLSS / _FG / _RR，需 /Library/NullMoth/dlss 运行时；未安装时驱动回落系统 MetalFX 路径并如实标注）。", "New in v1.05: Texture Filtering - Negative LOD Bias and VR - Variable Rate Supersampling are upgraded from profile-only to real Metal global-override items. Negative LOD Bias is implemented in the sampler layer via lodMinClamp: Allow widens the 40HX sampler lodMinClamp from the default 0 to -4.0 (permits negative LOD); Clamp forces negative values to 0. Measured: lodMinClamp clamping works (2.5/3.0 -> mip2/mip3, reads 170->157/145), but the current NVMTL backend normalizes negative lodMinClamp to mip0 (-4 and 0 render identically), so Allow vs Clamp is not visually observable yet and is labeled as such. VR Variable Rate Supersampling is implemented as a fixed-fovea pre-present post pass: Always On keeps center pixels (radius <= 0.42) at 1:1 full rate, blends 0.42->0.92 and 2x2-averages the outer area (>= 0.92) at half rate; Auto enables only at >= 1920x1080 pixels; Off does nothing. Verified: center pixels match the unrestricted output and corner variance drops clearly (NVMTL reports no native rasterization rate map support, hence the screen-space approximation). Green items now 26/29 (3 grey left). Every green item's description now shows a unified implementation badge (how it is implemented + not a native Windows API: sampler descriptor rewrite / CAMetalLayer property forcing / screen-space post pass / MSAA interception / SkyLight interception / NVMTL env keys / RM control command).\\n\\nv1.04: fixed Manage 3D Settings › OpenGL Rendering GPU: with a new NVAccel kext property (IOGLBundleName=AppleMetalOpenGLRenderer) plus a Metal global override layer intercept of SkyLight's display-alias-to-accelerator mapping (openglGpu=nv), OpenGL apps can really pick/default to the 40HX. With the layer enabled and the item set to Prefer CMP 40HX, newly launched OpenGL processes get the 40HX CGL renderer (id 0x01027f00, 8192 MB) by default: GL_VENDOR=NVIDIA, GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A)), GL_VERSION=4.1 Metal - 90.5, offscreen FBO clears/reads back correctly; Auto keeps the display GPU (Intel). Green items now 24/29 (2 orange-gold left: Texture LOD Bias, VR Variable Rate Supersampling; 3 grey untouched).\\n\\nv1.03: the Metal global override layer is extended with screen-space post-processing (FXAA, sharpening, color-space ambient occlusion approximation, gamma-correct blending and MFAA-like temporal multi-frame sampling) and forced MSAA (AA mode/settings/transparency via pipeline and render-pass interception with real MSAA resolve), plus anisotropic sampling optimization and VR pre-rendered frames (NVMTL_GSUB_INFLIGHT merged by minimum with Low Latency Mode). Green items rise from 6 to 15 (23 green / 3 orange-gold / 3 grey of 29). Verified: FXAA edge pixels 0->212, forced 4x MSAA 0->152 with depth resolved, sharpen variance 4236.8->5003.7, AO mean 40.07->38.06, MFAA frames 404->604.\n\nv1.02: the Metal global override layer (toggle at the top of Manage 3D Settings) makes six items truly global through the injected /Library/NullMoth/libcmp40hx3d.dylib: Anisotropic Filtering, Background Max Frame Rate, Vertical Sync, Triple Buffering, Trilinear Optimization and Texture Filtering Quality (applies to newly launched Metal apps; measured: the 40HX sampled render changes 0.200 -> 0.498 and CAMetalLayer properties are forced; items with no real macOS mechanism stay orange/gold truthfully).\n\nv1.01: New MetalFX Upscaling page (sidebar 3D / Compute): Apple MetalFX.framework Spatial and Temporal scalers are verified on this 40HX — render at 960×540 and upscale 2× to 1920×1080. The page provides: live capability probing (Frame Interpolator / Denoised Scaler unsupported here and greyed out truthfully), a 4-mode live preview with live FPS, a measured benchmark (FPS / GPU ms / ratio vs native / PSNR / RUSD power-clock-utilization telemetry) and PNG+report evidence export. Reference on this machine (Gen3 x16, pixel shading load 1024): Spatial 2× 481 FPS (2.49× native, PSNR 29.30 dB); Temporal 2× 217 FPS (1.13×, PSNR 30.41 dB). Also added Manage 3D Settings › MetalFX Upscaling (driver hooks): globally or per program, hand an app MetalFX calls to the NVMTL driver DLSS pipeline (NVMTL_DLSS / _FG / _RR; needs the /Library/NullMoth/dlss runtime, otherwise the driver falls back to the system MetalFX path as labeled).", "【v1.05】「紋理過濾 - 負 LOD 偏移」與「虛擬實境 - 可變速率超級取樣」兩項從「僅存檔」升級為 Metal 全域覆蓋層真實生效：負 LOD 偏移由取樣器層 lodMinClamp 實現——允許 = 把 40HX 取樣器 lodMinClamp 從預設 0 放寬到 -4.0（放行負 LOD），鎖定（Clamp）= 強制鉗到 0；真機實測 lodMinClamp 鉗制生效（2.5/3.0 → mip2/mip3，讀數 170→157/145），但目前 NVMTL 後端把負 lodMinClamp 歸一化到 mip0（-4 與 0 畫面一致），允許/鎖定差异暫不可觀察，已如實說明。VR 可變速率超級取樣由呈現前固定注視點後處理實現——始終開啟 = 中心區（半徑 ≤0.42）維持 1:1 全速率原像素、0.42→0.92 平滑過渡、邊緣（≥0.92）為 2×2 鄰域平均的半速率降取樣；自動 = 僅 ≥1920×1080 像素啟用；關 = 不處理；真機驗證中心像素與未啟用一致、四角方差明顯下降（NVMTL 原生光柵化速率圖實測不支援，故為螢幕空間近似）。轉綠項 26/29（剩 3 灰）；所有綠項說明區新增統一實現標註（如何實現 + 非 Windows 原生介面：取樣器描述改寫 / CAMetalLayer 屬性強制 / 螢幕空間後處理 / MSAA 攔截 / SkyLight 攔截 / NVMTL 環境鍵 / RM 控制命令）。\\n\\n【v1.04】修復「管理 3D 設定 › OpenGL 渲染 GPU」：搭配 NVAccel kext 新增 IOGLBundleName=AppleMetalOpenGLRenderer，並由「Metal 全域覆蓋層」攔截 SkyLight 顯示別名→加速器映射（openglGpu=nv），OpenGL 應用現在真正可選/預設使用 40HX——開啟總開關、把該項設為「偏好 CMP 40HX」並套用後，新啟動的 OpenGL 處理程序 CGL 渲染器為 40HX（id 0x01027f00，8192 MB），實測 GL_VENDOR=NVIDIA / GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A)) / GL_VERSION=4.1 Metal - 90.5，離屏 FBO 清除/回讀正確；「自動」保持顯示 GPU（Intel）。轉綠項 24/29（剩 2 橙金：紋理過濾-負 LOD 偏移、VR 可變速率超級取樣；3 灰未動）。\\n\\n【v1.03】「Metal 全域覆蓋層」擴充：新增螢幕空間後處理（FXAA、影像銳化、環境光遮蔽近似、灰度糾正、多幀取樣近似 MFAA）與強制 MSAA（平滑處理-模式/設定/透明度：攔截管線與 render pass，真實 MSAA resolve）、各向異性取樣最佳化、VR 預渲染幀數（NVMTL_GSUB_INFLIGHT 與低延時模式取小合併）；轉綠項由 6 增至 15（29 項中 23 綠 / 3 橙金 / 3 灰）。真機驗證：FXAA 邊緣過渡像素 0→212、強制 4x MSAA 0→152 且深度正常 resolve、銳化方差 4236.8→5003.7、AO 均值 40.07→38.06、MFAA 兩幀 404→604。\n\n【v1.02】新增「Metal 全域覆蓋層」（管理 3D 設定頂部開關）：各向異性過濾、背景最大幀速率、垂直同步、三重緩衝、三線性最佳化、紋理過濾-品質 6 項由 /Library/NullMoth/libcmp40hx3d.dylib 注入層全域生效（對之後啟動的 Metal 應用生效；真機實測注入後 40HX 取樣渲染 0.200→0.498，CAMetalLayer 屬性被強制；其餘確實無 macOS 對應機制的項保持橘色/金色如實標註）。\n\n【v1.01】新增「MetalFX 超分」頁（側邊欄 3D / 計算設定）：Apple MetalFX.framework 的 Spatial（空間放大）與 Temporal（時域放大）縮放器在本機 40HX 上實測可用——960×540 渲染經 MetalFX 2× 超分到 1920×1080。頁面含：能力即時探測（Frame Interpolator / Denoised Scaler 本機不支援，如實置灰）、四檔即時預覽與即時 FPS、實測基準（FPS / GPU ms / 相對原生 / PSNR / RUSD 功耗頻率利用率遙測）與 PNG+報告證據匯出。本機參考（Gen3 x16，像素著色負載 1024）：Spatial 2× 481 FPS（2.49× 原生，PSNR 29.30 dB）；Temporal 2× 217 FPS（1.13×，PSNR 30.41 dB）。同時在「管理 3D 設定」新增「MetalFX 超分（驅動鉤子）」項：可按全域或按程式把應用的 MetalFX 呼叫交給 NVMTL 驅動的 DLSS 原生管線（NVMTL_DLSS / _FG / _RR，需 /Library/NullMoth/dlss 執行階段；未安裝時驅動回落系統 MetalFX 路徑並如實標註）。"),
+        "metalGlobalTitle": ("Metal 全局覆盖层（实验）：让绿色项对之后启动的 Metal 应用生效", "Metal global override layer (experimental): make the green items apply to newly launched Metal apps", "Metal 全域覆蓋層（實驗）：讓綠色項對之後啟動的 Metal 應用生效"),
+        "metalGlobalHint": ("打开后点「应用」：安装 /Library/NullMoth/libcmp40hx3d.dylib，写入 cmp40hx-3d-override.plist，并通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES（只注入当前登录用户的非 root 进程；跳过 WindowServer / Finder / Dock / 本面板）。覆盖 18 项：采样器层（各向异性过滤、纹理过滤-质量、三线性优化、各向异性采样优化、负 LOD 偏移 lodMinClamp 放行/钳制）、呈现层（垂直同步、三重缓冲、后台最大帧速率）、屏幕空间后处理（FXAA、图像锐化、环境光遮蔽近似、灰度纠正、多帧采样近似 MFAA、VR 可变速率超级取样-固定注视点半速率近似）、强制 MSAA（平滑处理-模式/设置/透明度）、OpenGL 渲染 GPU（显示别名→NVAccel，走 AppleMetalOpenGLRenderer）；VR 预渲染帧数走驱动键 NVMTL_GSUB_INFLIGHT。程序设置中的单独值按可执行名覆盖全局。已真机验证采样、图层、后处理与强制 MSAA 均产生真实 GPU 输出差异；关闭总开关后再次「应用」会移除注入环境。仅对应用之后新启动的进程生效；后处理与强制 MSAA 为实验特性，默认全部为安全放行值。", "Turn on and press Apply: installs /Library/NullMoth/libcmp40hx3d.dylib, writes cmp40hx-3d-override.plist and sets DYLD_INSERT_LIBRARIES through a LaunchAgent (only non-root processes of the logged-in user; WindowServer / Finder / Dock / this panel are skipped). 18 items are covered: sampler layer (Anisotropic Filtering, Texture Filtering Quality, Trilinear Optimization, Anisotropic Sampling Optimization, Negative LOD Bias via lodMinClamp allow/clamp), present layer (Vertical Sync, Triple Buffering, Background Max Frame Rate), screen-space post-processing (FXAA, Sharpen, Ambient Occlusion approximation, Gamma Correction, MFAA-like multi-frame sampling, VR Variable Rate Supersampling via fixed-fovea half-rate sampling), forced MSAA (AA Mode / Settings / Transparency) and OpenGL Rendering GPU (display alias -> NVAccel via AppleMetalOpenGLRenderer); VR Pre-Rendered Frames uses the driver key NVMTL_GSUB_INFLIGHT. Per-program values override global ones by executable name. Verified on this machine: sampling, layer, post-processing and forced MSAA all change real GPU output; turning the switch off and pressing Apply removes the injection environment. Applies only to processes launched after applying; post-processing and forced MSAA are experimental and default to safe pass-through values.", "開啟後按「套用」：安裝 /Library/NullMoth/libcmp40hx3d.dylib，寫入 cmp40hx-3d-override.plist，並透過 LaunchAgent 設定 DYLD_INSERT_LIBRARIES（只注入目前登入使用者的非 root 處理程序；略過 WindowServer / Finder / Dock / 本面板）。覆蓋 18 項：取樣器層（各向異性過濾、紋理過濾品質、三線性最佳化、各向異性取樣最佳化、負 LOD 偏移 lodMinClamp 放行/鉗制）、呈現層（垂直同步、三重緩衝、背景最大幀速率）、螢幕空間後處理（FXAA、影像銳化、環境光遮蔽近似、灰度糾正、多幀取樣近似 MFAA、VR 可變速率超級取樣-固定注視點半速率近似）、強制 MSAA（平滑處理-模式/設定/透明度）與 OpenGL 渲染 GPU（顯示別名→NVAccel，走 AppleMetalOpenGLRenderer）；VR 預渲染幀數走驅動鍵 NVMTL_GSUB_INFLIGHT。程式設定中的個別值依執行檔名覆蓋全域。已真機驗證取樣、圖層、後處理與強制 MSAA 均產生真實 GPU 輸出差異；關閉總開關後再按「套用」會移除注入環境。僅對套用之後新啟動的處理程序生效；後處理與強制 MSAA 為實驗特性，預設全部為安全放行值。"),
+        "mfx3dRuntimeOK": ("✓ 已检测到 DLSS 运行时（/Library/NullMoth/dlss）：写入后驱动会把目标应用的 MetalFX Temporal / Frame Interpolator / Denoised Scaler 调用交给 NVIDIA DLSS 原生管线执行。", "✓ DLSS runtime detected (/Library/NullMoth/dlss): once written, the driver hands the target app MetalFX Temporal / Frame Interpolator / Denoised Scalers to NVIDIA DLSS.", "✓ 已偵測到 DLSS 執行階段（/Library/NullMoth/dlss）：寫入後驅動會把目標應用的 MetalFX Temporal / Frame Interpolator / Denoised Scaler 呼叫交給 NVIDIA DLSS 原生管線執行。"),
+        "mfx3dRuntimeMissing": ("⚠ 本机未安装 DLSS 运行时（/Library/NullMoth/dlss 不存在）：本项会真实写入 NVMTL_DLSS 等驱动键并被驱动读取，但驱动会回落系统 MetalFX 路径（应用的 MetalFX 仍正常可用，已实测 Spatial / Temporal 通过）。安装 DLSS 运行时后无需改设置即自动生效。", "⚠ DLSS runtime not installed here (/Library/NullMoth/dlss missing): this item really writes NVMTL_DLSS and friends to the driver, and the driver reads them, but falls back to the system MetalFX path (app MetalFX keeps working — Spatial / Temporal verified). Once the DLSS runtime is installed it takes effect with no setting change.", "⚠ 本機未安裝 DLSS 執行階段（/Library/NullMoth/dlss 不存在）：本項會真實寫入 NVMTL_DLSS 等驅動鍵並被驅動讀取，但驅動會回落系統 MetalFX 路徑（應用的 MetalFX 仍正常可用，已實測 Spatial / Temporal 通過）。安裝 DLSS 執行階段後無需改設定即自動生效。"),
+        "mfxSummary": ("实测摘要（CMP 40HX · Gen3 x16 · 着色负载 1024）：Spatial 2× 481 FPS（2.49× 原生，PSNR 29.30 dB）；Temporal 2× 217 FPS（1.13×，PSNR 30.41 dB）；Frame Interpolator 与 Denoised Scaler 本机不支持。", "Measured summary (CMP 40HX · Gen3 x16 · shading load 1024): Spatial 2× 481 FPS (2.49× native, PSNR 29.30 dB); Temporal 2× 217 FPS (1.13×, PSNR 30.41 dB). Frame Interpolator and Denoised Scaler are unsupported here.", "實測摘要（CMP 40HX · Gen3 x16 · 著色負載 1024）：Spatial 2× 481 FPS（2.49× 原生，PSNR 29.30 dB）；Temporal 2× 217 FPS（1.13×，PSNR 30.41 dB）；Frame Interpolator 與 Denoised Scaler 本機不支援。"),
     ]
 
     // 分类 title 本地化
@@ -341,6 +354,7 @@ enum L10n {
         case "benchmark": return ["带宽基准", "PCIe Bandwidth Benchmark", "頻寬基準"][langIdx(lang)]
         case "burn": return ["烤机与稳定性", "GPU Stress & Stability", "烤機與穩定性"][langIdx(lang)]
         case "metalfx": return ["MetalFX 超分", "MetalFX Upscaling", "MetalFX 超分"][langIdx(lang)]
+        case "fsr": return ["FSR 超分", "FSR Upscaling", "FSR 超分"][langIdx(lang)]
         default: return raw
         }
     }
@@ -360,6 +374,7 @@ enum L10n {
             case "benchmark": return "Gen1 / Gen2 / Gen3 实时链路带宽对比"
             case "burn": return "GPU 满载烤机与遥测曲线"
             case "metalfx": return "MetalFX Spatial / Temporal 超分：实时预览、FPS 对比、PSNR 与 PNG 证据"
+            case "fsr": return "FSR 空间超分（EASU+RCAS Metal 移植）：实时预览、锐度调节与离屏自测"
             default: return ""
             }
         }
@@ -376,6 +391,7 @@ enum L10n {
             "benchmark": "Gen1 / Gen2 / Gen3 live link bandwidth comparison",
             "burn": "GPU full-load stress test and telemetry curves",
             "metalfx": "MetalFX Spatial / Temporal upscaling: live preview, FPS comparison, PSNR and PNG evidence",
+            "fsr": "FSR spatial upscaling (EASU+RCAS Metal port): live preview, sharpness control and offscreen self-test",
         ]
         let tc: [String: String] = [
             "imagePreview": "效能/品質縮圖 + 40HX 即時 3D 預覽 + 偏好滑桿",
@@ -390,6 +406,7 @@ enum L10n {
             "benchmark": "Gen1 / Gen2 / Gen3 即時鏈路頻寬比較",
             "burn": "GPU 滿載烤機與遙測曲線",
             "metalfx": "MetalFX Spatial / Temporal 超分：即時預覽、FPS 對比、PSNR 與 PNG 證據",
+            "fsr": "FSR 空間超分（EASU+RCAS Metal 移植）：即時預覽、銳度調節與離屏自測",
         ]
         return (lang == .en ? en : tc)[raw] ?? ""
     }
@@ -416,7 +433,8 @@ enum L10n {
             "ambientOcc": "Ambient Occlusion", "powerMode": "Power Management Mode", "shaderCache": "Shader Cache Size",
             "texTrilinear": "Texture Filtering - Trilinear Optimization", "texAnisoOpt": "Texture Filtering - Anisotropic Sample Optimization",
             "texLodBias": "Texture Filtering - Negative LOD Bias", "texQuality": "Texture Filtering - Quality",
-            "threadOpt": "Threaded Optimization", "vrVrs": "VR - Variable Rate Supersampling", "vrPreFrames": "Virtual Reality Pre-Rendered Frames"
+            "threadOpt": "Threaded Optimization", "vrVrs": "VR - Variable Rate Supersampling", "vrPreFrames": "Virtual Reality Pre-Rendered Frames",
+            "metalFX": "MetalFX Upscaling (driver hooks)"
         ]
         let tc: [String: String] = [
             "sharpen": "影像銳化", "cudaGpus": "CUDA - GPUs", "cudaFallback": "CUDA - 系統記憶體回退策略",
@@ -428,7 +446,8 @@ enum L10n {
             "ambientOcc": "環境光遮蔽", "powerMode": "電源管理模式", "shaderCache": "著色器快取大小",
             "texTrilinear": "紋理過濾 - 三線性最佳化", "texAnisoOpt": "紋理過濾 - 各向異性取樣最佳化",
             "texLodBias": "紋理過濾 - 負 LOD 偏移", "texQuality": "紋理過濾 - 品質",
-            "threadOpt": "執行緒最佳化", "vrVrs": "虛擬實境 - 可變速率超級取樣", "vrPreFrames": "虛擬實境預渲染幀數"
+            "threadOpt": "執行緒最佳化", "vrVrs": "虛擬實境 - 可變速率超級取樣", "vrPreFrames": "虛擬實境預渲染幀數",
+            "metalFX": "MetalFX 超分（驅動鉤子）"
         ]
         return (lang == .en ? en : tc)[id] ?? fallback
     }
@@ -443,7 +462,10 @@ enum L10n {
             "驱动程序默认值": "Driver Default", "禁用": "Disabled", "无限制": "Unlimited",
             "允许": "Allow", "锁定（Clamp）": "Clamp", "高质量": "High Quality", "质量": "Quality", "性能": "Performance", "高性能": "High Performance",
             "始终打开": "Always On", "最高性能优先": "Prefer Maximum Performance", "最佳功率": "Optimal Power",
-            "应用程序配置到驱动": "Apply", "偏好 CMP 40HX  ": "Prefer CMP 40HX"
+            "应用程序配置到驱动": "Apply", "偏好 CMP 40HX  ": "Prefer CMP 40HX",
+            "由应用程序决定": "Let the application decide", "驱动原生超分（DLSS）": "Driver-native upscaling (DLSS)",
+            "驱动原生超分 + 帧生成": "Driver-native + Frame Generation", "驱动原生超分 + 光线重建": "Driver-native + Ray Reconstruction",
+            "驱动原生超分 + 帧生成 + 光线重建": "Driver-native + Frame Gen + Ray Reconstruction"
         ]
         let tc: [String: String] = [
             "关": "關", "开": "開", "自动": "自動", "锐化": "銳化", "全部": "全部",
@@ -452,7 +474,10 @@ enum L10n {
             "应用程序控制": "應用程式控制", "自适应": "自適應", "提高应用程序设置": "提高應用程式設定", "替换所有应用程序设置": "取代所有應用程式設定",
             "驱动程序默认值": "驅動程式預設值", "禁用": "停用", "无限制": "無限制",
             "允许": "允許", "锁定（Clamp）": "鎖定（Clamp）", "高质量": "高品質", "质量": "品質", "性能": "效能", "高性能": "高效能",
-            "始终打开": "始終開啟", "最高性能优先": "最高效能優先", "最佳功率": "最佳功率"
+            "始终打开": "始終開啟", "最高性能优先": "最高效能優先", "最佳功率": "最佳功率",
+            "由应用程序决定": "由應用程式決定", "驱动原生超分（DLSS）": "驅動原生超分（DLSS）",
+            "驱动原生超分 + 帧生成": "驅動原生超分 + 幀生成", "驱动原生超分 + 光线重建": "驅動原生超分 + 光線重建",
+            "驱动原生超分 + 帧生成 + 光线重建": "驅動原生超分 + 幀生成 + 光線重建"
         ]
         return (lang == .en ? en : tc)[opt] ?? opt
     }
@@ -472,25 +497,28 @@ enum AboutMappingHolder {
             ("系统信息 (System Information)", "驱动版本、GPU/显存/总线、系统诊断", "「系统信息」→ 环境体检（ESP/NVRM/EFI 7 项）与实时 RM/GSP 状态"),
             ("显示 (Resolution / Multiple Displays)", "分辨率、多屏、彩色、输入源切换", "「显示与信号输出」（实验性，默认收纳在设置中）→ DDC/CI 输入源切换 + 30s 安全试切"),
             ("调整视频 / Surround / PhysX", "视频叠加、颜色、Surround 多屏拼接", "40HX 无显示头，Surround/视频叠加无对应硬件路径；3D 预览直接绑定 40HX"),
-            ("管理 3D 设置 (Manage 3D Settings)", "全局/程序 3D 设置、PowerMizer", "「管理 3D 设置」28 项参数 + 程序设置（即开启 40HX 独立渲染）+ RM 电源升频"),
+            ("管理 3D 设置 (Manage 3D Settings)", "全局/程序 3D 设置、PowerMizer", "「管理 3D 设置」29 项参数（含 MetalFX 超分）+ 程序设置（即开启 40HX 独立渲染）+ RM 电源升频"),
             ("性能 / GPU 利用率 / 温度风扇", "时钟、温度、风扇、功耗、利用率", "「性能监控（RUSD）」+「温度与风扇」+「烤机」：功耗/频率/利用率/风扇曲线"),
-            ("带宽与 PCIe 链路（本卡特有）", "Windows 版无对应项", "「Gen2 → Gen3 切换」「开机自动 Gen3」「带宽基准」")
+            ("带宽与 PCIe 链路（本卡特有）", "Windows 版无对应项", "「Gen2 → Gen3 切换」「开机自动 Gen3」「带宽基准」"),
+            ("MetalFX 超分（本机 40HX 实测）", "Windows 版无对应项（NVIDIA 自带 DLSS/FSR 类超分）", "「MetalFX 超分」：Spatial / Temporal 2× 实时预览 + 实测基准（PSNR / RUSD 遥测）+ PNG 证据")
         ]
         case .en: return [
             ("System Information", "Driver version, GPU/VRAM/bus, diagnostics", "System Information → ESP/NVRM/EFI checkup & live RM/GSP status"),
             ("Display (Resolution / Multiple Displays)", "Resolution, multi-monitor, input source", "Display & Signal (Experimental, hidden in Settings by default) → DDC/CI switching + 30s safe revert"),
             ("Video / Surround / PhysX", "Video overlay, color, Surround", "40HX has no display heads; Surround/video overlay N/A on macOS. 3D preview renders directly on 40HX"),
-            ("Manage 3D Settings", "Global/Program 3D settings, PowerMizer", "Manage 3D Settings (28 knobs) + Program Settings (= 40HX dedicated rendering) + RM PERF_BOOST"),
+            ("Manage 3D Settings", "Global/Program 3D settings, PowerMizer", "Manage 3D Settings (29 knobs incl. MetalFX) + Program Settings (= 40HX dedicated rendering) + RM PERF_BOOST"),
             ("Performance / Utilization / Fans", "Clocks, temperature, fan, power, utilization", "Performance Monitor (RUSD) + Temperature & Fans + Stress Test with custom fan curves"),
-            ("PCIe Link & Bandwidth (40HX specific)", "Not present in Windows NVCP", "Gen2 → Gen3 Switch, Auto Gen3 at Boot, and Bandwidth Benchmark")
+            ("PCIe Link & Bandwidth (40HX specific)", "Not present in Windows NVCP", "Gen2 → Gen3 Switch, Auto Gen3 at Boot, and Bandwidth Benchmark"),
+            ("MetalFX Upscaling (measured on 40HX)", "Not present in Windows NVCP (NVIDIA ships DLSS-class upscaling)", "MetalFX Upscaling: live Spatial / Temporal 2× preview + measured benchmark (PSNR / RUSD telemetry) + PNG evidence")
         ]
         case .zhHant: return [
             ("系統資訊 (System Information)", "驅動版本、GPU/顯存/匯流排、系統診斷", "「系統資訊」→ 環境體檢（ESP/NVRM/EFI 7 項）與即時 RM/GSP 狀態"),
             ("顯示 (Resolution / Multiple Displays)", "解析度、多螢幕、輸入源切換", "「顯示與信號輸出」（實驗性，預設收納在設定中）→ DDC/CI 切換 + 30 秒安全試切"),
             ("影片 / Surround / PhysX", "影片疊加、色彩、Surround 拼接", "40HX 無顯示頭，Surround/影片疊加無對應硬體路徑；3D 預覽直接綁定 40HX"),
-            ("管理 3D 設定 (Manage 3D Settings)", "全域/程式 3D 設定、PowerMizer", "「管理 3D 設定」28 項參數 + 程式設定（即開啟 40HX 獨立渲染）+ RM 電源升頻"),
+            ("管理 3D 設定 (Manage 3D Settings)", "全域/程式 3D 設定、PowerMizer", "「管理 3D 設定」29 項參數（含 MetalFX 超分）+ 程式設定（即開啟 40HX 獨立渲染）+ RM 電源升頻"),
             ("效能 / GPU 利用率 / 風扇", "時脈、溫度、風扇、功耗、利用率", "「效能監控（RUSD）」+「溫度與風扇」+「烤機」：功耗/頻率/利用率/風扇曲線"),
-            ("頻寬與 PCIe 鏈路（本卡特有）", "Windows 版無對應項", "「Gen2 → Gen3 切換」「開機自動 Gen3」「頻寬基準」")
+            ("頻寬與 PCIe 鏈路（本卡特有）", "Windows 版無對應項", "「Gen2 → Gen3 切換」「開機自動 Gen3」「頻寬基準」"),
+            ("MetalFX 超分（本機 40HX 實測）", "Windows 版無對應項（NVIDIA 自帶 DLSS 類超分）", "「MetalFX 超分」：Spatial / Temporal 2× 即時預覽 + 實測基準（PSNR / RUSD 遙測）+ PNG 證據")
         ]
         }
     }

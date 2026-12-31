@@ -124,4 +124,4 @@ GPU：NVIDIA CMP 40HX（真实硬件 ID `10DE:1F0B`，Rev `0x00A1`，Subsystem `
 
 ## 9. 许可（2026-12-25 起）
 
-项目文件采用 **CMP40HX 非商业署名许可 1.0**（[LICENSE](LICENSE)；源可用 source-available 许可，因含非商业限制不属于 OSI 定义的开源许可）：允许个人/研究/非商业使用、修改与二次开发（衍生作品须沿用本许可并保留声明）、自由参考本项目思路与方法；公开分享或个人宣传引用须显著署名（项目名 + 仓库链接 + 如修改注明）；**禁止任何商业使用**，以及未经书面许可的商业广告/推广/带货/包装/融资/商业案例引用或暗示背书。随包分发的第三方 kext/组件仍适用各自许可（见 [NOTICE](NOTICE)）。
+项目文件采用 **CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE)；官方全文 https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt ）：允许个人/研究/非商业使用、修改与二次开发（衍生作品须以 CC BY-NC-SA 4.0 相同方式共享并保留声明）、自由参考本项目思路与方法；公开分享或个人宣传引用须显著署名（项目名 + 仓库链接 + 如修改注明）；**禁止任何商业使用**，以及未经书面许可的商业广告/推广/带货/包装/融资/商业案例引用或暗示背书。随包分发的第三方 kext/组件仍适用各自许可（见 [NOTICE](NOTICE)）。

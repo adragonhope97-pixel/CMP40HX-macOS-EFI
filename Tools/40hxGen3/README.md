@@ -5,7 +5,7 @@
 面向 CMP 40HX（PCI ID `10de:1f0b`，macOS 侧经 OpenCore 注入 `device-id=0x1f02`）+ NullMoth NVRM（`com.cmp40hx.nvrm7`）+ 620.70.06 GSP 固件组合的 macOS 原生 SwiftUI 图形工具。
 
 - 应用名 / 可执行文件：`40hxGen3`（打包后为 `40hxGen3.app`，Bundle ID `com.cmp40hx.gen3switch`）。
-- 遵循仓库根目录 `LICENSE`（CMP40HX-NCAL-1.0，非商业使用、保留署名，商业使用需书面许可）。不含第三方硬件工具品牌字样。
+- 遵循仓库根目录 [`LICENSE`](LICENSE)（**CC BY-NC-SA 4.0**：署名、非商业性使用、相同方式共享；商业使用需书面许可）。不含第三方硬件工具品牌字样。
 
 ## 十个页签
 | # | 页签 | 功能 |

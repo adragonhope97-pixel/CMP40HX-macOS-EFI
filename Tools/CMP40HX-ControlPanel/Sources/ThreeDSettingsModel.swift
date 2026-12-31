@@ -13,6 +13,7 @@ enum SettingScope {
     case nvmtlConf          // 写入 nvrm610.conf 用户块，对所有之后启动的 NVMTL 进程生效
     case nvmtlConfFps       // NVMTL_FPS_LIMIT：支持合并全局 + 程序名=帧率 写入 nvrm610.conf
     case powerBoost         // RM PERF_BOOST 硬件升频保持（LaunchDaemon）
+    case metalGlobal        // Metal 全局覆盖层（libcmp40hx3d.dylib 注入拦截，对之后启动的 Metal 应用生效）
     case previewOnly        // 实时作用于预览渲染器并保存档案（macOS 无全局驱动覆盖键）
     case profileOnly        // 仅记录偏好档案（说明清楚原因）
     case unsupported        // 本机不支持（如 CUDA / MFAA / Windows GDI）
@@ -56,14 +57,16 @@ struct Persisted3DState: Codable {
     var programValues: [String: [String: String]]
     var programs: [ProgramEntry]
     var selectedProgramId: String?
+    var metalGlobalEnabled: Bool?
+    var metalGlobalSchema: Int?
 }
 
 enum ThreeDSettingsCatalog {
     static let specs: [SettingSpec] = [
-        SettingSpec(id: "sharpen", title: "图像锐化", options: ["关", "锐化"], screenshotDefault: "锐化", safeDefault: "关",
-                    scope: .previewOnly, knobName: "预览渲染器局部对比度增强（档案保留）",
-                    desc: "增强图像边缘对比度使细节更清晰。macOS Metal/NVMTL 驱动不提供 Windows DRS 的驱动级图像锐化注入接口，本项保存在档案中并实时作用于「通过预览调整图像设置」页的 3D 预览画面（对比度/锐度增强 uniform）。",
-                    scenarios: ["较低分辨率或低抗锯齿档位下，锐化可提升文字与边缘观感。", "锐化过高可能产生边缘白边伪影，一般建议关闭或轻度使用。"],
+        SettingSpec(id: "sharpen", title: "图像锐化", options: ["关", "锐化"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：present 前屏幕空间对比度自适应锐化（Unsharp Mask，强度 0.55）",
+                    desc: "增强图像边缘对比度。由「Metal 全局覆盖层」真实生效：在应用提交 drawable 呈现之前，注入层把画面拷入临时纹理，用后处理 shader 做非锐化掩模（中心与四邻域均值之差 ×0.55 叠加回中心，线性光或编码空间按灰度纠正决定）再写回 drawable 呈现，对使用 CAMetalLayer 的任意 Metal 应用全局生效。真机验证：图案场景开启后像素方差 4236.8→5003.7。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["低分辨率或低抗锯齿档位下提升边缘观感；强度较高时可能产生白边伪影。", "与「平滑处理-灰度纠正」同开时在线性光空间锐化。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "cudaGpus", title: "CUDA - GPUs", options: ["全部"], screenshotDefault: "全部", safeDefault: "全部",
@@ -84,10 +87,10 @@ enum ThreeDSettingsCatalog {
                     scenarios: ["Windows 下仅在旧式 GDI/OpenGL 混绘软件中需要调整。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "openglGpu", title: "OpenGL 渲染 GPU", options: ["自动（由显示 GPU 决定）", "偏好 CMP 40HX"], screenshotDefault: "偏好 CMP 40HX", safeDefault: "自动（由显示 GPU 决定）",
-                    scope: .previewOnly, knobName: "预览渲染器设备绑定 / 档案记录",
-                    desc: "macOS 的 OpenGL 窗口上下文绑定到屏幕所在的 IOFramebuffer（本机显示器接在 Intel UHD 630 核显上），无法像 Windows Optimus 那样为桌面 OpenGL 窗口强制指定副显卡。本面板「通过预览调整图像设置」的 Metal 3D 预览器会显式绑定 40HX 设备渲染（已通过探针验证像素在 40HX 上真实绘制），其他应用该项仅记录偏好。",
-                    scenarios: ["核显桌面下运行 3D 应用需要明确知道它跑在核显还是 40HX 上时，可查看预览器显示的渲染设备名。"],
+        SettingSpec(id: "openglGpu", title: "OpenGL 渲染 GPU", options: ["自动（由显示 GPU 决定）", "偏好 CMP 40HX"], screenshotDefault: "自动（由显示 GPU 决定）", safeDefault: "自动（由显示 GPU 决定）",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：拦截 SkyLight SLSAcceleratorForDisplayAlias，把显示别名对应的加速器替换为 NVAccel（openglGpu=nv）",
+                    desc: "决定 OpenGL 应用用哪块 GPU。macOS 的 CGL 只枚举 WindowServer 显示别名对应的 GPU（本机显示器接在 Intel UHD 630，默认只有 Intel 与软件渲染器）；40HX 无显示输出、不在该列表里。选择「偏好 CMP 40HX」由「Metal 全局覆盖层」真实生效（需打开顶部总开关并点「应用」）：注入库拦截 libGFXShared 的显示别名→加速器映射，把结果替换为 NVAccel（配合 NVAccel kext 的 IOGLBundleName=AppleMetalOpenGLRenderer），CGL 随即列出 40HX 的 GL 渲染器（id 0x01027f00，8192 MB）并默认选用：真机实测 GL_VENDOR=NVIDIA、GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))、GL_VERSION=4.1 Metal - 90.5，离屏 FBO 清屏/回读正确。「自动」不改写、保持显示 GPU。仅对之后启动且加载 OpenGL 的应用生效；程序设置中可按程序覆盖。",
+                    scenarios: ["想让 OpenGL 应用（游戏/工具/预览类程序）默认跑在 40HX 上：选「偏好 CMP 40HX」并应用。", "某个应用在 40HX 的 GL-over-Metal 路径上出现兼容或性能问题时：改回「自动」并应用，或在「程序设置」里仅对个别程序开启/关闭。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "presentMethod", title: "Vulkan/OpenGL 现行方法", options: ["自动", "内联立即呈现", "串行队列呈现"], screenshotDefault: "自动", safeDefault: "自动",
@@ -102,10 +105,10 @@ enum ThreeDSettingsCatalog {
                         }
                     }),
 
-        SettingSpec(id: "tripleBuffer", title: "三重缓冲", options: ["自动", "关", "开"], screenshotDefault: "关", safeDefault: "自动",
-                    scope: .previewOnly, knobName: "档案记录（drawable 池由 Metal 应用决定）",
-                    desc: "三重缓冲用于平滑 VSync 下的帧缓冲切换。macOS 的 CAMetalLayer drawable 池大小由应用及系统 compositor 管理，NVMTL 没有独立的三重缓冲开关。此项保留在档案中，预览器采用默认 drawable 池。",
-                    scenarios: ["开启 VSync 但帧率经常跌到刷新率一半以下时，三重缓冲可减少卡顿（仅对受支持显示链路有效）。"],
+        SettingSpec(id: "tripleBuffer", title: "三重缓冲", options: ["自动", "关", "开"], screenshotDefault: "自动", safeDefault: "自动",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：覆盖 CAMetalLayer.maximumDrawableCount（关=2 双缓冲 / 开=3 三缓冲 / 自动=应用默认）",
+                    desc: "三重缓冲用于平滑 VSync 下的帧缓冲切换。macOS 的 drawable 池由 CAMetalLayer 的 maximumDrawableCount 决定；本项由「Metal 全局覆盖层」真实生效：注入层在 CAMetalLayer 初始化与后续设置时把 maximumDrawableCount 固定为所选值——关 = 2（双缓冲）、开 = 3（三缓冲）、自动 = 不干预（系统默认 3）。已真机验证：未注入默认 3、注入 tripleBuffer=2 后初始化即为 2 且应用设为 3 仍被强制为 2。对之后启动的 Metal 应用生效。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["帧率常卡在刷新率一半以下时开启三缓冲平滑节奏；追求最低延迟选关（双缓冲）。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "lowLatency", title: "低延时模式", options: ["关", "开", "超高"], screenshotDefault: "超高", safeDefault: "关",
@@ -120,58 +123,58 @@ enum ThreeDSettingsCatalog {
                         }
                     }),
 
-        SettingSpec(id: "aniso", title: "各向异性过滤", options: ["应用程序控制", "2x", "4x", "8x", "16x"], screenshotDefault: "16x", safeDefault: "应用程序控制",
-                    scope: .previewOnly, knobName: "预览渲染器 MTLSamplerDescriptor.maxAnisotropy",
-                    desc: "改善倾斜表面纹理的清晰度。macOS Metal/Vulkan 由应用内采样器控制各向异性倍率，驱动不提供全局强制 AF 覆盖。本项实时控制预览页地面纹理的各向异性采样（2x–16x），预览画面可直接观察边缘清晰度变化。",
-                    scenarios: ["地面或道路纹理远看模糊时可提高各向异性倍率。", "现代 GPU 上 16x 各向异性对性能影响很小，一般无需降到低倍率。"],
+        SettingSpec(id: "aniso", title: "各向异性过滤", options: ["应用程序控制", "2x", "4x", "8x", "16x"], screenshotDefault: "应用程序控制", safeDefault: "应用程序控制",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：拦截 -[NVMTLDevice newSamplerStateWithDescriptor:] 覆盖 maxAnisotropy（全局 / 程序档案）",
+                    desc: "改善倾斜表面纹理的清晰度。macOS Metal 的采样器由应用自己创建，NVMTL 驱动没有全局 AF 覆盖键；本项由控制面板的「Metal 全局覆盖层」真实生效：注入层拦截 40HX（NVMTLDevice）创建采样器的调用，把采样器描述拷贝后改写 maxAnisotropy = 所选倍率（2x/4x/8x/16x，并把 min/mag 设为线性），不改写「应用程序控制」。已用 1px 条纹纹理大角度缩小的真机渲染差异验证：未注入输出 0.200、注入 aniso=4/16 输出 0.498。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["地面或道路纹理远看模糊时可提高各向异性倍率，全局覆盖层会改写所有 40HX 采样器的 maxAnisotropy。", "现代 GPU 上 16x 各向异性对性能影响很小；不想覆盖应用自身设置时选「应用程序控制」。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "bgMaxFps", title: "后台应用程序最大帧速率", options: ["关", "20", "30", "60"], screenshotDefault: "关", safeDefault: "关",
-                    scope: .profileOnly, knobName: "档案保留（驱动 FPS_LIMIT 按进程而非按前后台匹配）",
-                    desc: "Windows 驱动可按窗口前后台状态限制后台帧率；NVMTL 的 NVMTL_FPS_LIMIT 按可执行文件名（getprogname）匹配，无法仅对「后台状态」限速而不影响前台同程序。因此本项保存在档案中供参考，实际限速请使用「最大帧速率」。",
-                    scenarios: ["如需限制某个窗口化应用帧率，请直接使用最大帧速率或程序设置中的按程序帧率上限。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：拦截 -[CAMetalLayer nextDrawable]，本进程不在前台时按上限节流",
+                    desc: "Windows 驱动可按窗口前后台状态限制后台帧率；NVMTL 的 NVMTL_FPS_LIMIT 只能按进程名限速。本项由「Metal 全局覆盖层」真实生效：注入层拦截 CAMetalLayer 的 nextDrawable，当本进程不是当前前台窗口所属进程时，在取 drawable 前按所选上限（20/30/60 FPS）的间隔睡眠节流，回到前台立即恢复不限速。只对之后启动且通过 CAMetalLayer 呈现的应用生效（离屏/纯计算渲染不受影响）；全局值或程序档案值均可。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["浏览器/聊天窗口挡住游戏时让游戏自动降到 20/30 FPS 省电降温，切回前台立即恢复满帧。", "只能限制通过 CAMetalLayer 呈现的 Metal 应用；纯后台渲染/计算不会因此减速。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "vsync", title: "垂直同步", options: ["关", "开", "自适应"], screenshotDefault: "关", safeDefault: "关",
-                    scope: .previewOnly, knobName: "预览器 CAMetalLayer.displaySyncEnabled / 全局不适用",
-                    desc: "垂直同步是一组控制 GPU 渲染速率如何与显示器刷新率相互作用的设置。此设置仅适用于显示器连接至 NVIDIA GPU 时。本机显示器接在 Intel UHD 630 核显上，40HX 显示头为 0，因此无法对物理屏幕施加全局 VSync；本项实时作用于本面板预览页的 CAMetalLayer.displaySyncEnabled。",
-                    scenarios: ["允许垂直同步关闭时画面撕裂但延迟最低，可在此预览不同同步状态的差异。", "若 40HX 未来驱动显示头输出画面，需由 macOS Quartz/WindowServer 的显示链路同步控制。"],
+        SettingSpec(id: "vsync", title: "垂直同步", options: ["关", "开", "自适应"], screenshotDefault: "开", safeDefault: "开",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：覆盖 CAMetalLayer.displaySyncEnabled（关=NO / 开=YES / 自适应≈YES）",
+                    desc: "垂直同步控制呈现是否等待显示器刷新。本机 40HX 没有物理显示输出（显示头接在 Intel UHD 630），驱动层没有全局 VSync 键；本项由「Metal 全局覆盖层」真实生效：注入层拦截 CAMetalLayer 的 displaySyncEnabled 读写与图层初始化，把它强制为所选值——关 = NO（不等待刷新，可能撕裂）、开 = YES、自适应 = YES（本平台没有 Windows 式「低于刷新率时允许撕裂」的自适应控制，因此等同开启）。已真机验证：未注入时图层默认 YES、应用设 NO 后为 NO；注入 vsync=off 后初始化即为 NO 且应用改回 YES 仍被强制为 NO。对之后启动、使用 CAMetalLayer 的 Metal 应用生效；OpenGL 应用不覆盖。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["竞技类游戏关闭垂直同步降低延迟（可能撕裂）；日常桌面/视频选择开启。", "「自适应」在本平台等同开启，不提供 Windows 式低于刷新率撕裂。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "mfaa", title: "多帧采样 AA (MFAA)", options: ["关", "开"], screenshotDefault: "开", safeDefault: "关",
-                    scope: .profileOnly, knobName: "不支持：NVMTL/NVK 无 MFAA 算法",
-                    desc: "MFAA（Multi-Frame Sampled Anti-Aliasing）是 NVIDIA Windows 驱动专有跨帧抖动采样算法，需要驱动逐帧交替采样模板并与 MSAA 混合。macOS 的 NVMTL/NVK 没有 MFAA 实现。本项只保存在档案中作为对照，抗锯齿预览请用「平滑处理 - 设置」的真实硬件 MSAA。",
-                    scenarios: ["Windows 下与 MSAA 搭配使用；在 macOS 请使用硬件 MSAA（1x/2x/4x/8x）。"],
+        SettingSpec(id: "mfaa", title: "多帧采样 AA (MFAA)", options: ["关", "开"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：屏幕空间多帧采样（帧间 ±0.25px 交替抖动 + 前帧 50% 累积）",
+                    desc: "多帧采样抗锯齿的近似实现：NVIDIA 原版 MFAA 由驱动逐帧交替切换 MSAA 采样模板，Metal 没有该接口；本面板用「Metal 全局覆盖层」在呈现后处理里做帧间亚像素抖动（奇偶帧 ±0.25px 交替）+ 上一帧历史 50% 混合，等效多帧采样抗锯齿，对 CAMetalLayer 应用全局生效；静态边缘明显平滑，快速运动可能有轻微拖影。真机验证：纯色三角形连续两帧边缘过渡像素 404→604（基线 0/0）。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["静帧/慢速移动场景想要更平滑边缘且应用自身无 TAA/MTAA 时开启。", "画面快速运动明显时建议关闭或改用硬件 MSAA（平滑处理-设置）。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "fxaa", title: "平滑处理 - FXAA", options: ["关", "开"], screenshotDefault: "开", safeDefault: "关",
-                    scope: .profileOnly, knobName: "档案保留（驱动级 FXAA 后处理无全局注入）",
-                    desc: "FXAA 是屏幕空间边缘平滑后处理算法。macOS 驱动无法向任意 Metal/Vulkan 应用的后处理管线注入全局 FXAA pass。本项保留在档案中，预览画面的真实抗锯齿由硬件 MSAA（平滑处理 - 设置）提供。",
-                    scenarios: ["Windows 下可在不支持抗锯齿的游戏中强制开启 FXAA；macOS 上建议在应用自身画质设置中开启抗锯齿。"],
+        SettingSpec(id: "fxaa", title: "平滑处理 - FXAA", options: ["关", "开"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：present 前屏幕空间 FXAA 后处理（方向梯度 + 3/4 邻域混合）",
+                    desc: "屏幕空间边缘抗锯齿。由「Metal 全局覆盖层」在 drawable 呈现前注入 FXAA 通道（方向梯度 + 3/4 邻域采样混合，亮度阈值 0.012），对使用 CAMetalLayer 的 Metal 应用全局生效，不改变应用自身的渲染管线。真机验证：硬边三角形场景边缘中间过渡像素 0→212。与「平滑处理-灰度纠正」联动决定在编码值空间还是线性光空间混合。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["应用自身没有抗锯齿或只有低档 MSAA 时，强制叠加屏幕空间 AA。", "FXAA 会使细文字/细线略微变软，界面类应用慎用。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "aaMode", title: "平滑处理 - 模式", options: ["应用程序控制", "提高应用程序设置", "替换所有应用程序设置"], screenshotDefault: "提高应用程序设置", safeDefault: "应用程序控制",
-                    scope: .previewOnly, knobName: "预览渲染器 MSAA 策略",
-                    desc: "决定使用应用自身的抗锯齿设置还是由驱动覆盖抗锯齿倍数。预览页中：「应用程序控制」使用 1x（无 MSAA），「提高应用程序设置」使用 2x 或 4x 混合，「替换所有应用程序设置」直接使用「平滑处理 - 设置」指定的倍率。macOS 其他应用由应用内部设置决定。",
-                    scenarios: ["希望统一体验不同倍率 MSAA 的画质差异时切换预览模式。", "日常其他游戏请在其画质选项中开启 MSAA/TAA。"],
+        SettingSpec(id: "aaMode", title: "平滑处理 - 模式", options: ["应用程序控制", "提高应用程序设置", "替换所有应用程序设置"], screenshotDefault: "应用程序控制", safeDefault: "应用程序控制",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：拦截 40HX 管线创建与 render pass，强制提升 MSAA 倍率（只升级不降级）",
+                    desc: "控制抗锯齿倍率覆盖方式：「应用程序控制」= 不改写；「提高应用程序设置」= 至少提升到「平滑处理-设置」所选倍率（未选时 2x）；「替换所有应用程序设置」= 强制使用「平滑处理-设置」倍率。实现：全局覆盖层拦截 40HX 管线创建（改写 rasterSampleCount）与每个 render pass（把颜色/深度附件换成 MSAA 纹理并 MultisampleResolve 回原纹理，深度按 Sample0 resolve，模板附件使用 MSAA 纹理并在结束时丢弃），已真机验证 1x→4x 生效（三角形边缘过渡像素 0→152、深度正确 resolve）。为防止破坏应用，只升级不降级应用自带的更高 MSAA。实验特性：对该进程所有 40HX render pass 生效，性能开销明显。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["应用自身没有 MSAA 或只有 1x，想强制获得边缘抗锯齿时选「替换所有应用程序设置」并配合「平滑处理-设置」4x/8x。", "只想要轻度增强可选「提高应用程序设置」。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "aaGamma", title: "平滑处理 - 灰度纠正", options: ["开", "关"], screenshotDefault: "开", safeDefault: "开",
-                    scope: .previewOnly, knobName: "预览 shader Gamma 校正",
-                    desc: "在计算抗锯齿混合时使用感知亮度（gamma）校正，使边缘过渡自然。本项直接作用于预览器 fragment shader 中的输出 gamma/sRGB 转换开关；全局驱动级 Gamma 纠正对 macOS 应用不适用。",
-                    scenarios: ["高对比度明暗交界边缘出现锯齿闪烁感时开启灰度纠正能改善过渡。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：后处理混合在线性光空间（非 sRGB 目标先 γ2.2 线性化再混合并转回）",
+                    desc: "灰度纠正决定屏幕空间后处理的混合色彩空间：开 = 对所有后处理采样先线性化（非 sRGB 格式 γ2.2；sRGB drawable 由硬件自动线性化）再混合、AO/锐化，最后转回输出；关 = 直接在编码值空间混合。与 Windows 灰度纠正只作用于 AA 混合一致，它只在与其他屏幕空间处理（FXAA/锐化/环境光遮蔽/多帧采样）同时启用时有可观察差异，单独开启无可视变化。真机验证：图案场景 gamma=开/关 输出像素不同。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["开启 FXAA 或锐化时保持默认开，边缘混合更接近线性光下的自然过渡。", "追求与原始编码像素完全一致的锐化表现时可关闭。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "aaSamples", title: "平滑处理 - 设置", options: ["1x", "2x", "4x", "8x"], screenshotDefault: "8x", safeDefault: "2x",
-                    scope: .previewOnly, knobName: "预览渲染器 MTKRastSampleCount (硬件 MSAA)",
-                    desc: "硬件多重采样抗锯齿倍率。已实测本机 40HX NVMTL 设备支持 1x / 2x / 4x / 8x MSAA，本项直接改变预览器渲染目标 sampleCount，预览画面中的 3D 旋转标志边缘平滑度会真实改变。",
-                    scenarios: ["画质优先选 4x 或 8x；性能优先或极限帧率测试选 2x 或 1x。"],
+        SettingSpec(id: "aaSamples", title: "平滑处理 - 设置", options: ["1x", "2x", "4x", "8x"], screenshotDefault: "2x", safeDefault: "2x",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：强制 MSAA 采样数（1x/2x/4x/8x，配合「平滑处理-模式」生效）",
+                    desc: "强制 MSAA 的采样数。与「平滑处理-模式」配合：「提高」时取 max(2, 本项)（选 2x 起）；「替换」时按本项强制提升（只升不降）；「应用程序控制」时本项不生效。真机验证 40HX 支持 1/2/4/8x，强制 4x 后三角形边缘出现真实覆盖率过渡（中间像素 0→152）。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["画质优先配合「替换所有应用程序设置」选 4x 或 8x；性能敏感选 2x。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "aaTransparency", title: "平滑处理 - 透明度", options: ["关", "2x", "4x", "8x"], screenshotDefault: "8x", safeDefault: "关",
-                    scope: .previewOnly, knobName: "预览管线 alphaToCoverage",
-                    desc: "改善带半透明 alpha 边缘材质的平滑度。本项直接控制预览管线的 isAlphaToCoverageEnabled（开启时半透明边缘参与 MSAA 采样覆盖）。",
-                    scenarios: ["模拟树叶、栅栏、透明材质边缘的抗锯齿效果。"],
+        SettingSpec(id: "aaTransparency", title: "平滑处理 - 透明度", options: ["关", "2x", "4x", "8x"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：强制管线 alphaToCoverageEnabled 并把 MSAA 至少提升到所选倍数（2x/4x/8x）",
+                    desc: "透明度抗锯齿。Metal 对应机制为 alphaToCoverage：全局覆盖层在 40HX 管线创建时强制 alphaToCoverageEnabled=YES，并把 MSAA 倍率至少提升到所选值（2x/4x/8x；「关」= 不改写应用设置）。真机验证：选 4x 时管线被改写 sampleCount=4、a2c=1，三角形边缘出现覆盖率过渡。注意只有片元着色器输出 alpha 的材质才体现差异。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["树叶、栅栏、半透明 alpha 测试材质边缘有锯齿时选择 4x/8x。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "maxFps", title: "最大帧速率", options: ["关", "30", "60", "120", "144", "240"], screenshotDefault: "关", safeDefault: "关",
@@ -183,10 +186,10 @@ enum ThreeDSettingsCatalog {
                         return .env("NVMTL_FPS_LIMIT", n)
                     }),
 
-        SettingSpec(id: "ambientOcc", title: "环境光吸收", options: ["关", "性能", "质量"], screenshotDefault: "性能", safeDefault: "关",
-                    scope: .profileOnly, knobName: "档案保留（无驱动级 HBAO 强制注入）",
-                    desc: "Windows 驱动可为支持的应用强制叠加环境光遮蔽（HBAO+）。macOS Metal 渲染管线无法从外部向任意应用注入屏幕空间 AO pass，本项仅记录档案。",
-                    scenarios: ["增强环境细节需要在游戏/应用自身的图形设置中开启环境光遮蔽。"],
+        SettingSpec(id: "ambientOcc", title: "环境光吸收", options: ["关", "性能", "质量"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：present 前色彩空间屏幕空间环境光遮蔽近似（8 抽头邻域亮度差，性能/质量两档）",
+                    desc: "环境光遮蔽的屏幕空间近似：Metal 呈现回调里拿不到应用深度缓冲，本实现改用色彩空间 AO——对每个像素取 8 个方向邻域的平均亮度，若高于中心亮度则按差值压暗中心（性能档强度 0.9/半径 2px，质量档 1.4/半径 3px），在 drawable 呈现前执行，对使用 CAMetalLayer 的 Metal 应用全局生效；相比基于深度的 HBAO+ 是近似方案，但对褶皱/暗部交界有真实压暗效果（真机验证：图案场景平均亮度 40.07→38.06）。需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的应用生效。",
+                    scenarios: ["想给无 AO 的 3D 应用整体增加暗部层次时选质量档；性能敏感选性能档。", "本实现基于画面颜色而非深度，UI 文字区域可能被轻微压暗，可随时切回关。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "powerMode", title: "电源管理模式", options: ["自适应", "最佳功率", "最高性能优先"], screenshotDefault: "最高性能优先", safeDefault: "自适应",
@@ -211,27 +214,27 @@ enum ThreeDSettingsCatalog {
                     }),
 
         SettingSpec(id: "texTrilinear", title: "纹理过滤 - 三线性优化", options: ["开", "关"], screenshotDefault: "开", safeDefault: "开",
-                    scope: .previewOnly, knobName: "预览渲染器 mipFilter（linear / nearest）",
-                    desc: "三线性过滤让纹理在不同 mip 层之间平滑过渡。macOS 无驱动全局强制三线性开关，本项直接切换预览器纹理采样器的 mipFilter（开 = linear 三线性过渡，关 = nearest 不做 mip 插值），在预览地面纹理上可立即看到远处闪烁或平滑效果。",
-                    scenarios: ["距离摄像机较远的斜向纹理地面开启三线性过渡可减少层级跳变闪烁。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：把 40HX 采样器 mipFilter=Nearest 改为 Linear（强制完整三线性）",
+                    desc: "三线性过滤让纹理在不同 mip 层之间平滑过渡。「关」= 全局覆盖层把 40HX 采样器中 mipFilter 为 Nearest 的采样器强制提升为 Linear（完整三线性；应用原本设为 NotMipmapped 的不改动）；「开」= 放行应用自身的采样器设置。已真机验证注入层对 40HX 采样器的改写生效。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["远处斜向纹理地面选「关」强制完整三线性，减少 mip 层级跳变闪烁。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "texAnisoOpt", title: "纹理过滤 - 各向异性采样优化", options: ["开", "关"], screenshotDefault: "开", safeDefault: "开",
-                    scope: .previewOnly, knobName: "预览渲染器各向异性倍率是否启用",
-                    desc: "开启时使用「各向异性过滤」指定的倍率（若被此项关闭则降为 1x 各向异性），在预览器地面采样器上实时生效。macOS 无驱动全局强制覆盖。",
-                    scenarios: ["观察开启/关闭各向异性对掠射角地面纹理清晰度的影响。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：关 → 强制 40HX 采样器 maxAnisotropy=1（停用各向异性）；开 → 放行",
+                    desc: "各向异性采样优化开关。本面板实现：开 = 放行（保留「各向异性过滤」/质量档设置的倍率）；关 = 在采样器覆盖最后一步强制 maxAnisotropy=1（停用各向异性过滤，降为 1x）。真机验证：aniso=16 时纹理采样渲染均值 0.498，追加本项=关后回到 0.200（1x 基线）。 需打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置可覆盖全局。",
+                    scenarios: ["排查各向异性过滤相关画质差异，或想全局关掉 AF 省带宽时选关。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "texLodBias", title: "纹理过滤 - 负 LOD 偏移", options: ["允许", "锁定（Clamp）"], screenshotDefault: "允许", safeDefault: "允许",
-                    scope: .profileOnly, knobName: "档案保留（Metal 采样器无负 LOD bias 接口）",
-                    desc: "Windows 驱动可允许应用设置负 LOD 偏移来让纹理更锐利（代价是可能闪烁）。Metal 的 MTLSamplerDescriptor 只有 lodMinClamp/lodMaxClamp，不支持全局负 LOD bias 设置，本项仅存档。",
-                    scenarios: ["偏好锐利远景纹理的 Windows 配置习惯记录。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：允许 → 40HX 采样器 lodMinClamp 放宽到 -4.0（放行负 LOD）；锁定（Clamp）→ 强制 lodMinClamp=0",
+                    desc: "Windows 驱动里该项决定是否允许应用使用的负 LOD 偏移生效（允许 = 应用可把采样 LOD 调低，纹理更锐；锁定 = 负偏移被钳制到 0）。macOS 的 MTLSamplerDescriptor 没有 lodBias 字段，本面板在「Metal 全局覆盖层」采样器层用 lodMinClamp 实现：允许 = 注入层把 40HX 采样器的 lodMinClamp 从默认 0 放宽为 -4.0（放行负 LOD 采样，应用若自身设了更低的 lodMinClamp 则保留）；锁定（Clamp）= 强制把负的 lodMinClamp 钳到 0（负 LOD 无法低于 mip0）。真机实测：NVMTL 上 lodMinClamp 的钳制真实生效（设为 2.5/3.0 时采样确实落到 mip2/mip3，读数 170→157/145），但当前 NVMTL 后端把负的 lodMinClamp 与负 sample bias 归一化到 mip0（lodMinClamp=-4 与 0 的画面读数一致），因此「允许」与「锁定」在当前驱动栈上的画面差异不可观察——本项按设置真实写入采样器状态，后端修正负 LOD 后即自动生效。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。",
+                    scenarios: ["想让应用的负 LOD 偏移被放行（远景纹理更锐）时选「允许」；排查 mip 闪烁或想强制钳制负 LOD 时选「锁定（Clamp）」。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "texQuality", title: "纹理过滤 - 质量", options: ["高质量", "质量", "性能", "高性能"], screenshotDefault: "高性能", safeDefault: "质量",
-                    scope: .previewOnly, knobName: "预览渲染器采样过滤组合（直观可见）",
-                    desc: "在预览页实时切换纹理过滤组合：高质量 = 16x 各向异性 + 三线性；质量 = 4x 各向异性 + 三线性；性能 = 双线性（无 mip 平滑）；高性能 = 最近邻采样（像素颗粒感最明显）。切到「性能/高性能」时预览地面的颗粒/条纹与「高质量」对比非常明显。",
-                    scenarios: ["对比性能优先与质量优先两种取向下地面纹理细节的差异。", "截图 3「性能/质量」滑块联动的就是这一套预览参数与全局档案。"],
+        SettingSpec(id: "texQuality", title: "纹理过滤 - 质量", options: ["高质量", "质量", "性能", "高性能"], screenshotDefault: "质量", safeDefault: "质量",
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：按质量档覆盖 40HX 采样器的 min/mag/mip 过滤与各向异性",
+                    desc: "按质量档统一覆盖 40HX 采样器的过滤组合：高质量 = 线性 + 完整三线性 + 16x 各向异性；质量 = 线性 + 三线性 + 至少 4x 各向异性；性能 = 双线性 + mip 最近邻（关闭三线性与各向异性）；高性能 = 最近邻采样（无过滤）。若同时把「各向异性过滤」设为具体倍率，则以「各向异性过滤」为准。已用真机渲染差异验证注入层改写的采样器真实参与 GPU 采样。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」（安装 /Library/NullMoth/libcmp40hx3d.dylib + 写入覆盖配置 + 通过 LaunchAgent 设置 DYLD_INSERT_LIBRARIES），对之后启动的 Metal 应用生效；程序设置中可为单个程序覆盖。本面板预览页仍按所选值实时显示。",
+                    scenarios: ["统一所有 40HX Metal 应用的纹理过滤质量；「高性能」为最近邻，性能最高但颗粒感最明显。"],
                     map: { _ in EnvDelta() }),
 
         SettingSpec(id: "threadOpt", title: "线程优化", options: ["自动", "开", "关"], screenshotDefault: "开", safeDefault: "自动",
@@ -247,17 +250,124 @@ enum ThreeDSettingsCatalog {
                     }),
 
         SettingSpec(id: "vrVrs", title: "虚拟现实 - 可变速率超级取样", options: ["自动", "始终打开", "关"], screenshotDefault: "始终打开", safeDefault: "自动",
-                    scope: .profileOnly, knobName: "档案保留（本机无 VR 头显输出链路）",
-                    desc: "Windows 驱动针对 VR 头显镜片的可变速率着色（VRS）/超级取样开关。本机未连接 VR 头显，40HX 也没有显示头输出，本项仅保存档案供对照。",
-                    scenarios: ["仅在 VR 头盔渲染场景中有意义。"],
+                    scope: .metalGlobal, knobName: "Metal 全局覆盖层：呈现前固定注视点可变速率采样近似（中心全速率 1:1、边缘 1/2 速率 2×2 降采样）",
+                    desc: "Windows 的 VRSS 对 VR 头显每眼做「注视区全分辨率、周边低着色速率」的可变速率渲染。本机无 VR 头显、40HX 无显示头，且 NVMTL 实测不支持原生栅格化速率图（supportsRasterizationRateMapWithLayerCount:1 = NO），本面板在「Metal 全局覆盖层」呈现前的后处理通道实现固定注视点（屏幕中心椭圆）可变速率采样近似：「始终打开」= 对全部 CAMetalLayer 应用启用——中心区（归一化半径 ≤0.42）保持 1:1 全速率原像素，0.42→0.92 逐像素平滑过渡，边缘区（≥0.92）为 2×2 邻域平均的 1/2 速率降采样（等价 VRS 降低边缘像素着色速率后上采样）；「自动」= 仅当 drawable 像素数 ≥1920×1080 时启用；「关」= 不处理。真机验证：高频图案下中心像素与未启用时一致，四角边缘像素被 2×2 邻域平均、方差显著下降（13110→0.8）。 需在「管理 3D 设置」顶部打开「Metal 全局覆盖层」总开关并点「应用」，对之后启动的应用生效；程序设置中可为单个程序覆盖。",
+                    scenarios: ["高分辨率全屏渲染想省边缘像素着色开销时选「自动」（≥1080p 才启用）或「始终打开」；画质优先或做像素级对比时选「关」。"],
                     map: { _ in EnvDelta() }),
 
-        SettingSpec(id: "vrPreFrames", title: "虚拟现实预渲染帧数", options: ["4", "1", "2", "8"], screenshotDefault: "4", safeDefault: "4",
-                    scope: .profileOnly, knobName: "档案保留（非 VR 场景请在「低延时模式」调在途深度）",
-                    desc: "虚拟现实应用中 CPU 提前准备但允许排队等待 GPU 的帧数。由于本机没有 VR 显示链路，此项仅存档；普通 3D 应用的在途提交深度请使用「低延时模式」（映射 NVMTL_GSUB_INFLIGHT）。",
-                    scenarios: ["截图注释原文：虚拟实境实际渲染帧数可限制 GPU 处理帧之前可由 CPU 准备的帧数目，较低的延时对于虚拟实境头戴显示器更好。"],
-                    map: { _ in EnvDelta() })
+        SettingSpec(id: "vrPreFrames", title: "虚拟现实预渲染帧数", options: ["关", "1", "2", "4", "8"], screenshotDefault: "关", safeDefault: "关",
+                    scope: .nvmtlConf, knobName: "NVMTL_GSUB_INFLIGHT（与「低延时模式」取更小值合并，写入 nvrm610.conf 用户块，驱动级全局）",
+                    desc: "Windows 的「虚拟现实预渲染帧数」本质是 CPU/GPU 在途帧队列深度。本面板映射到 NVMTL 驱动原生键 NVMTL_GSUB_INFLIGHT（GPU 提交在途上限，与「低延时模式」同一键）：非「关」时设定对应在途深度（1/2/4/8）；与「低延时模式」同时设置时取两者更小值（延迟更低者优先）。写入 nvrm610.conf 用户块后对所有之后启动的 NVMTL 进程生效（不限 VR 应用）。「关」= 不参与，由「低延时模式」决定。",
+                    scenarios: ["想进一步压低排队延迟时设为 1 或 2（等效更多在途控制）。", "本机无 VR 头显，本项作为全局在途深度上限使用。"],
+                    map: { _ in EnvDelta() }),
+
+        // 第 29 项（本机新增）：NVMTL 驱动的 MetalFX 钩子开关。驱动二进制内建 NVMTL_DLSS / NVMTL_DLSS_FG / NVMTL_DLSS_RR
+        // 与 MetalFX→DLSS 钩子（"MetalFX temporal scaler ... served by DLSS"），可让目标应用调用的 MetalFX
+        // 由 NVIDIA DLSS 原生管线服务；运行时文件位于 /Library/NullMoth/dlss（未安装时驱动记录未安装并回落系统 MetalFX 路径）。
+        SettingSpec(id: "metalFX", title: "MetalFX 超分（驱动钩子）", options: ["由应用程序决定", "驱动原生超分（DLSS）", "驱动原生超分 + 帧生成", "驱动原生超分 + 光线重建", "驱动原生超分 + 帧生成 + 光线重建"], screenshotDefault: "由应用程序决定", safeDefault: "由应用程序决定",
+                    scope: .nvmtlConf, knobName: "NVMTL_DLSS / NVMTL_DLSS_FG / NVMTL_DLSS_RR（NVMTL 驱动 MetalFX→DLSS 钩子，写入 nvrm610.conf 用户块或程序环境）",
+                    desc: "决定目标应用的 MetalFX 调用由谁执行：默认「由应用程序决定」不写驱动键，应用的 MetalFX Temporal / Frame Interpolator / Denoised Scaler 走系统 MetalFX.framework 路径（本机 40HX 已实测 Spatial 2.49×、Temporal 1.13× 可用）。选择「驱动原生超分（DLSS）」会写入 NVMTL_DLSS=1：NVMTL 驱动内建钩子会把应用的 MetalFX Temporal 缩放器（以及可选的帧插值 → DLSS Frame Generation = NVMTL_DLSS_FG、时域降噪 → DLSS Ray Reconstruction = NVMTL_DLSS_RR）转交 NVIDIA DLSS 原生管线执行。该钩子为驱动级 opt-in：需要 /Library/NullMoth/dlss 下已安装 DLSS 运行时（ngx/ 与 snippets/）；本机未安装时驱动会打印 dlss: NVMTL_DLSS=1 but the files are not installed 并自动回落系统 MetalFX 路径（不会破坏应用的 MetalFX）。全局写入 nvrm610.conf 用户块对所有之后启动的 NVMTL 应用生效；程序设置中可为单个程序覆盖并「以此程序配置启动」通过环境变量（NVMTL_PROCESS_ENV=1）仅对该程序生效。",
+                    scenarios: ["应用（游戏/渲染器）使用 MetalFX Temporal / Frame Interpolator / Denoised Scaler 并希望由 NVIDIA DLSS 原生管线加速：全局或按程序设为「驱动原生超分」组合。", "仅想对个别程序启用：在「程序设置」中为该程序单独选择组合，其余程序保持「由应用程序决定」。", "未安装 DLSS 运行时（/Library/NullMoth/dlss）时本项不会改变行为，应用仍走系统 MetalFX 路径，可安全保留默认。"],
+                    map: { v in
+                        switch v {
+                        case "驱动原生超分（DLSS）":
+                            return EnvDelta(set: ["NVMTL_DLSS": "1"], unset: ["NVMTL_DLSS_FG", "NVMTL_DLSS_RR"])
+                        case "驱动原生超分 + 帧生成":
+                            return EnvDelta(set: ["NVMTL_DLSS": "1", "NVMTL_DLSS_FG": "1"], unset: ["NVMTL_DLSS_RR"])
+                        case "驱动原生超分 + 光线重建":
+                            return EnvDelta(set: ["NVMTL_DLSS": "1", "NVMTL_DLSS_RR": "1"], unset: ["NVMTL_DLSS_FG"])
+                        case "驱动原生超分 + 帧生成 + 光线重建":
+                            return EnvDelta(set: ["NVMTL_DLSS": "1", "NVMTL_DLSS_FG": "1", "NVMTL_DLSS_RR": "1"], unset: [])
+                        default:
+                            return EnvDelta(set: [:], unset: ["NVMTL_DLSS", "NVMTL_DLSS_FG", "NVMTL_DLSS_RR"])
+                        }
+                    })
     ]
+
+    /// Metal 全局覆盖层（libcmp40hx3d.dylib）配置映射：返回空字典表示不覆盖（放行应用自身设置）
+    static func metalOverrideKV(for id: String, value: String) -> [String: String] {
+        switch id {
+        case "aniso":
+            if value == "应用程序控制" { return [:] }
+            let n = value.replacingOccurrences(of: "x", with: "")
+            return (["2", "4", "8", "16"].contains(n)) ? ["aniso": n] : [:]
+        case "texQuality":
+            switch value {
+            case "高质量": return ["texQuality": "high"]
+            case "质量": return ["texQuality": "quality"]
+            case "性能": return ["texQuality": "perf"]
+            case "高性能": return ["texQuality": "highperf"]
+            default: return [:]
+            }
+        case "texTrilinear":
+            return value == "关" ? ["texTrilinear": "1"] : [:]
+        case "vsync":
+            switch value {
+            case "关": return ["vsync": "off"]
+            case "开": return ["vsync": "on"]
+            case "自适应": return ["vsync": "adaptive"]
+            default: return [:]
+            }
+        case "tripleBuffer":
+            switch value {
+            case "关": return ["tripleBuffer": "2"]
+            case "开": return ["tripleBuffer": "3"]
+            default: return [:]
+            }
+        case "bgMaxFps":
+            return ["20", "30", "60"].contains(value) ? ["bgMaxFps": value] : [:]
+        case "sharpen":
+            return value == "锐化" ? ["sharpen": "1"] : [:]
+        case "fxaa":
+            return value == "开" ? ["fxaa": "1"] : [:]
+        case "ambientOcc":
+            switch value {
+            case "性能": return ["ambientOcc": "perf"]
+            case "质量": return ["ambientOcc": "quality"]
+            default: return [:]
+            }
+        case "aaGamma":
+            return value == "开" ? ["aaGamma": "1"] : [:]
+        case "mfaa":
+            return value == "开" ? ["mfaa": "1"] : [:]
+        case "aaMode":
+            switch value {
+            case "提高应用程序设置": return ["aaMode": "enhance"]
+            case "替换所有应用程序设置": return ["aaMode": "replace"]
+            default: return [:]
+            }
+        case "aaSamples":
+            let n = value.replacingOccurrences(of: "x", with: "")
+            return ["1", "2", "4", "8"].contains(n) ? ["aaSamples": n] : [:]
+        case "aaTransparency":
+            switch value {
+            case "2x": return ["aaTransparency": "2"]
+            case "4x": return ["aaTransparency": "4"]
+            case "8x": return ["aaTransparency": "8"]
+            default: return [:]
+            }
+        case "texAnisoOpt":
+            return value == "关" ? ["texAnisoOpt": "off"] : [:]
+        case "texLodBias":
+            return ["texLodBias": (value == "锁定（Clamp）") ? "clamp" : "allow"]
+        case "vrVrs":
+            switch value {
+            case "始终打开": return ["vrVrs": "on"]
+            case "自动": return ["vrVrs": "auto"]
+            default: return ["vrVrs": "off"]
+            }
+        case "openglGpu":
+            return value == "偏好 CMP 40HX" ? ["openglGpu": "nv"] : [:]
+        default:
+            return [:]
+        }
+    }
+
+    /// MetalFX 驱动钩子的 DLSS 运行时安装状态（真机文件探测，不伪造）
+    static var metalFXDLSSRuntimeInstalled: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: "/Library/NullMoth/dlss/ngx") && fm.fileExists(atPath: "/Library/NullMoth/dlss/snippets")
+    }
 
     static var byId: [String: SettingSpec] { Dictionary(uniqueKeysWithValues: specs.map { ($0.id, $0) }) }
 }
@@ -277,6 +387,8 @@ final class ThreeDSettingsStore: ObservableObject {
     @Published var applying = false
     @Published var lastDriverConfContent = ""
     @Published var dirty = false
+    @Published var metalGlobalEnabled = false
+    private var metalGlobalSchema = 4
 
     private let supportDir: URL
     private var stateURL: URL { supportDir.appendingPathComponent("3d-profiles.json") }
@@ -325,23 +437,72 @@ final class ThreeDSettingsStore: ObservableObject {
     }
 
     func save() {
-        let st = Persisted3DState(globalValues: globalValues, programValues: programValues, programs: programs, selectedProgramId: selectedProgramId)
+        let st = Persisted3DState(globalValues: globalValues, programValues: programValues, programs: programs, selectedProgramId: selectedProgramId, metalGlobalEnabled: metalGlobalEnabled, metalGlobalSchema: metalGlobalSchema)
         if let data = try? JSONEncoder().encode(st) { try? data.write(to: stateURL, options: .atomic) }
     }
 
     private func load() {
         guard let data = try? Data(contentsOf: stateURL), let st = try? JSONDecoder().decode(Persisted3DState.self, from: data) else { return }
+        let oldSchema = st.metalGlobalSchema ?? 0
         for (k, v) in st.globalValues where ThreeDSettingsCatalog.byId[k] != nil { globalValues[k] = v }
         programValues = st.programValues
         programs = st.programs
         selectedProgramId = st.selectedProgramId ?? programs.first?.id
+        metalGlobalEnabled = st.metalGlobalEnabled ?? false
+        if oldSchema < 3 {
+            // 旧版档案（v1.03 及更早）：全局覆盖项的旧值只是预览/档案值，统一迁移为安全放行/系统默认，
+            // 避免升级后把旧预览选择（16x、高性能最近邻、强开 FXAA/MFAA/AO/MSAA、强制 OpenGL 走 40HX 等）直接强加到所有 Metal 应用。
+            for id in ["aniso", "bgMaxFps", "vsync", "tripleBuffer", "texTrilinear", "texQuality",
+                       "sharpen", "fxaa", "ambientOcc", "aaGamma", "mfaa", "aaMode", "aaSamples",
+                       "aaTransparency", "texAnisoOpt", "vrPreFrames", "openglGpu"] {
+                if let sp = ThreeDSettingsCatalog.byId[id] { globalValues[id] = sp.safeDefault }
+            }
+        }
+        if oldSchema < 4 {
+            // v1.05：texLodBias / vrVrs 从「仅档案」改为 Metal 全局覆盖层项，旧档案值迁移为安全默认（允许 / 自动）。
+            for id in ["texLodBias", "vrVrs"] {
+                if let sp = ThreeDSettingsCatalog.byId[id] { globalValues[id] = sp.safeDefault }
+            }
+        }
+        metalGlobalSchema = 4
     }
 
     func refreshDriverConfContent() {
         lastDriverConfContent = (try? String(contentsOfFile: "/Library/GPUBundles/nvmtl/nvrm610.conf", encoding: .utf8)) ?? "（无法读取 nvrm610.conf）"
     }
 
+    /// Metal 全局覆盖层配置（总开关打开且至少一项需要覆盖时才激活注入）
+    func metalOverridePayload() -> (global: [String: String], programs: [String: [String: String]], active: Bool) {
+        guard metalGlobalEnabled else { return ([:], [:], false) }
+        var g: [String: String] = [:]
+        for spec in ThreeDSettingsCatalog.specs where spec.scope == .metalGlobal {
+            let v = globalValues[spec.id] ?? spec.safeDefault
+            g.merge(ThreeDSettingsCatalog.metalOverrideKV(for: spec.id, value: v)) { _, new in new }
+        }
+        var progs: [String: [String: String]] = [:]
+        for p in programs {
+            guard let pv = programValues[p.id] else { continue }
+            var kv: [String: String] = [:]
+            for spec in ThreeDSettingsCatalog.specs where spec.scope == .metalGlobal {
+                if let v = pv[spec.id] { kv.merge(ThreeDSettingsCatalog.metalOverrideKV(for: spec.id, value: v)) { _, new in new } }
+            }
+            if !kv.isEmpty { progs[p.execName] = kv }
+        }
+        return (g, progs, !(g.isEmpty && progs.isEmpty))
+    }
+
     // MARK: Env delta 计算（全局与程序合并）
+
+    /// 「低延时模式」与「VR 预渲染帧数」共用 NVMTL_GSUB_INFLIGHT：同时设置时取更小值（延迟更低者优先）
+    private func mergedGsub(_ set: inout [String: String], values: [String: String]) {
+        guard let vr = values["vrPreFrames"], vr != "关", let v = Int(vr) else { return }
+        if let ll = values["lowLatency"],
+           let lv = Int(ThreeDSettingsCatalog.byId["lowLatency"]?.map(ll).set["NVMTL_GSUB_INFLIGHT"] ?? "") {
+            set["NVMTL_GSUB_INFLIGHT"] = String(min(v, lv))
+        } else {
+            set["NVMTL_GSUB_INFLIGHT"] = String(v)
+        }
+    }
 
     func globalDelta() -> (set: [String: String], unset: [String]) {
         var set = [String: String](), unset = Set<String>()
@@ -350,6 +511,7 @@ final class ThreeDSettingsStore: ObservableObject {
             for k in d.unset { set.removeValue(forKey: k); unset.insert(k) }
             for (k, v) in d.set { set[k] = v; unset.remove(k) }
         }
+        mergedGsub(&set, values: globalValues)
         return (set, Array(unset))
     }
 
@@ -361,6 +523,13 @@ final class ThreeDSettingsStore: ObservableObject {
                 let d = spec.map(v)
                 for k in d.unset { set.removeValue(forKey: k); unset.insert(k) }
                 for (k, kv) in d.set { set[k] = kv; unset.remove(k) }
+            }
+        }
+        if let pv = programValues[pid] {
+            if let vr = pv["vrPreFrames"], vr != "关", let v = Int(vr),
+               let ll = pv["lowLatency"],
+               let lv = Int(ThreeDSettingsCatalog.byId["lowLatency"]?.map(ll).set["NVMTL_GSUB_INFLIGHT"] ?? "") {
+                set["NVMTL_GSUB_INFLIGHT"] = String(min(v, lv))
             }
         }
         return (set, Array(unset))
@@ -401,10 +570,17 @@ final class ThreeDSettingsStore: ObservableObject {
         let powerOn = (globalValues["powerMode"] == "最高性能优先") ? "1" : "0"
         let powerHelperSrc = Bundle.main.bundlePath + "/Contents/Resources/cmp40hx-power-helper"
 
+        let mo = metalOverridePayload()
         let payload: [String: Any] = [
             "confSet": confSet,
             "powerOn": powerOn,
-            "powerHelperSrc": powerHelperSrc
+            "powerHelperSrc": powerHelperSrc,
+            "metalOverride": [
+                "active": mo.active,
+                "global": mo.global,
+                "programs": mo.programs,
+                "dylibSrc": Bundle.main.bundlePath + "/Contents/Resources/libcmp40hx3d.dylib"
+            ] as [String: Any]
         ]
         let payloadPath = supportDir.appendingPathComponent("apply-payload.json").path
         let pyPath = supportDir.appendingPathComponent("apply-3d.py").path
@@ -422,7 +598,11 @@ final class ThreeDSettingsStore: ObservableObject {
         let (code, out) = await SwitchViewModel.runOsaAdmin("/usr/bin/python3 \(pyPath)")
         refreshDriverConfContent()
         if out.contains("CP_APPLY_OK") && code == 0 {
-            applyStatus = "✅ 已写入驱动全局配置 nvrm610.conf（对新启动的 NVMTL 进程生效）与电源管理模式。\n\(out)"
+            let moNow = metalOverridePayload()
+            let moLine = moNow.active
+                ? "✅ Metal 全局覆盖层已启用（6 项：aniso/texQuality/texTrilinear/vsync/tripleBuffer/bgMaxFps，对新启动的 Metal 应用生效）"
+                : (metalGlobalEnabled ? "ℹ️ Metal 全局覆盖层总开关已开，但各项均为放行值，未启用注入" : "ℹ️ Metal 全局覆盖层未启用（总开关关闭），相关 3D 设置仅作用于预览")
+            applyStatus = "✅ 已写入驱动全局配置 nvrm610.conf（对新启动的 NVMTL 进程生效）与电源管理模式。\n\(moLine)\n\(out)"
         } else {
             applyStatus = "⚠️ 应用未完成（可能被取消或部分失败，退出码 \(code)）：\n\(out)"
         }
@@ -447,7 +627,7 @@ if start is not None and end is not None and end >= start:
     head = lines[:start]
 else:
     # 保留非空非注释或非用户键的 shipped 部分；现有文件只有 5 行 NVMTL_ 默认值（不含我们要管理的键），全部保留即可
-    managed = set(p['confSet'].keys()) | {'NVMTL_FPS_LIMIT','NVMTL_GSUB_INFLIGHT','NVMTL_COMMIT_AHEAD','NVMTL_SPVCACHE_OFF','NVMTL_SPVCACHE_MAX_MB','NVMTL_PIPELINE_THREADS','NVMTL_PRETRANSLATE_THREADS','NVMTL_PRESENT_INLINE'}
+    managed = set(p['confSet'].keys()) | {'NVMTL_FPS_LIMIT','NVMTL_GSUB_INFLIGHT','NVMTL_COMMIT_AHEAD','NVMTL_SPVCACHE_OFF','NVMTL_SPVCACHE_MAX_MB','NVMTL_PIPELINE_THREADS','NVMTL_PRETRANSLATE_THREADS','NVMTL_PRESENT_INLINE','NVMTL_DLSS','NVMTL_DLSS_FG','NVMTL_DLSS_RR'}
     head = [ln for ln in lines if ln.split('=')[0].strip() not in managed]
 userBlock = ['# --- my settings, kept on update ---']
 for k in sorted(p['confSet'].keys()):
@@ -459,6 +639,45 @@ with open(tmp, 'w') as f: f.write(newText)
 shutil.move(tmp, confPath)
 shutil.chown(confPath, user='root', group='wheel')
 os.chmod(confPath, 0o644)
+
+# Metal 全局覆盖层（libcmp40hx3d.dylib + 覆盖配置 + LaunchAgent）
+mo = p.get('metalOverride') or {}
+try:
+    import plistlib as _pl
+    mo_active = bool(mo.get('active'))
+    mo_dylib = '/Library/NullMoth/libcmp40hx3d.dylib'
+    mo_conf = '/Library/NullMoth/cmp40hx-3d-override.plist'
+    mo_la = '/Library/LaunchAgents/com.cmp40hx.3denv.plist'
+    try:
+        mo_uid = int(subprocess.check_output(['/usr/bin/stat', '-f', '%u', '/dev/console']).decode().strip())
+    except Exception:
+        mo_uid = os.getuid()
+    if os.path.isdir('/Library/NullMoth'):
+        if mo_active and os.path.isfile(mo.get('dylibSrc', '')):
+            shutil.copy2(mo['dylibSrc'], mo_dylib)
+            os.chown(mo_dylib, 0, 0); os.chmod(mo_dylib, 0o755)
+        with open(mo_conf, 'wb') as f:
+            _pl.dump({'active': mo_active, 'global': mo.get('global') or {}, 'programs': mo.get('programs') or {}}, f)
+        os.chown(mo_conf, 0, 0); os.chmod(mo_conf, 0o644)
+        if mo_active and os.path.isfile(mo_dylib):
+            os.makedirs('/Library/LaunchAgents', exist_ok=True)
+            with open(mo_la, 'wb') as f:
+                _pl.dump({'Label': 'com.cmp40hx.3denv',
+                          'ProgramArguments': ['/bin/sh', '-c', 'launchctl setenv DYLD_INSERT_LIBRARIES ' + mo_dylib],
+                          'RunAtLoad': True}, f)
+            os.chown(mo_la, 0, 0); os.chmod(mo_la, 0o644)
+            r_env = subprocess.run(['launchctl', 'asuser', str(mo_uid), 'launchctl', 'setenv', 'DYLD_INSERT_LIBRARIES', mo_dylib], capture_output=True, text=True)
+            subprocess.run(['launchctl', 'bootout', 'gui/%d/com.cmp40hx.3denv' % mo_uid], capture_output=True)
+            r_bs = subprocess.run(['launchctl', 'bootstrap', 'gui/%d' % mo_uid, mo_la], capture_output=True, text=True)
+            print('metalOverride: active=1 setenv_rc=%d bootstrap_rc=%d' % (r_env.returncode, r_bs.returncode))
+        else:
+            try: os.remove(mo_la)
+            except FileNotFoundError: pass
+            subprocess.run(['launchctl', 'bootout', 'gui/%d/com.cmp40hx.3denv' % mo_uid], capture_output=True)
+            subprocess.run(['launchctl', 'asuser', str(mo_uid), 'launchctl', 'unsetenv', 'DYLD_INSERT_LIBRARIES'], capture_output=True, text=True)
+            print('metalOverride: active=0 (injection disabled)')
+except Exception as e:
+    print('metalOverride error:', e)
 
 # 电源管理升频守护
 if os.path.isdir('/Library/NullMoth'):

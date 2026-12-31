@@ -48,6 +48,16 @@ struct EnvCheck: Identifiable {
     let detail: String
 }
 
+struct KextRow: Identifiable {
+    let name: String
+    let path: String
+    let version: String
+    let mtimeText: String
+    let loaded: Bool
+    let repoAvailable: Bool
+    var id: String { name }
+}
+
 extension LinkSnapshot {
     var lcapText: String { ok ? String(format: "0x%08x · max Gen%d x%d", lcap, maxGen, maxWidth) : "—" }
     var lnkText: String { ok ? String(format: "0x%08x · Gen%d x%d · %@", lnksta, curGen, curWidth, speedText) : "—" }
@@ -95,6 +105,11 @@ final class SwitchViewModel: ObservableObject {
     @Published var envRepairing = false
     @Published var envMeta = ""
     @Published var envRepairNote = ""
+    // 扩展驱动体检与补全（/Library/Extensions）
+    @Published var kextRows: [KextRow] = []
+    @Published var kextScanned = false
+    @Published var kextBusy = false
+    @Published var kextNote = ""
     // 温度与风扇（只读轮询免 root；手动风扇由 root fanmon 守护执行，一次授权多次调节）
     @Published var thermal = ThermalFanData()
     @Published var tempHistory: [Double] = []
@@ -763,6 +778,153 @@ final class SwitchViewModel: ObservableObject {
         envRunning = true
         appendLog("→ 环境体检（只读读取 ESP，可能弹管理员密码）…")
         Task { await envCheckAsync() }
+    }
+
+    // MARK: 扩展驱动体检与补全（/Library/Extensions）
+
+    nonisolated static let kextRepoNames = ["NVAccel", "NVRMFB", "NVRMAGDC"]
+
+    func scanKexts() {
+        guard !kextBusy else { return }
+        kextBusy = true
+        defer { kextBusy = false }
+        let fm = FileManager.default
+        let extDir = "/Library/Extensions"
+        // kextstat 全量解析：ident → 版本（用于载入状态与「AuxKC/EFI 注入」扩展）
+        var loadedInfo: [String: String] = [:]
+        {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/kextstat")
+            p.arguments = []
+            let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+            do { try p.run() } catch { return }
+            p.waitUntilExit()
+            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            for ln in out.split(separator: "\n").dropFirst() {
+                let toks = ln.split(separator: " ", omittingEmptySubsequences: true)
+                if toks.count >= 7, toks[6].hasPrefix("("), toks[6].hasSuffix(")") {
+                    loadedInfo[String(toks[5])] = String(toks[6].dropFirst().dropLast())
+                } else if toks.count >= 6 {
+                    loadedInfo[String(toks[5])] = "?"
+                }
+            }
+        }()
+        var rows: [KextRow] = []
+        let items = ((try? fm.contentsOfDirectory(atPath: extDir)) ?? []).filter { $0.hasSuffix(".kext") }.sorted()
+        let bundle = Bundle.main
+        var seenIdents = Set<String>()
+        for name in items {
+            let path = extDir + "/" + name
+            var version = "?", ident = ""
+            if let data = fm.contents(atPath: path + "/Contents/Info.plist"),
+               let pl = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any] {
+                version = (pl["CFBundleVersion"] as? String) ?? (pl["CFBundleShortVersionString"] as? String) ?? "?"
+                ident = (pl["CFBundleIdentifier"] as? String) ?? ""
+            }
+            let mtime = (try? fm.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+            let short = (name as NSString).deletingPathExtension
+            let repo = Self.kextRepoNames.contains(short)
+                && (bundle.path(forResource: short, ofType: "kext", inDirectory: "KextRepo") != nil
+                    || fm.fileExists(atPath: "/Library/NullMoth/l6-aux-repo/\(short).kext"))
+            seenIdents.insert(ident)
+            rows.append(KextRow(name: name, path: path, version: version,
+                                mtimeText: mtime.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "—",
+                                loaded: !ident.isEmpty && loadedInfo[ident] != nil,
+                                repoAvailable: repo))
+        }
+        // 已载入但不在 /Library/Extensions 的第三方扩展（AuxKC / EFI 注入），如实列出
+        for ident in loadedInfo.keys.sorted() where !ident.hasPrefix("com.apple") && !seenIdents.contains(ident) {
+            rows.append(KextRow(name: ident, path: "AuxKC/EFI 注入", version: loadedInfo[ident] ?? "?",
+                                mtimeText: "—", loaded: true, repoAvailable: false))
+        }
+        // 核心驱动缺失项（应装而未装，可从内置源补全）
+        for n in Self.kextRepoNames where !items.contains(n + ".kext") {
+            rows.append(KextRow(name: n + ".kext", path: "", version: "缺失", mtimeText: "—", loaded: false, repoAvailable: true))
+        }
+        kextRows = rows
+        kextScanned = true
+        let notLoaded = rows.filter { !$0.loaded && !$0.path.isEmpty }
+        let missing = rows.filter { $0.path.isEmpty && $0.repoAvailable }
+        if missing.isEmpty {
+            kextNote = notLoaded.isEmpty
+                ? "✅ 全部 \(rows.count) 个扩展已安装且已载入。"
+                : "⚠️ 未载入：\(notLoaded.map { $0.name }.joined(separator: "、"))（新安装的扩展需重启或重建 AuxKC 后载入）。"
+        } else {
+            kextNote = "⚠️ 缺失核心驱动：\(missing.map { $0.name }.joined(separator: "、"))。点「补全缺失驱动（管理员）」从内置源安装，然后「重建 AuxKC（管理员）」并重启生效。"
+        }
+        appendLog("✓ 扩展驱动扫描：\(rows.count) 项（已载入 \(rows.count - notLoaded.count)）")
+    }
+
+    func repairKexts() {
+        guard !kextBusy else { return }
+        let missing = kextRows.filter { !$0.loaded && $0.path.isEmpty && $0.repoAvailable }
+        guard !missing.isEmpty else { kextNote = "没有可补全的缺失项。"; return }
+        kextBusy = true
+        let bundle = Bundle.main
+        var script = "#!/bin/bash\nn=0\n"
+        for row in missing {
+            let name = (row.name as NSString).deletingPathExtension
+            let repoPath = "/Library/NullMoth/l6-aux-repo/\(name).kext"
+            let bundled = bundle.path(forResource: name, ofType: "kext", inDirectory: "KextRepo") ?? ""
+            script += """
+            SRC=''
+            [ -d '\(repoPath)' ] && SRC='\(repoPath)'
+            [ -z "$SRC" ] && [ -d '\(bundled)' ] && SRC='\(bundled)'
+            if [ -n "$SRC" ] && [ ! -d '/Library/Extensions/\(name).kext' ]; then
+              cp -R "$SRC" '/Library/Extensions/\(name).kext'
+              chown -R root:wheel '/Library/Extensions/\(name).kext'
+              chmod -R go-w '/Library/Extensions/\(name).kext'
+              n=$((n+1))
+            fi
+
+            """
+        }
+        script += "echo INSTALLED=$n\n"
+        let scriptPath = "/tmp/cmp40hx-kext-repair.sh"
+        try? script.write(toFile: scriptPath, atomically: true, encoding: .utf8)
+        _ = try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptPath)
+        let names = missing.map { $0.name }
+        Task {
+            let res = await Self.runOsaAdmin("bash '\(scriptPath)'")
+            kextBusy = false
+            let line = res.raw.split(separator: "\n").reversed().first { $0.contains("INSTALLED=") }.map { String($0) } ?? ""
+            if line.contains("INSTALLED=") && !line.hasSuffix("INSTALLED=0") {
+                appendLog("✅ 已补全缺失驱动：\(names.joined(separator: "、"))（\(line)）。建议「重建 AuxKC」并重启。")
+                kextNote = "✅ 已补全：\(names.joined(separator: "、"))。接下来点「重建 AuxKC（管理员）」并重启生效。"
+                scanKexts()
+            } else {
+                appendLog("✗ 扩展驱动补全失败：\(String(res.raw.prefix(200)))")
+                kextNote = "✗ 补全失败：" + String(res.raw.prefix(200))
+            }
+        }
+    }
+
+    func rebuildAuxKC() {
+        guard !kextBusy else { return }
+        kextBusy = true
+        let script = """
+        #!/bin/bash
+        set -e
+        TS=$(date +%Y%m%d-%H%M%S)
+        cp /Library/KernelCollections/AuxiliaryKernelExtensions.kc /Library/NullMoth/AuxiliaryKernelExtensions.kc.bak-$TS 2>/dev/null || true
+        kmutil create -n aux --volume-root / --allow-missing-kdk --kernel /System/Library/Kernels/kernel -B /System/Library/KernelCollections/BootKernelExtensions.kc -S /System/Library/KernelCollections/SystemKernelExtensions.kc --repository /Library/Extensions -A /tmp/aux-rebuild.kc -z
+        cp /tmp/aux-rebuild.kc /Library/KernelCollections/AuxiliaryKernelExtensions.kc
+        echo AUXKC_OK
+        """
+        let scriptPath = "/tmp/cmp40hx-auxkc.sh"
+        try? script.write(toFile: scriptPath, atomically: true, encoding: .utf8)
+        _ = try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptPath)
+        Task {
+            let res = await Self.runOsaAdmin("bash '\(scriptPath)'")
+            kextBusy = false
+            if res.raw.contains("AUXKC_OK") {
+                appendLog("✅ AuxKC 已重建（重启后生效）")
+                kextNote = "✅ AuxKC 已重建并写入 /Library/KernelCollections/AuxiliaryKernelExtensions.kc（旧文件已备份到 /Library/NullMoth/）。重启后生效。"
+            } else {
+                appendLog("✗ AuxKC 重建失败：\(String(res.raw.prefix(200)))")
+                kextNote = "✗ AuxKC 重建失败：" + String(res.raw.prefix(200))
+            }
+        }
     }
 
     private func envCheckAsync() async {
@@ -1718,6 +1880,59 @@ struct ContentView: View {
             Text("体检只读（挂载 ESP 只读，退出自动卸载）。修复只改 config.plist（先备份为 config-before-repair-*.plist）并创建 LOGS 目录；不改动 NVRM.kext 与 40HXUNLK.EFI 文件——若体检提示它们旧/缺失，请用 EFI v3.5 包替换或运行仓库 Tools/CMP40HX-install-gen3-efi.command。修复与解锁日志相关项在下次重启后生效。")
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Divider().padding(.vertical, 2)
+            HStack(spacing: 10) {
+                Text("扩展驱动体检与补全（/Library/Extensions）").font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Button { vm.scanKexts() } label: { Label("扫描扩展驱动", systemImage: "magnifyingglass") }
+                    .disabled(vm.kextBusy)
+                if vm.kextRows.contains(where: { !$0.loaded && $0.repoAvailable && $0.path.isEmpty }) {
+                    Button { vm.repairKexts() } label: { Label("补全缺失驱动（管理员）", systemImage: "arrow.down.circle") }
+                        .buttonStyle(.borderedProminent).tint(.orange)
+                        .disabled(vm.kextBusy)
+                }
+                Button { vm.rebuildAuxKC() } label: { Label("重建 AuxKC（管理员）", systemImage: "hammer") }
+                    .disabled(vm.kextBusy)
+                if vm.kextBusy { ProgressView().controlSize(.small) }
+            }
+            if vm.kextRows.isEmpty {
+                Text("尚未扫描。点击「扫描扩展驱动」：列出 /Library/Extensions 全部第三方扩展（名称 / 版本 / 修改时间 / 是否已载入），并核对核心驱动 NVAccel / NVRMFB / NVRMAGDC 是否在位——缺失时可从内置源一键补全（NVAccel 为 IOGLBundleName 修复版；补全后建议「重建 AuxKC」并重启）。EFI 侧的 NVRM.kext / 40HXUNLK.EFI 属上方 ESP 体检范围。")
+                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text("扩展").font(.system(size: 10.5, weight: .semibold)).frame(width: 190, alignment: .leading)
+                        Text("版本").font(.system(size: 10.5, weight: .semibold)).frame(width: 90, alignment: .leading)
+                        Text("修改时间").font(.system(size: 10.5, weight: .semibold)).frame(width: 150, alignment: .leading)
+                        Text("已载入").font(.system(size: 10.5, weight: .semibold)).frame(width: 64, alignment: .leading)
+                        Text("补全源").font(.system(size: 10.5, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4)
+                    ForEach(vm.kextRows) { r in
+                        HStack(spacing: 0) {
+                            Text(r.name).font(.system(size: 11)).frame(width: 190, alignment: .leading)
+                            Text(r.version).font(.system(size: 11, design: .monospaced)).frame(width: 90, alignment: .leading)
+                            Text(r.mtimeText).font(.system(size: 11, design: .monospaced)).frame(width: 150, alignment: .leading)
+                            Image(systemName: r.loaded ? "checkmark.circle.fill" : "xmark.circle")
+                                .foregroundStyle(r.loaded ? .green : .orange).font(.system(size: 12))
+                                .frame(width: 64, alignment: .leading)
+                            Text(r.repoAvailable ? "内置源（可补全）" : (r.path.isEmpty ? "缺失" : "—"))
+                                .font(.system(size: 10.5)).foregroundStyle(r.repoAvailable && r.path.isEmpty ? .orange : .secondary)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 3)
+                        if r.id != vm.kextRows.last?.id { Divider() }
+                    }
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1))
+            }
+            if !vm.kextNote.isEmpty {
+                Text(vm.kextNote).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
         }
         .padding(12)

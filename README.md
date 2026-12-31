@@ -302,14 +302,14 @@
 
 ## 十七、许可证
 
-项目文件（源码、脚本、配置模板、文档、图片与自制二进制）：**CMP40HX 非商业署名许可 1.0**（[LICENSE](LICENSE)；源可用 source-available 许可，因含非商业限制，不属于 OSI 定义的开源许可）：
+项目文件（源码、脚本、配置模板、文档、图片与自制二进制）：**CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE)；官方全文 https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt ）：
 
 - **允许**：个人 / 研究 / 非商业使用；修改与二次开发；参考本项目思路、方法、架构与经验（含独立实现类似方案）。
-- **要求**：公开分享、发布衍生作品或在个人宣传中引用时，须显著署名（项目名“CMP 40HX macOS / OpenCore EFI 适配工程” + [仓库链接](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI) + 如经修改注明“已修改”）；衍生作品须沿用本许可并保留声明。
-- **禁止**：任何商业使用；未经书面许可在商业广告 / 推广 / 引流带货 / 包装 / 融资材料 / 商业案例中引用本项目名称、作者、截图、日志或结论；暗示合作、赞助、认证或背书。
+- **要求（BY）**：公开分享、发布衍生作品或在个人宣传中引用时，须显著署名（项目名“CMP 40HX macOS / OpenCore EFI 适配工程” + [仓库链接](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI) + 本许可 + 如经修改注明“已修改”）；衍生作品须继续以 **CC BY-NC-SA 4.0** 授权（SA）并保留声明。
+- **禁止（NC）**：任何商业使用；未经书面许可在商业广告 / 推广 / 引流带货 / 包装 / 融资材料 / 商业案例中引用本项目名称、作者、截图、日志或结论；暗示合作、赞助、认证或背书。
 - 随包分发的第三方 kext / 组件归其上游所有，适用各自许可（见 [NOTICE](NOTICE)），本许可不改变第三方许可。**禁止**：删除许可与来源声明后再分发。
 
-**借鉴与署名**:本项目文档、脚本与自研代码欢迎在**非商业**范围内学习、借鉴、修改、二次发布（思路、方法参考不受限）;要求是在显著位置注明来源——附上本仓库链接(`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`)并注明"基于 CMP 40HX EFI 项目"，如经修改注明"已修改"。**商业使用、商业宣传/背书引用**须事先取得作者书面许可（见第十七节与 [LICENSE](LICENSE)）。
+**借鉴与署名**:本项目文档、脚本与自研代码欢迎在**非商业**范围内学习、借鉴、修改、二次发布（思路、方法参考不受限）;要求是在显著位置注明来源——附上本仓库链接(`https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI`)并注明"基于 CMP 40HX EFI 项目"，如经修改注明"已修改"，并以 **CC BY-NC-SA 4.0** 授权衍生作品。**商业使用、商业宣传/背书引用**须事先取得作者书面许可（见第十七节与 [LICENSE](LICENSE)）。
 
 ## 十八、免责声明
 
@@ -948,7 +948,7 @@ Docs/research/01 Windows hardware forensics · 02 NullMoth source audit · 03 CM
 
 ### License
 
-Project files (source, scripts, config templates, docs, images and self-built binaries): **CMP40HX Non-Commercial Attribution License 1.0** ([LICENSE](LICENSE); a source-available license — because of its non-commercial restriction it is not an OSI-approved open-source license):
+Project files (source, scripts, config templates, docs, images and self-built binaries): **CC BY-NC-SA 4.0 (Attribution-NonCommercial-ShareAlike 4.0 International)** ([LICENSE](LICENSE); a source-available license — because of its non-commercial restriction it is not an OSI-approved open-source license):
 
 - **Allowed**: personal / research / non-commercial use; modification and further development; referencing the project's ideas, methods, architecture and experience (including independent implementations of similar approaches).
 - **Required**: visible attribution when sharing, publishing derivative works or citing the project in personal publicity — project name “CMP 40HX macOS / OpenCore EFI Adaptation Project”, link to this repository, and a “modified” note if changed; derivative works must stay under this license and keep the notices.

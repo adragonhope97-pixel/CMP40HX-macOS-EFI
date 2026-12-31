@@ -156,4 +156,4 @@ sudo bash Tools/CMP40HX-gen3-pcie-tool.command gen3
 
 ## 12. 许可
 
-本包项目文件沿用 **CMP40HX 非商业署名许可 1.0**（[LICENSE](LICENSE) / [NOTICE](NOTICE)）：允许个人/研究/非商业使用、修改与二次开发（须署名并沿用本许可）；**禁止任何商业使用**及未经书面许可的商业宣传/背书引用。随包第三方组件（`40HXUNLK.EFI`、NullMoth 衍生 NVRM、各 kext、OpenCore 二进制等）仍归各自上游所有，适用其各自许可；本许可不改变第三方许可。
+本包项目文件沿用 **CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE) / [NOTICE](NOTICE)）：允许个人/研究/非商业使用、修改与二次开发（须署名并以 CC BY-NC-SA 4.0 相同方式共享）；**禁止任何商业使用**及未经书面许可的商业宣传/背书引用。随包第三方组件（`40HXUNLK.EFI`、NullMoth 衍生 NVRM、各 kext、OpenCore 二进制等）仍归各自上游所有，适用其各自许可；本许可不改变第三方许可。

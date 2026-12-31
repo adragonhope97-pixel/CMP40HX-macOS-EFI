@@ -21,6 +21,7 @@ enum ControlPanelCategory: String, CaseIterable, Hashable, Identifiable {
     case pcie
     case autoGen3
     case metalfx
+    case fsr
     case compute
     case benchmark
     case burn
@@ -34,7 +35,7 @@ enum ControlPanelCategory: String, CaseIterable, Hashable, Identifiable {
         case .display: return "显示"
         case .performance, .thermal: return "性能"
         case .pcie, .autoGen3: return "PCIe 链路"
-        case .metalfx, .compute: return "3D / 计算设置"
+        case .metalfx, .fsr, .compute: return "3D / 计算设置"
         case .benchmark, .burn: return "诊断与压力测试"
         }
     }
@@ -53,6 +54,7 @@ enum ControlPanelCategory: String, CaseIterable, Hashable, Identifiable {
         case .pcie: return "bolt.horizontal.fill"
         case .autoGen3: return "arrow.triangle.2.circlepath"
         case .metalfx: return "wand.and.stars"
+        case .fsr: return "arrow.up.left.and.arrow.down.right"
         case .compute: return "cpu"
         case .benchmark: return "speedometer"
         case .burn: return "flame"
@@ -69,6 +71,7 @@ enum ControlPanelCategory: String, CaseIterable, Hashable, Identifiable {
         case .pcie: return 0
         case .autoGen3: return 1
         case .metalfx: return 6
+        case .fsr: return 6
         case .benchmark: return 2
         case .burn: return 8
         }
@@ -133,6 +136,8 @@ struct ControlPanelShell: View {
                 Manage3DSettingsView(store: store3D, vm: vm)
             } else if sel == .metalfx {
                 MetalFXSettingsView(app: app)
+            } else if sel == .fsr {
+                FSRSettingsView()
             } else {
                 ContentView(vm: vm, controlPanelMode: true, refreshInterval: app.refreshSeconds)
             }

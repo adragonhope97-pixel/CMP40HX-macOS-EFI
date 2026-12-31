@@ -56,4 +56,4 @@ osascript -e 'do shell script "bash '"$PWD"'/Tools/CMP40HX-gen3-pcie-tool.comman
 
 - 证据仅保留验证所需内容：SMBIOS 值、主机名、本机用户名/路径、ESP 卷标已清除；`opencore-*.txt` 文本日志与含真实 SMBIOS 的 `config-*.plist` 备份**未上传**（详见报告 §6、§9 与 `evidence/SHA256SUMS.txt`）。
 - 熔丝 shadow 与调速均为**易失**（不写 OTP），每次冷启动都需重做 EFI 解锁 + root 调速；未做开机自动化；带宽量化与 Vulkan/OpenCL 在 Gen3 下未单独实测。图形化工具不在本次仓库发布范围。
-- 借用的项目与致谢见报告与 [`EFI-v3.5-GEN2-GEN3-VERIFIED-README.md`](../../EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) §11（[Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker)、[NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver)、[Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 等）。许可沿用 **CMP40HX 非商业署名许可 1.0**（[LICENSE](../../LICENSE)）。
+- 借用的项目与致谢见报告与 [`EFI-v3.5-GEN2-GEN3-VERIFIED-README.md`](../../EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) §11（[Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker)、[NullMoth/nvidia-macos-driver](https://github.com/nullmoth/nvidia-macos-driver)、[Acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 等）。许可沿用 **CC BY-NC-SA 4.0**（[LICENSE](../../LICENSE)）。

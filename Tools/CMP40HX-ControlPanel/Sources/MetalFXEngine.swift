@@ -476,6 +476,8 @@ final class MetalFXSceneRenderer {
 
 enum MetalFXPreviewMode: String, CaseIterable, Identifiable {
     case native, low, spatial, temporal
+    case frameInterp   // 帧插值（转译近似）：Temporal 输出与上一帧 50% 混合，隔帧交替呈现
+    case denoised      // 时域降噪（转译近似）：Temporal 时域累积 + 3×3 亮度双边降噪
     var id: String { rawValue }
 }
 
@@ -490,6 +492,11 @@ final class MetalFXLiveRenderer {
     private let temporalScaler: MTLFXTemporalScaler
     private let spatialOut: MTLTexture
     private let temporalOut: MTLTexture
+    private let postOut: MTLTexture    // 转译模式（帧插值 / 降噪）的中间输出
+    private let prevOut: MTLTexture    // 上一帧 Temporal 输出（帧插值混合用）
+    private var postPipeCache: [String: MTLRenderPipelineState] = [:]
+    private var postLibDevice: MTLDevice?
+    private var postLib: MTLLibrary?
     private var frameIndex = 0
     private var lastTime = CFAbsoluteTimeGetCurrent()
     private var angle: Float = 0
@@ -541,6 +548,11 @@ final class MetalFXLiveRenderer {
         }
         self.spatialOut = so
         self.temporalOut = to
+        guard let po = makeOut([.renderTarget, .shaderRead]), let pv = makeOut([.renderTarget, .shaderRead]) else {
+            throw NSError(domain: "mfx", code: 14, userInfo: [NSLocalizedDescriptionKey: "post textures failed"])
+        }
+        self.postOut = po
+        self.prevOut = pv
     }
 
     /// 编码一帧（不 commit）：场景（+MetalFX）→ 全屏呈现到 dst。返回未提交的 command buffer。
@@ -566,24 +578,111 @@ final class MetalFXLiveRenderer {
             spatialScaler.encode(commandBuffer: cb)
             source = spatialOut
         case .temporal:
-            let jx = mfxHalton(frameIndex + 1, 2) - 0.5
-            let jy = mfxHalton(frameIndex + 1, 3) - 0.5
-            scene.encodeScene(cb, lowMRT, angle: angle, prevAngle: prevAngle, jx: jx, jy: jy, withMotion: true, work: 0)
-            temporalScaler.colorTexture = lowMRT.color
-            temporalScaler.depthTexture = lowMRT.depth
-            temporalScaler.motionTexture = lowMRT.motion
-            temporalScaler.outputTexture = temporalOut
-            temporalScaler.jitterOffsetX = jx
-            temporalScaler.jitterOffsetY = jy
-            temporalScaler.motionVectorScaleX = 1.0
-            temporalScaler.motionVectorScaleY = 1.0
-            temporalScaler.preExposure = 1.0
-            temporalScaler.reset = (frameIndex == 0)
-            temporalScaler.encode(commandBuffer: cb)
-            source = temporalOut
+            source = encodeTemporalPass(cb, prevAngle: prevAngle, angle: angle)
+        case .frameInterp:
+            // 转译近似：Temporal 输出与上一帧 50% 混合作为插值帧，隔帧交替呈现（近似 2× 帧率；无真运动补偿）
+            let tOut = encodeTemporalPass(cb, prevAngle: prevAngle, angle: angle)
+            let interp = (frameIndex % 2 == 1)
+            encodeMFXPost(cb, src: tOut, prev: prevOut, into: postOut, mode: interp ? 1 : 0)
+            if let blit = cb.makeBlitCommandEncoder() {
+                blit.copy(from: tOut, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOriginMake(0, 0, 0),
+                          sourceSize: MTLSizeMake(tOut.width, tOut.height, 1),
+                          to: prevOut, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOriginMake(0, 0, 0))
+                blit.endEncoding()
+            }
+            scene.encodePresent(cb, source: postOut, drawable: dst)
+            return cb
+        case .denoised:
+            // 转译近似：Temporal 时域累积 + 3×3 亮度双边降噪（Apple Temporal Denoised Scaler 本机不可用）
+            let tOut = encodeTemporalPass(cb, prevAngle: prevAngle, angle: angle)
+            encodeMFXPost(cb, src: tOut, prev: prevOut, into: postOut, mode: 2)
+            scene.encodePresent(cb, source: postOut, drawable: dst)
+            return cb
         }
         scene.encodePresent(cb, source: source, drawable: dst)
         return cb
+    }
+
+    /// 编码 Temporal Scaler 一帧（temporal 与两个转译模式共用），返回输出纹理
+    private func encodeTemporalPass(_ cb: MTLCommandBuffer, prevAngle: Float, angle: Float) -> MTLTexture {
+        let jx = mfxHalton(frameIndex + 1, 2) - 0.5
+        let jy = mfxHalton(frameIndex + 1, 3) - 0.5
+        scene.encodeScene(cb, lowMRT, angle: angle, prevAngle: prevAngle, jx: jx, jy: jy, withMotion: true, work: 0)
+        temporalScaler.colorTexture = lowMRT.color
+        temporalScaler.depthTexture = lowMRT.depth
+        temporalScaler.motionTexture = lowMRT.motion
+        temporalScaler.outputTexture = temporalOut
+        temporalScaler.jitterOffsetX = jx
+        temporalScaler.jitterOffsetY = jy
+        temporalScaler.motionVectorScaleX = 1.0
+        temporalScaler.motionVectorScaleY = 1.0
+        temporalScaler.preExposure = 1.0
+        temporalScaler.reset = (frameIndex == 0)
+        temporalScaler.encode(commandBuffer: cb)
+        return temporalOut
+    }
+
+    // MARK: 转译模式后处理（帧插值混合 / 双边降噪）
+
+    private struct MFXPostArgs { var size: SIMD2<Float>; var mode: Float; var pad: Float }
+
+    private static let mfxPostMSL = """
+#include <metal_stdlib>
+using namespace metal;
+struct VO { float4 pos [[position]]; float2 uv; };
+struct Args { float2 size; float mode; float pad; };
+vertex VO vpost(uint vid [[vertex_id]]) { float2 p = float2((vid << 1) & 2, vid & 2); VO o; o.pos = float4(p * 2.0 - 1.0, 0.0, 1.0); o.uv = p; return o; }
+fragment float4 fpost(VO in [[stage_in]], texture2d<float> src [[texture(0)]], texture2d<float> prev [[texture(1)]], constant Args &A [[buffer(0)]]) {
+  constexpr sampler smp(coord::normalized, address::clamp_to_edge, filter::linear);
+  float2 uv = clamp(in.uv, float2(0.0), float2(1.0 - 1e-5));
+  if (A.mode < 0.5) return src.sample(smp, uv);
+  if (A.mode < 1.5) { return mix(src.sample(smp, uv), prev.sample(smp, uv), 0.5); }
+  float2 texel = 1.0 / A.size;
+  float4 c = src.sample(smp, uv);
+  float lc = dot(c.rgb, float3(0.299, 0.587, 0.114));
+  float3 acc = c.rgb; float wsum = 1.0;
+  float2 o[8] = { float2(-1,-1), float2(0,-1), float2(1,-1), float2(-1,0), float2(1,0), float2(-1,1), float2(0,1), float2(1,1) };
+  for (int i = 0; i < 8; i++) {
+    float4 s = src.sample(smp, uv + o[i] * texel);
+    float ls = dot(s.rgb, float3(0.299, 0.587, 0.114));
+    float w = exp(-fabs(ls - lc) * 12.0);
+    acc += s.rgb * w; wsum += w;
+  }
+  return float4(acc / wsum, c.a);
+}
+"""
+
+    private func postPipeline(_ fmt: MTLPixelFormat) -> MTLRenderPipelineState? {
+        let key = String(fmt.rawValue)
+        if let p = postPipeCache[key] { return p }
+        if postLibDevice !== dev || postLib == nil {
+            do { postLib = try dev.makeLibrary(source: Self.mfxPostMSL, options: nil) } catch { return nil }
+            postLibDevice = dev
+        }
+        guard let lib = postLib, let vf = lib.makeFunction(name: "vpost"), let ff = lib.makeFunction(name: "fpost") else { return nil }
+        let pd = MTLRenderPipelineDescriptor()
+        pd.vertexFunction = vf
+        pd.fragmentFunction = ff
+        pd.colorAttachments[0].pixelFormat = fmt
+        guard let p = try? dev.makeRenderPipelineState(descriptor: pd) else { return nil }
+        postPipeCache[key] = p
+        return p
+    }
+
+    private func encodeMFXPost(_ cb: MTLCommandBuffer, src: MTLTexture, prev: MTLTexture, into dst: MTLTexture, mode: Float) {
+        guard let pipe = postPipeline(dst.pixelFormat) else { return }
+        let rp = MTLRenderPassDescriptor()
+        rp.colorAttachments[0].texture = dst
+        rp.colorAttachments[0].loadAction = .dontCare
+        rp.colorAttachments[0].storeAction = .store
+        guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+        enc.setRenderPipelineState(pipe)
+        enc.setFragmentTexture(src, index: 0)
+        enc.setFragmentTexture(prev, index: 1)
+        var args = MFXPostArgs(size: SIMD2<Float>(Float(src.width), Float(src.height)), mode: mode, pad: 0)
+        enc.setFragmentBytes(&args, length: MemoryLayout<MFXPostArgs>.stride, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
     }
 
     /// 在 MTKView 的一帧里渲染

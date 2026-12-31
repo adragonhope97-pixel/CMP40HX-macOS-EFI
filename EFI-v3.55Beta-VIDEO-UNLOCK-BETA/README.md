@@ -41,4 +41,4 @@
 
 ## 7. 署名与许可
 - 显示解锁 EFI 二进制来自第三方项目 [Cyridd/cmpunlocker](https://github.com/Cyridd/cmpunlocker)（Release v3.2.0，MIT License），其研究参考了 [cat3399/cmp40hx-display-unlock](https://github.com/cat3399/cmp40hx-display-unlock)。感谢原作者的工作。
-- 本目录内由本项目编写的说明文档与配置片段遵循仓库根目录 `LICENSE`（CMP40HX-NCAL-1.0）。
+- 本目录内由本项目编写的说明文档与配置片段遵循仓库根目录 `LICENSE`（CC BY-NC-SA 4.0）。

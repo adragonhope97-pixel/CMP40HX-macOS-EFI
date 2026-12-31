@@ -24,7 +24,7 @@ final class UpdateChecker: ObservableObject {
 
         var req = URLRequest(url: Self.apiURL, timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("CMP40HX-ControlPanel/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("CMP40HX-ControlPanel/1.05", forHTTPHeaderField: "User-Agent")
 
         task = URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
             DispatchQueue.main.async {
@@ -54,14 +54,14 @@ final class UpdateChecker: ObservableObject {
                 let name = latest["name"] as? String ?? ""
                 let published = (latest["published_at"] as? String ?? "").prefix(10)
                 let tagVer = tag.hasPrefix("v") ? tag : "v" + tag
-                if tagVer == "v1.0" {
+                if tagVer.contains("v1.05") {
                     self.resultText = (language == .en ? "You are on the latest version (\(tag)). " : (language == .zhHant ? "目前已是最新版本（\(tag)）。" : "当前已是最新版本（\(tag)）。"))
                 } else if language == .en {
-                    self.resultText = "Latest repo release: \(tag) \(name) (\(published)) · Panel version v1.0"
+                    self.resultText = "Latest repo release: \(tag) \(name) (\(published)) · Panel version v1.05"
                 } else if language == .zhHant {
-                    self.resultText = "專案最新發布：\(tag) \(name)（\(published)）· 控制面板版本 v1.0"
+                    self.resultText = "專案最新發布：\(tag) \(name)（\(published)）· 控制面板版本 v1.05"
                 } else {
-                    self.resultText = "项目最新发布：\(tag) \(name)（\(published)）· 当前控制面板版本 v1.0"
+                    self.resultText = "项目最新发布：\(tag) \(name)（\(published)）· 当前控制面板版本 v1.05"
                 }
             }
         }
@@ -76,7 +76,7 @@ struct UpdateCheckRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("\(app.t("currentVersion"))：v1.0").font(.system(size: 12, weight: .semibold))
+                Text("\(app.t("currentVersion"))：v1.05").font(.system(size: 12, weight: .semibold))
                 Button(app.t("checkUpdate")) {
                     checker.check(language: app.language)
                 }
@@ -422,7 +422,7 @@ struct ControlPanelSettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 11.5, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(app.t("appTitle")).font(.system(size: 17, weight: .bold))
-                    Text("\(app.t("aboutVersion")) v1.0 · macOS Native SwiftUI")
+                    Text("\(app.t("aboutVersion")) v1.05 · macOS Native SwiftUI")
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)
                     Text("NVIDIA CMP 40HX · " + (vm.snapshot.ok ? "PCIe Gen\(vm.snapshot.curGen) x\(vm.snapshot.curWidth)" : app.t("linkNotReady")))
                         .font(.system(size: 11, design: .monospaced)).foregroundStyle(.green)
@@ -431,6 +431,14 @@ struct ControlPanelSettingsView: View {
             UpdateCheckRow(app: app)
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(app.t("verHistoryTitle")).font(.system(size: 12, weight: .semibold))
+                Text(app.t("verHistoryBody")).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
             Text(app.t("aboutBtnInTab")).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -460,7 +468,7 @@ struct AboutDialogContent: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(app.t("appTitle")).font(.system(size: 20, weight: .bold))
-                        Text("\(app.t("aboutVersion")) v1.0 · macOS 原生 · SwiftUI")
+                        Text("\(app.t("aboutVersion")) v1.05 · macOS 原生 · SwiftUI")
                             .font(.system(size: 11.5)).foregroundStyle(.secondary)
                         Text("NVIDIA CMP 40HX · " + (vm.snapshot.ok ? "PCIe Gen\(vm.snapshot.curGen) x\(vm.snapshot.curWidth)" : app.t("linkNotReady")) + (vm.thermal.tempOk ? " · \(vm.thermal.tempC)°C" : ""))
                             .font(.system(size: 11, design: .monospaced)).foregroundStyle(.green)
@@ -469,6 +477,17 @@ struct AboutDialogContent: View {
                     Button(app.t("close")) { onClose() }
                         .keyboardShortcut(.cancelAction)
                 }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(app.t("verHistoryTitle")).font(.system(size: 14, weight: .bold))
+                    Text(app.t("verHistoryBody"))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(app.t("whyNotRecompile")).font(.system(size: 14, weight: .bold))

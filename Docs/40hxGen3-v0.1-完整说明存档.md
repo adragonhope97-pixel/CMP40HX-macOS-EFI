@@ -9,7 +9,7 @@
 
 - **成品下载（DMG 安装包）**：[GitHub Releases · `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) → 下载 **`40hxGen3-v0.1.dmg`**（附 `.sha256` 校验文件）。
 - **版本与运行环境**：应用版本 **v0.1**（Bundle ID `com.cmp40hx.gen3switch`），`x86_64`、macOS 15+（作者在 macOS 26.7.2 实测），SwiftUI + C helper，ad-hoc 签名，不依赖 Xcode 工程。
-- **许可与边界**：遵循本仓库 [`LICENSE`](LICENSE)（CMP40HX-NCAL-1.0）。界面与代码均不使用任何第三方硬件工具品牌名称；所有读数来自驱动/固件真实返回，不做假读数、假滑块。硬件锁死的功能（频率偏移、电压、功耗墙写入、强制 P-State 等）经实测确认无效后**直接从界面删除**，不展示不可用控件。
+- **许可与边界**：遵循本仓库 [`LICENSE`](LICENSE)（CC BY-NC-SA 4.0）。界面与代码均不使用任何第三方硬件工具品牌名称；所有读数来自驱动/固件真实返回，不做假读数、假滑块。硬件锁死的功能（频率偏移、电压、功耗墙写入、强制 P-State 等）经实测确认无效后**直接从界面删除**，不展示不可用控件。
 
 ### 24.1 功能总览（九个页签）
 
