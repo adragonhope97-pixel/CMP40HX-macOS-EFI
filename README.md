@@ -85,7 +85,9 @@
 
 ## 许可
 
-项目内容采用 **CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE)；官方全文 <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>）；随包分发的第三方组件适用各自许可，见 [NOTICE](NOTICE)。本项目为独立技术研究，与 NVIDIA Corporation 无隶属关系。**视频输出与显示解锁仍未完成**；所有设置写入均需使用者自行评估风险，详见 [LICENSE](LICENSE)。
+项目内容采用 **CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE)；官方全文 <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>）；随包分发的第三方组件适用各自许可，见 [NOTICE](NOTICE)。
+
+**免责声明**：本项目为独立技术研究，与 NVIDIA Corporation 无隶属关系；不包含、不分发 Windows 控制面板二进制或 NVIDIA 商标图标。EFI / kext / 驱动注入涉及内核与固件层，可能造成无法开机、数据丢失或硬件异常；**视频输出与显示解锁尚未完成**。所有操作（含 `nvrm610.conf`、DYLD 注入、kext 替换与 AuxKC 重建）请自行备份并评估风险，使用者自行承担后果。
 
 ## 文档导航
 
