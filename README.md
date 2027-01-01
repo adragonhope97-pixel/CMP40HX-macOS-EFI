@@ -431,7 +431,7 @@ Indexed per sidebar group (each row links to its detailed section):
 | 13 | GPU control / compute logs | NVRM/RM control, compute backend status and ROCm compatibility probe | [Feature 13](#feature-13--gpu-control--compute-logs-3d--compute-group) |
 | 14 | Bandwidth benchmark | Gen1/2/3 H2D/D2H/D2D comparison | [Feature 14](#feature-14--bandwidth-benchmark-diagnostics--stress-tests-group) |
 | 15 | Burn-in and stability | Full-load burn-in + telemetry curves + stability report | [Feature 15](#feature-15--burn-in-and-stability-diagnostics--stress-tests-group) |
-| 16 | Settings centre and tri-language UI | Appearance / refresh / login item / language / about / update check | [Feature 16](feature-16--settings-centre--languages-and-update-check) |
+| 16 | Settings centre and tri-language UI | Appearance / refresh / login item / language / about / update check | [Feature 16](#feature-16--settings-centre--languages-and-update-check) |
 | 17 | CLI `cmp40hx-ctl` | CLI read/write of the `nvrm610.conf` user block + annotated config | [Feature 17](#feature-17--cmp40hx-ctl-cli-and-annotated-driver-configuration) |
 
 Configuration file locations: driver keys `nvrm610.conf` (`/Library/GPUBundles/nvmtl/nvrm610.conf`) · global override layer config `/Library/NullMoth/cmp40hx-3d-override.plist` · injection library `/Library/NullMoth/libcmp40hx3d.dylib` · panel profiles `~/Library/Application Support/CMP40HX-ControlPanel/`.
@@ -647,7 +647,7 @@ GPU 滿載烤機與穩定性報告，帶遙測曲線（溫度 / 功耗 / 時脈 
 | 13 | 顯示卡主控 / 計算日誌 | NVRM/RM 控制、計算後端狀態與 ROCm 相容性探測 | [功能 13](#功能-13--顯示卡主控--計算日誌3d--計算設定-分組) |
 | 14 | 頻寬基準 | Gen1/2/3 H2D/D2H/D2D 對比 | [功能 14](#功能-14--頻寬基準診斷與壓力測試-分組) |
 | 15 | 烤機與穩定性 | 滿載烤機 + 遙測曲線 + 穩定性報告 | [功能 15](#功能-15--烤機與穩定性診斷與壓力測試-分組) |
-| 16 | 設定中心與三語介面 | 外觀/更新間隔/登入項/語言/關於/檢查更新 | [功能 16](功能-16--設定中心多國語系與檢查更新) |
+| 16 | 設定中心與三語介面 | 外觀/更新間隔/登入項/語言/關於/檢查更新 | [功能 16](#功能-16--設定中心多國語系與檢查更新) |
 | 17 | CLI `cmp40hx-ctl` | 命令列讀寫 `nvrm610.conf` 使用者區塊 + 帶註解設定 | [功能 17](#功能-17--cli-cmp40hx-ctl-與帶註解驅動設定) |
 
 設定檔位置：驅動鍵 `nvrm610.conf`（`/Library/GPUBundles/nvmtl/nvrm610.conf`）· 全域覆蓋層設定 `/Library/NullMoth/cmp40hx-3d-override.plist` · 注入庫 `/Library/NullMoth/libcmp40hx3d.dylib` · 面板設定檔 `~/Library/Application Support/CMP40HX-ControlPanel/`。
