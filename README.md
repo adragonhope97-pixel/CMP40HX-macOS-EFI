@@ -647,13 +647,13 @@ GitHub Release：**[`controlpanel-v1.05`](https://github.com/adragonhope97-pixel
 
 **（2）管理 3D 设置 — 全局设置**
 - 按经典控制面板「功能 / 设置」双列表格呈现 **29 项设置**，点击任意行底部显示「**说明：**」「**典型的使用情形：**」，支持单项恢复默认、右上角「恢复默认设置」与底部 `应用 / 仅保存档案 / 放弃未写入更改`。
-- 每项左侧圆点如实标明生效通道（不展示假滑块）：
+- 29 项中 **26 项绿点真实生效 / 3 项灰点如实标灰**，每项左侧圆点标明生效通道（不展示假滑块）：
 
 | 圆点 | 含义 | 对应设置与底层实现（已在 40HX 真机验证） |
 |---|---|---|
-| 🟢 绿点 | **驱动/硬件级生效** | 写入 `/Library/GPUBundles/nvmtl/nvrm610.conf` 用户块（或 RM 硬件命令），对之后新启动的进程生效：<br>• **最大帧速率** → `NVMTL_FPS_LIMIT`（驱动原生 Max Frame Rate；实测设 30 输出 29.99–30.00 FPS、设 60 输出 59.98 FPS、不限速 120.22 FPS，驱动日志输出 `frame-rate limit N fps`）<br>• **低延时模式** → `NVMTL_GSUB_INFLIGHT`（16/2/1）+ `NVMTL_COMMIT_AHEAD`（实测 `1` 时驱动日志回执 `at most 1 parts in flight`）<br>• **着色器缓存大小** → `NVMTL_SPVCACHE_OFF` / `NVMTL_SPVCACHE_MAX_MB`（含禁用/512MB/1GB/4GB/无限制）<br>• **线程优化** → `NVMTL_PIPELINE_THREADS` + `NVMTL_PRETRANSLATE_THREADS`<br>• **现行方法** → `NVMTL_PRESENT_INLINE`<br>• **电源管理模式** → RM `NV2080_CTRL_PERF_BOOST` 硬件升频保持（「最高性能优先」启动 `cmp40hx-power-helper` 守护，实测 BOOST 与 CLEAR 均返回 `status=0x0`；切回自适应自动释放） |
-| 🟠 橙点 | **预览实时生效 + 保存档案** | MSAA（1x–8x，40HX 实测支持 8x）、各向异性过滤（最高 16x）、三线性、纹理过滤质量、灰度纠正、透明度 AA、图像锐化等：macOS 无对应全局强制注入键，这些项直接实时改变下方预览页的 3D 画面并保存到设置档案 |
-| 🟡 暗金点 / ⚪ 灰点 | **仅档案记录 / 本机不支持** | 后台帧率（驱动限速按进程名匹配）、MFAA（NVMTL 无此算法）、FXAA 全局注入、环境光吸收、VR 选项等仅保存档案；CUDA 与 Windows GDI 项无本机后端，明确标灰禁用并写明原因，绝不冒称生效 |
+| 🟢 绿点 | **驱动/硬件级生效（8 项）** | 写入 `/Library/GPUBundles/nvmtl/nvrm610.conf` 用户块（或 RM 硬件命令），对之后新启动的进程生效：<br>• **最大帧速率** → `NVMTL_FPS_LIMIT`（驱动原生 Max Frame Rate；实测设 30 输出 29.99–30.00 FPS、设 60 输出 59.98 FPS、不限速 120.22 FPS，驱动日志输出 `frame-rate limit N fps`）<br>• **低延时模式** → `NVMTL_GSUB_INFLIGHT`（16/2/1）+ `NVMTL_COMMIT_AHEAD`（实测 `1` 时驱动日志回执 `at most 1 parts in flight`）<br>• **着色器缓存大小** → `NVMTL_SPVCACHE_OFF` / `NVMTL_SPVCACHE_MAX_MB`（含禁用/512MB/1GB/4GB/无限制）<br>• **线程优化** → `NVMTL_PIPELINE_THREADS` + `NVMTL_PRETRANSLATE_THREADS`<br>• **现行方法** → `NVMTL_PRESENT_INLINE`<br>• **VR 预渲染帧数** → `NVMTL_GSUB_INFLIGHT`（与低延时取较小值合并）<br>• **MetalFX 超分（驱动钩子）** → `NVMTL_DLSS` / `NVMTL_DLSS_FG` / `NVMTL_DLSS_RR`（本机无 `/Library/NullMoth/dlss` 运行时，界面如实提示）<br>• **电源管理模式** → RM `NV2080_CTRL_PERF_BOOST` 硬件升频保持（「最高性能优先」启动 `cmp40hx-power-helper` 守护，实测 BOOST 与 CLEAR 均返回 `status=0x0`；切回自适应自动释放） |
+| 🟢 绿点 | **Metal 全局覆盖层（18 项）** | 顶部「Metal 全局覆盖层」总开关安装的用户态注入库 `/Library/NullMoth/libcmp40hx3d.dylib`（`DYLD_INSERT_LIBRARIES` 经 LaunchAgent 全局注入，配置在 `/Library/NullMoth/cmp40hx-3d-override.plist`；按程序名可单独覆盖）——全部为非 Windows 原生接口的 macOS 等价实现，每项说明区顶部均有「⚙ 实现：非 Windows 原生接口」标注：<br>• **采样器层（5 项）**：各向异性过滤、纹理过滤 - 质量 / 三线性优化 / 各向异性采样优化 / 负 LOD 偏移——拦截 `newSamplerStateWithDescriptor:` 改写 `MTLSamplerDescriptor`（负 LOD 偏移用 `lodMinClamp`：允许放宽到 -4.0、锁定钳 0）<br>• **呈现层（3 项）**：垂直同步、三重缓冲、后台应用程序最大帧速率——强制 `CAMetalLayer` 的 `displaySyncEnabled` / `maximumDrawableCount` 并拦截 `nextDrawable` 节流<br>• **屏幕空间后处理（6 项）**：图像锐化、FXAA、环境光吸收、灰度纠正、MFAA、虚拟现实 - 可变速率超级取样——在 present 前对 drawable 做临时纹理后处理（近似实现：AO/锐化/MFAA/VRSS 为屏幕空间近似，VRSS 遇原生 `MTLRasterizationRateMap` 不支持时以中心注视点 1:1 + 边缘 2×2 平均模拟）<br>• **强制 MSAA（3 项）**：平滑处理 - 模式 / 设置 / 透明度——拦截管线创建与 render pass，真实 MSAA 纹理并 resolve<br>• **OpenGL 渲染 GPU（1 项）**：拦截 SkyLight `SLSAcceleratorForDisplayAlias` 把显示别名加速器替换为 NVAccel，配合 NVAccel kext 的 `IOGLBundleName=AppleMetalOpenGLRenderer`，新启动的 OpenGL 进程落在 40HX（实测 `GL_VENDOR=NVIDIA` / `GL_VERSION=4.1 Metal - 90.5`） |
+| ⚪ 灰点 | **本机不支持（3 项）** | **CUDA - GPUs**、**CUDA - 系统内存回退策略**（本机无 CUDA 后端）、**OpenGL GDI 兼容性**（Windows 专属）——明确标灰禁用并写明原因，不设假开关、不冒称生效 |
 
 - **实测验证面板**：设置页底部自带三个探针按钮（测试当前面板未写入选择 / 测试已写入 `nvrm610.conf` 的配置 / 验证电源模式对频率功耗的影响），会在 40HX Metal 设备上跑真实呈现帧并抓取驱动自己输出的日志作为回执。
 
@@ -687,8 +687,8 @@ GitHub Release：**[`controlpanel-v1.05`](https://github.com/adragonhope97-pixel
   - **通用**：外观模式（跟随系统 / 浅色 / 深色）、侧栏底部实时链路/温度状态开关、硬件状态刷新间隔（1s / 2s / 5s）、登录 macOS 自动启动（`SMAppService` 系统登录项）、一键打开配置与日志目录、恢复面板界面默认偏好（不动驱动文件）。
   - **语言**：内置 **简体中文 / English / 繁體中文**，一键即时切换侧栏、3D 设置项名称/下拉选项/说明与典型情形、预览页、宣传页及设置弹窗；底层驱动参数键值不受影响。
   - **实验性功能**：「显示与信号输出」收纳开关与风险警告。
-  - **关于**：显示当前版本 **v1.0** 与硬件状态；点击「关于」会弹出**独立的关于弹窗**（也可点弹窗按钮重开），展示本应用图标、Windows 8.1.969.0 → macOS 功能对照表与开源免责说明。
-- **检查更新**：在设置「通用」与「关于」页均提供 **`检查更新`** 按钮，真实联网查询本仓库 GitHub Releases API 最新发布版本并显示版本号与日期，可一键在浏览器打开发布页（同时明确提示控制面板自身版本为 v1.0）。
+  - **关于**：显示当前版本 **v1.05** 与硬件状态；点击「关于」会弹出**独立的关于弹窗**（也可点弹窗按钮重开），展示本应用图标、Windows 8.1.969.0 → macOS 功能对照表与开源免责说明。
+- **检查更新**：在设置「通用」与「关于」页均提供 **`检查更新`** 按钮，真实联网查询本仓库 GitHub Releases API 最新发布版本并显示版本号与日期，可一键在浏览器打开发布页（同时明确提示控制面板自身版本为 v1.05）。
 
 **（8）MetalFX 超分（3D / 计算设置 分组）**
 - **能力探测（真机实时查询）**：`MTLFXSpatialScalerDescriptor` / `MTLFXTemporalScalerDescriptor` 的 `supportsDevice` 在 40HX（NVMTL over NVK）上均为 **支持**（Temporal 输入缩放范围 1.0×–2.0×）；`Frame Interpolator` 与 `Denoised Scaler` 为不支持，界面如实置灰，不设假开关。
