@@ -26,6 +26,7 @@ xcrun swiftc -O -parse-as-library -target x86_64-apple-macos15.0 \
   "$HERE/Sources/FanFeature.swift" "$HERE/Sources/FanRenderTabs.swift" \
   "$HERE/Sources/RUSDBridge.swift" "$HERE/Sources/GPUBurnEngine.swift" "$HERE/Sources/GlobalHotKeys.swift" \
   "$HERE/Sources/HUDWindow.swift" "$HERE/Sources/GPUControlFeature.swift" "$HERE/Sources/GPUControlViews.swift" \
+  "$HERE/Sources/ROCmProbe.swift" \
   "$HERE/Sources/SignalOutput.swift" "$HERE/Sources/ThreeDSettingsModel.swift" \
   "$HERE/Sources/ThreeDPreviewMetal.swift" "$HERE/Sources/ThreeDSettingsViews.swift" \
   "$HERE/Sources/MetalFXEngine.swift" "$HERE/Sources/MetalFXViews.swift" \

@@ -468,6 +468,7 @@ extension ContentView {
                     .frame(width: 268)
                 }
 
+                ROCmCompatibilityCard()
             }
             .fixedSize(horizontal: false, vertical: true)
         }

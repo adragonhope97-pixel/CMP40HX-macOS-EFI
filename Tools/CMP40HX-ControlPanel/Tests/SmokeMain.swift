@@ -221,6 +221,19 @@ struct ControlPanelSmokeTest {
             check(false, "MetalFXLiveRenderer 初始化失败")
         }
 
+        // 6b. ROCm 兼容性探测（真机：无 AMD GPU、无 ROCm → 如实置灰）
+        print("\n=== 5b. ROCm 兼容性探测 ===")
+        do {
+            let r = ROCmProbe.run()
+            print("ROCm probe: roots=\(r.rocmRoots.count) amdPCI=\(r.amdGPUs.count) metalAMD=\(r.metalAMD.count) rows=\(r.rows.count)")
+            check(r.rocmRoots.isEmpty, "本机无 ROCm 安装目录（macOS 无 ROCm 发行版，属预期）")
+            check(r.amdGPUs.isEmpty && r.metalAMD.isEmpty, "无 AMD GPU（NVIDIA TU106 不在 ROCm 支持范围）")
+            check(r.rows.count >= 7, "ROCm 探测含 7 行检查项")
+            check(r.verdict.contains("ROCm 不适用于本机") && r.verdict.contains("Metal / Vulkan / OpenCL"), "ROCm 结论如实标注并给出等价后端")
+            let toolsHit = r.rows.contains { $0.title.contains("CLI 工具") && ($0.detail.contains("找到") == false) }
+            check(toolsHit, "ROCm CLI 工具未找到（属预期）")
+        }
+
         // 7. Metal 全局覆盖层：6 项转绿 + 配置映射 + 程序覆盖 + 总开关
         print("\n=== 6. Metal 全局覆盖层断言 ===")
         let mgIds = ["aniso", "bgMaxFps", "vsync", "tripleBuffer", "texTrilinear", "texQuality"]

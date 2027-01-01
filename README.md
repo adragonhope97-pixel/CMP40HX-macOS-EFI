@@ -152,7 +152,7 @@
 
 ##### 功能 13 · 显卡主控 / 计算日志（3D / 计算设置 分组）
 
-NVRM / RM 控制入口、计算后端（Metal / Vulkan / OpenCL）状态速览与实时日志；面板内部驱动日志回执也在此查看。
+NVRM / RM 控制入口、计算后端（Metal / Vulkan / OpenCL）状态速览与实时日志；面板内部驱动日志回执也在此查看。另含 **ROCm 兼容性探测卡**（如实标注）：实时探测 ROCm 安装目录、CLI 工具、AMD GPU（PCI vendor 0x1002）与 Metal AMD 设备——ROCm 为 AMD gfx 架构专属且仅提供 Linux 发行版 / Windows HIP SDK，macOS 无 ROCm 运行时，本机 NVIDIA TU106 不适用；并列出等价已适配后端 Metal / Vulkan / OpenCL，绝不冒称支持。
 
 ##### 功能 14 · 带宽基准（诊断与压力测试 分组）
 
@@ -212,7 +212,7 @@ GPU 满载烤机与稳定性报告，带遥测曲线（温度 / 功耗 / 频率 
 | 10 | 开机自动 Gen3 | 安装/卸载 `gen3auto` LaunchDaemon | [功能 10](#功能-10--开机自动-gen3pcie-链路-分组) |
 | 11 | MetalFX 超分 | Spatial 2.49× / Temporal 1.13× 实测 + 转译近似模式 | [功能 11](#功能-11--metalfx-超分3d--计算设置-分组) |
 | 12 | FSR 超分 | EASU + RCAS 的 Metal 移植（FSR 4 不可用如实标注） | [功能 12](#功能-12--fsr-超分3d--计算设置-分组) |
-| 13 | 显卡主控 / 计算日志 | NVRM/RM 控制、计算后端状态与日志 | [功能 13](#功能-13--显卡主控--计算日志3d--计算设置-分组) |
+| 13 | 显卡主控 / 计算日志 | NVRM/RM 控制、计算后端状态与 ROCm 兼容性探测 | [功能 13](#功能-13--显卡主控--计算日志3d--计算设置-分组) |
 | 14 | 带宽基准 | Gen1/Gen2/Gen3 H2D/D2H/D2D 对比 | [功能 14](#功能-14--带宽基准诊断与压力测试-分组) |
 | 15 | 烤机与稳定性 | 满载烤机 + 遥测曲线 + 稳定性报告 | [功能 15](#功能-15--烤机与稳定性诊断与压力测试-分组) |
 | 16 | 设置中心与三语界面 | 外观/刷新/登录项/语言/关于/检查更新 | [功能 16](#功能-16--设置中心多语言与检查更新) |
@@ -368,7 +368,7 @@ Ports **FSR spatial upscaling EASU (12-tap anisotropic upsampling) + RCAS (robus
 
 ##### Feature 13 · GPU control / compute logs (3D / Compute group)
 
-NVRM / RM control entry, a status overview of the compute backends (Metal / Vulkan / OpenCL) and live logs; the panel's internal driver log receipts are also viewed here.
+NVRM / RM control entry, a status overview of the compute backends (Metal / Vulkan / OpenCL) and live logs; the panel's internal driver log receipts are also viewed here. Also includes a **ROCm compatibility probe card** (truthfully labelled): probes ROCm install roots, CLI tools, AMD GPUs (PCI vendor 0x1002) and Metal AMD devices in real time — ROCm is exclusive to AMD gfx architectures and ships only for Linux / Windows HIP SDK, macOS has no ROCm runtime, so the NVIDIA TU106 here is not applicable; the equivalent adapted backends Metal / Vulkan / OpenCL are listed instead, never claiming ROCm support.
 
 ##### Feature 14 · Bandwidth benchmark (Diagnostics & stress tests group)
 
@@ -428,7 +428,7 @@ Indexed per sidebar group (each row links to its detailed section):
 | 10 | Auto Gen3 at boot | Install/uninstall the `gen3auto` LaunchDaemon | [Feature 10](#feature-10--auto-gen3-at-boot-pcie-link-group) |
 | 11 | MetalFX upscaling | Measured Spatial 2.49× / Temporal 1.13× + translated approximation modes | [Feature 11](#feature-11--metalfx-upscaling-3d--compute-group) |
 | 12 | FSR upscaling | Metal port of EASU + RCAS (FSR 4 honestly marked unavailable) | [Feature 12](#feature-12--fsr-upscaling-3d--compute-group) |
-| 13 | GPU control / compute logs | NVRM/RM control, compute backend status and logs | [Feature 13](#feature-13--gpu-control--compute-logs-3d--compute-group) |
+| 13 | GPU control / compute logs | NVRM/RM control, compute backend status and ROCm compatibility probe | [Feature 13](#feature-13--gpu-control--compute-logs-3d--compute-group) |
 | 14 | Bandwidth benchmark | Gen1/2/3 H2D/D2H/D2D comparison | [Feature 14](#feature-14--bandwidth-benchmark-diagnostics--stress-tests-group) |
 | 15 | Burn-in and stability | Full-load burn-in + telemetry curves + stability report | [Feature 15](#feature-15--burn-in-and-stability-diagnostics--stress-tests-group) |
 | 16 | Settings centre and tri-language UI | Appearance / refresh / login item / language / about / update check | [Feature 16](feature-16--settings-centre--languages-and-update-check) |
@@ -584,7 +584,7 @@ Configuration file locations: driver keys `nvrm610.conf` (`/Library/GPUBundles/n
 
 ##### 功能 13 · 顯示卡主控 / 計算日誌（3D / 計算設定 分組）
 
-NVRM / RM 控制入口、計算後端（Metal / Vulkan / OpenCL）狀態速覽與即時日誌；面板內部驅動日誌回執也在此檢視。
+NVRM / RM 控制入口、計算後端（Metal / Vulkan / OpenCL）狀態速覽與即時日誌；面板內部驅動日誌回執也在此檢視。另含 **ROCm 相容性探測卡**（如實標註）：即時探測 ROCm 安裝目錄、CLI 工具、AMD GPU（PCI vendor 0x1002）與 Metal AMD 裝置——ROCm 為 AMD gfx 架構專屬且僅提供 Linux 發行版 / Windows HIP SDK，macOS 無 ROCm 執行時期，本機 NVIDIA TU106 不適用；並列出等價已適配後端 Metal / Vulkan / OpenCL，絕不冒稱支援。
 
 ##### 功能 14 · 頻寬基準（診斷與壓力測試 分組）
 
@@ -644,7 +644,7 @@ GPU 滿載烤機與穩定性報告，帶遙測曲線（溫度 / 功耗 / 時脈 
 | 10 | 開機自動 Gen3 | 安裝/移除 `gen3auto` LaunchDaemon | [功能 10](#功能-10--開機自動-gen3pcie-鏈路-分組) |
 | 11 | MetalFX 超分 | 實測 Spatial 2.49× / Temporal 1.13× + 轉譯近似模式 | [功能 11](#功能-11--metalfx-超分3d--計算設定-分組) |
 | 12 | FSR 超分 | EASU + RCAS 的 Metal 移植（FSR 4 不可用如實標註） | [功能 12](#功能-12--fsr-超分3d--計算設定-分組) |
-| 13 | 顯示卡主控 / 計算日誌 | NVRM/RM 控制、計算後端狀態與日誌 | [功能 13](#功能-13--顯示卡主控--計算日誌3d--計算設定-分組) |
+| 13 | 顯示卡主控 / 計算日誌 | NVRM/RM 控制、計算後端狀態與 ROCm 相容性探測 | [功能 13](#功能-13--顯示卡主控--計算日誌3d--計算設定-分組) |
 | 14 | 頻寬基準 | Gen1/2/3 H2D/D2H/D2D 對比 | [功能 14](#功能-14--頻寬基準診斷與壓力測試-分組) |
 | 15 | 烤機與穩定性 | 滿載烤機 + 遙測曲線 + 穩定性報告 | [功能 15](#功能-15--烤機與穩定性診斷與壓力測試-分組) |
 | 16 | 設定中心與三語介面 | 外觀/更新間隔/登入項/語言/關於/檢查更新 | [功能 16](功能-16--設定中心多國語系與檢查更新) |

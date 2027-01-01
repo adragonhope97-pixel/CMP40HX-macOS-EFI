@@ -7,7 +7,7 @@
 ## 下载与安装
 - 成品 DMG（ad-hoc 签名）：GitHub Release **`controlpanel-v1.05`** → `CMP40HX-ControlPanel-1.05.dmg`（附 `.sha256` 校验文件）。
 - **v1.05 变更摘要**（详见下文「版本历史」）：
-  - **v1.05**：「纹理过滤 - 负 LOD 偏移」「虚拟现实 - 可变速率超级取样」转由 Metal 全局覆盖层真实生效（采样器 lodMinClamp 放行/钳制；呈现前固定注视点半速率近似）；系统体检新增「扩展驱动体检与补全」（/Library/Extensions 扫描 + AuxKC/EFI 注入扩展列出 + NVAccel/NVRMFB/NVRMAGDC 内置源一键补全 + 重建 AuxKC）；侧栏 3D / 计算设置新增 **FSR 超分** 页（AMD FidelityFX FSR 空间超分 EASU+RCAS Metal 移植，FSR 4 为 AMD RDNA4 专属如实标注不可用）；CLI `cmp40hx-ctl`（nvrm610.conf 用户块驱动控制 + 带注释配置）。
+  - **v1.05**：「显卡主控 / 计算日志」页新增 ROCm 兼容性探测卡（如实标注 ROCm 不适用于本机，给出 Metal/Vulkan/OpenCL 等价后端）；「纹理过滤 - 负 LOD 偏移」「虚拟现实 - 可变速率超级取样」转由 Metal 全局覆盖层真实生效（采样器 lodMinClamp 放行/钳制；呈现前固定注视点半速率近似）；系统体检新增「扩展驱动体检与补全」（/Library/Extensions 扫描 + AuxKC/EFI 注入扩展列出 + NVAccel/NVRMFB/NVRMAGDC 内置源一键补全 + 重建 AuxKC）；侧栏 3D / 计算设置新增 **FSR 超分** 页（AMD FidelityFX FSR 空间超分 EASU+RCAS Metal 移植，FSR 4 为 AMD RDNA4 专属如实标注不可用）；CLI `cmp40hx-ctl`（nvrm610.conf 用户块驱动控制 + 带注释配置）。
   - **v1.04**：修复「OpenGL 渲染 GPU」——NVAccel kext 发布 `IOGLBundleName=AppleMetalOpenGLRenderer` + shim 拦截 SkyLight 显示别名→加速器映射（openglGpu=nv），新启动的 OpenGL 进程默认落在 40HX（GL 4.1 Metal - 90.5）。
   - **v1.03**：Metal 全局覆盖层新增屏幕空间后处理（FXAA/锐化/环境光遮蔽近似/灰度纠正/MFAA）与强制 MSAA（管线与 render pass 拦截、真实 resolve）、各向异性采样优化、VR 预渲染帧数。
   - **v1.02**：新增「Metal 全局覆盖层」（libcmp40hx3d.dylib DYLD 注入）：各向异性过滤、后台帧率、垂直同步、三重缓冲、三线性优化、纹理过滤-质量 6 项全局生效。
@@ -84,3 +84,9 @@
 - `Sources/WelcomePromoView.swift`：启动宣传首图页。
 - `Sources/cmp40hx-driver-probe.m`、`cmp40hx-power-helper.c`、`cmp40hx-gen3-helper.c`：内置 Metal 帧率/驱动回执探针与 RM 电源升频辅助。
 - 其余硬件模块源码继承自前身 `40hxGen3`（RUSD、风扇曲线、跨 GPU 渲染、烤机、PCIe 调速、信号输出）；`40hxGen3` 源码与说明已归档至 [`Docs/archive/40hxGen3/`](../../Docs/archive/40hxGen3/)。
+
+### 11. ROCm 兼容性探测（显卡主控 / 计算日志 页，如实标注）
+- 实时探测：ROCm 安装目录（`/opt/rocm*`、`/usr/local/rocm*`）、CLI 工具（`hipcc` / `hipconfig` / `rocm-smi` / `rocminfo`）、IOKit PCI vendor `0x1002` 的 AMD GPU、Metal AMD 设备。
+- 结论如实标注：ROCm 是 AMD gfx 架构专属计算栈，仅提供 Linux 发行版与 Windows HIP SDK，**macOS 无 ROCm 运行时**；本机为 NVIDIA CMP 40HX（TU106）不在 ROCm 支持范围，且 HIP/CUDA 后端在 macOS 均不可用。
+- 给出等价已适配后端：Metal（NVMTL）、Vulkan（NVK）、OpenCL（CLVK on NVK）；HIP/CUDA 源码迁移路径为改写为 MSL 或 Vulkan compute。
+- 源码：`Sources/ROCmProbe.swift`；冒烟断言位于 `Tests/SmokeMain.swift` 第 5b 节。
