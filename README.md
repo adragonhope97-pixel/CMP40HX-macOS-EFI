@@ -4,7 +4,7 @@
 
 面向 **NVIDIA CMP 40HX（`10DE:1F0B`）** 的 macOS / OpenCore EFI 与**自研驱动面板**工程。
 
-本 README 只展示当前三个交付物：**EFI v3.5**、**EFI v3.55Beta**、**CMP40HX 控制面板 v1.05**；历史版本、旧软件、原理研究与全部测试证据归档在 [`Docs/`](Docs/README.md)，见文末**[功能索引](#功能索引)**与**[文档索引](#文档索引)**。
+本 README 只展示当前三个交付物：**EFI v3.5**、**EFI v3.55Beta**、**CMP40HX 控制面板 v1.05**；历史版本、旧软件、原理研究与全部测试证据归档在 [`Docs/`](Docs/README.md)。**功能索引内附于三个语言区块各自末尾**，文档总览见文末**[文档索引](#文档索引)**。
 
 ---
 
@@ -194,6 +194,34 @@ GPU 满载烤机与稳定性报告，带遥测曲线（温度 / 功耗 / 频率 
 
 **免责声明**：本项目为独立技术研究，与 NVIDIA Corporation 无隶属关系；不包含、不分发 Windows 控制面板二进制或 NVIDIA 商标图标。EFI / kext / 驱动注入涉及内核与固件层，可能造成无法开机、数据丢失或硬件异常；**视频输出与显示解锁尚未完成**。所有操作（含 `nvrm610.conf`、DYLD 注入、kext 替换与 AuxKC 重建）请自行备份并评估风险，使用者自行承担后果。
 
+### 功能索引
+
+按控制面板侧栏分组逐项索引（每项含详细介绍链接）：
+
+| # | 功能 | 一句介绍 | 详解 |
+|---|---|---|---|
+| 1 | 启动宣传首图页 | 每次启动显示一次的主题首图 + GitHub 入口 | [功能 1](#功能-1--启动宣传首图页) |
+| 2 | 通过预览调整图像设置 | 40HX 实时 3D 预览 + 性能↔质量滑块，可回写档案 | [功能 2](#功能-2--通过预览调整图像设置3d-设置-分组) |
+| 3 | 管理 3D 设置 · 全局设置 | 29 项（8 驱动键 + 18 Metal 全局覆盖层 + 3 灰），说明区带实现标注 | [功能 3](#功能-3--管理-3d-设置--全局设置3d-设置-分组) |
+| 4 | 管理 3D 设置 · 程序设置 | 逐程序档案 + 40HX 独立渲染管线 + 按程序名限帧 | [功能 4](#功能-4--管理-3d-设置--程序设置即开启-40hx-独立渲染) |
+| 5 | 系统信息与体检 | 驱动/GSP 状态、ESP 7 项体检、扩展驱动补全、重建 AuxKC | [功能 5](#功能-5--系统信息与体检系统-分组) |
+| 6 | 显示与信号输出（实验性） | DDC/CI 输入源切换（默认隐藏） | [功能 6](#功能-6--显示与信号输出显示-分组--实验性默认隐藏) |
+| 7 | 性能监控（RUSD） | 非 root 直读功耗/频率/利用率/显存/PCIe | [功能 7](#功能-7--性能监控rusd性能-分组) |
+| 8 | 温度与风扇 | 温度保护、自定义风扇曲线与守护看门狗 | [功能 8](#功能-8--温度与风扇性能-分组) |
+| 9 | Gen2 → Gen3 切换 | 实时链路解码 + `SET_PCIE_SPEED` | [功能 9](#功能-9--gen2--gen3-切换pcie-链路-分组) |
+| 10 | 开机自动 Gen3 | 安装/卸载 `gen3auto` LaunchDaemon | [功能 10](#功能-10--开机自动-gen3pcie-链路-分组) |
+| 11 | MetalFX 超分 | Spatial 2.49× / Temporal 1.13× 实测 + 转译近似模式 | [功能 11](#功能-11--metalfx-超分3d--计算设置-分组) |
+| 12 | FSR 超分 | EASU + RCAS 的 Metal 移植（FSR 4 不可用如实标注） | [功能 12](#功能-12--fsr-超分3d--计算设置-分组) |
+| 13 | 显卡主控 / 计算日志 | NVRM/RM 控制、计算后端状态与日志 | [功能 13](#功能-13--显卡主控--计算日志3d--计算设置-分组) |
+| 14 | 带宽基准 | Gen1/Gen2/Gen3 H2D/D2H/D2D 对比 | [功能 14](#功能-14--带宽基准诊断与压力测试-分组) |
+| 15 | 烤机与稳定性 | 满载烤机 + 遥测曲线 + 稳定性报告 | [功能 15](#功能-15--烤机与稳定性诊断与压力测试-分组) |
+| 16 | 设置中心与三语界面 | 外观/刷新/登录项/语言/关于/检查更新 | [功能 16](#功能-16--设置中心多语言与检查更新) |
+| 17 | CLI `cmp40hx-ctl` | 命令行读写 `nvrm610.conf` 用户块 + 带注释配置 | [功能 17](#功能-17--cli-cmp40hx-ctl-与带注释驱动配置) |
+
+配置文件位置：驱动键 `nvrm610.conf`（`/Library/GPUBundles/nvmtl/nvrm610.conf`）· 全局覆盖层配置 `/Library/NullMoth/cmp40hx-3d-override.plist` · 注入库 `/Library/NullMoth/libcmp40hx3d.dylib` · 面板档案 `~/Library/Application Support/CMP40HX-ControlPanel/`。
+
+
+
 ---
 
 ## English
@@ -381,6 +409,34 @@ GPU full-load burn-in and stability report with telemetry curves (temperature / 
 Project content is licensed under **CC BY-NC-SA 4.0** (Attribution-NonCommercial-ShareAlike 4.0 International, [LICENSE](LICENSE); official legal text <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>); third-party components distributed with it remain under their own licences, see [NOTICE](NOTICE).
 
 **Disclaimer**: this project is independent technical research and is not affiliated with NVIDIA Corporation; it does not contain or distribute Windows control panel binaries or NVIDIA trademark icons. EFI / kext / driver injection touches the kernel and firmware layers and may cause failure to boot, data loss or hardware anomalies; **video output and display unlock are still unfinished**. For all operations (including `nvrm610.conf`, DYLD injection, kext replacement and AuxKC rebuild), back up and evaluate the risk yourself; users bear the consequences.
+
+### Feature index
+
+Indexed per sidebar group (each row links to its detailed section):
+
+| # | Feature | One-line description | Details |
+|---|---|---|---|
+| 1 | Welcome splash page | Theme splash shown once per launch + GitHub entry | [Feature 1](#feature-1--welcome-splash-page) |
+| 2 | Adjust image settings with preview | Live 3D preview on the 40HX + performance↔quality slider, writes back to the profile | [Feature 2](#feature-2--adjust-image-settings-with-preview-3d-settings-group) |
+| 3 | Manage 3D settings · Global | 29 items (8 driver keys + 18 Metal global override + 3 grey), implementation notes in descriptions | [Feature 3](#feature-3--manage-3d-settings--global-settings-3d-settings-group) |
+| 4 | Manage 3D settings · Program settings | Per-program profiles + dedicated 40HX render pipeline + per-program frame caps | [Feature 4](#feature-4--manage-3d-settings--program-settings-ie-enable-dedicated-40hx-rendering) |
+| 5 | System information and checkup | Driver/GSP status, ESP 7-item checkup, kext repair, AuxKC rebuild | [Feature 5](#feature-5--system-information-and-checkup-system-group) |
+| 6 | Display and signal output (experimental) | DDC/CI input switching (hidden by default) | [Feature 6](#feature-6--display-and-signal-output-display-group--experimental-hidden-by-default) |
+| 7 | Performance monitor (RUSD) | Rootless power / clock / utilisation / VRAM / PCIe | [Feature 7](#feature-7--performance-monitor-rusd-performance-group) |
+| 8 | Temperature and fans | Temperature protection, custom fan curves, daemon watchdog | [Feature 8](#feature-8--temperature-and-fans-performance-group) |
+| 9 | Gen2 → Gen3 switch | Live link decode + `SET_PCIE_SPEED` | [Feature 9](#feature-9--gen2--gen3-switch-pcie-link-group) |
+| 10 | Auto Gen3 at boot | Install/uninstall the `gen3auto` LaunchDaemon | [Feature 10](#feature-10--auto-gen3-at-boot-pcie-link-group) |
+| 11 | MetalFX upscaling | Measured Spatial 2.49× / Temporal 1.13× + translated approximation modes | [Feature 11](#feature-11--metalfx-upscaling-3d--compute-group) |
+| 12 | FSR upscaling | Metal port of EASU + RCAS (FSR 4 honestly marked unavailable) | [Feature 12](#feature-12--fsr-upscaling-3d--compute-group) |
+| 13 | GPU control / compute logs | NVRM/RM control, compute backend status and logs | [Feature 13](#feature-13--gpu-control--compute-logs-3d--compute-group) |
+| 14 | Bandwidth benchmark | Gen1/2/3 H2D/D2H/D2D comparison | [Feature 14](#feature-14--bandwidth-benchmark-diagnostics--stress-tests-group) |
+| 15 | Burn-in and stability | Full-load burn-in + telemetry curves + stability report | [Feature 15](#feature-15--burn-in-and-stability-diagnostics--stress-tests-group) |
+| 16 | Settings centre and tri-language UI | Appearance / refresh / login item / language / about / update check | [Feature 16](feature-16--settings-centre--languages-and-update-check) |
+| 17 | CLI `cmp40hx-ctl` | CLI read/write of the `nvrm610.conf` user block + annotated config | [Feature 17](#feature-17--cmp40hx-ctl-cli-and-annotated-driver-configuration) |
+
+Configuration file locations: driver keys `nvrm610.conf` (`/Library/GPUBundles/nvmtl/nvrm610.conf`) · global override layer config `/Library/NullMoth/cmp40hx-3d-override.plist` · injection library `/Library/NullMoth/libcmp40hx3d.dylib` · panel profiles `~/Library/Application Support/CMP40HX-ControlPanel/`.
+
+
 
 ---
 
@@ -570,33 +626,35 @@ GPU 滿載烤機與穩定性報告，帶遙測曲線（溫度 / 功耗 / 時脈 
 
 **免責聲明**：本專案為獨立技術研究，與 NVIDIA Corporation 無隸屬關係；不包含、不分發 Windows 控制面板二進制或 NVIDIA 商標圖示。EFI / kext / 驅動注入涉及核心與韌體層，可能造成無法開機、資料遺失或硬體異常；**視頻輸出與顯示解鎖尚未完成**。所有操作（含 `nvrm610.conf`、DYLD 注入、kext 替換與 AuxKC 重建）請自行備份並評估風險，使用者自行承擔後果。
 
----
+### 功能索引
 
-## 功能索引
+按控制面板側欄分組逐項索引（每項含詳細介紹連結）：
 
-按控制面板侧栏分组逐项索引（每项含详细介绍链接）：
-
-| # | 功能 | 一句介绍 | 详解 |
+| # | 功能 | 一句介紹 | 詳解 |
 |---|---|---|---|
-| 1 | 启动宣传首图页 | 每次启动显示一次的主题首图 + GitHub 入口 | [功能 1](#功能-1--启动宣传首图页) |
-| 2 | 通过预览调整图像设置 | 40HX 实时 3D 预览 + 性能↔质量滑块，可回写档案 | [功能 2](#功能-2--通过预览调整图像设置3d-设置-分组) |
-| 3 | 管理 3D 设置 · 全局设置 | 29 项（8 驱动键 + 18 Metal 全局覆盖层 + 3 灰），说明区带实现标注 | [功能 3](#功能-3--管理-3d-设置--全局设置3d-设置-分组) |
-| 4 | 管理 3D 设置 · 程序设置 | 逐程序档案 + 40HX 独立渲染管线 + 按程序名限帧 | [功能 4](#功能-4--管理-3d-设置--程序设置即开启-40hx-独立渲染) |
-| 5 | 系统信息与体检 | 驱动/GSP 状态、ESP 7 项体检、扩展驱动补全、重建 AuxKC | [功能 5](#功能-5--系统信息与体检系统-分组) |
-| 6 | 显示与信号输出（实验性） | DDC/CI 输入源切换（默认隐藏） | [功能 6](#功能-6--显示与信号输出显示-分组--实验性默认隐藏) |
-| 7 | 性能监控（RUSD） | 非 root 直读功耗/频率/利用率/显存/PCIe | [功能 7](#功能-7--性能监控rusd性能-分组) |
-| 8 | 温度与风扇 | 温度保护、自定义风扇曲线与守护看门狗 | [功能 8](#功能-8--温度与风扇性能-分组) |
-| 9 | Gen2 → Gen3 切换 | 实时链路解码 + `SET_PCIE_SPEED` | [功能 9](#功能-9--gen2--gen3-切换pcie-链路-分组) |
-| 10 | 开机自动 Gen3 | 安装/卸载 `gen3auto` LaunchDaemon | [功能 10](#功能-10--开机自动-gen3pcie-链路-分组) |
-| 11 | MetalFX 超分 | Spatial 2.49× / Temporal 1.13× 实测 + 转译近似模式 | [功能 11](#功能-11--metalfx-超分3d--计算设置-分组) |
-| 12 | FSR 超分 | EASU + RCAS 的 Metal 移植（FSR 4 不可用如实标注） | [功能 12](#功能-12--fsr-超分3d--计算设置-分组) |
-| 13 | 显卡主控 / 计算日志 | NVRM/RM 控制、计算后端状态与日志 | [功能 13](#功能-13--显卡主控--计算日志3d--计算设置-分组) |
-| 14 | 带宽基准 | Gen1/Gen2/Gen3 H2D/D2H/D2D 对比 | [功能 14](#功能-14--带宽基准诊断与压力测试-分组) |
-| 15 | 烤机与稳定性 | 满载烤机 + 遥测曲线 + 稳定性报告 | [功能 15](#功能-15--烤机与稳定性诊断与压力测试-分组) |
-| 16 | 设置中心与三语界面 | 外观/刷新/登录项/语言/关于/检查更新 | [功能 16](#功能-16--设置中心-多语言与检查更新) |
-| 17 | CLI `cmp40hx-ctl` | 命令行读写 `nvrm610.conf` 用户块 + 带注释配置 | [功能 17](#功能-17--cli-cmp40hx-ctl-与带注释驱动配置) |
+| 1 | 啟動宣傳首圖頁 | 每次啟動顯示一次的主題首圖 + GitHub 入口 | [功能 1](#功能-1--啟動宣傳首圖頁) |
+| 2 | 透過預覽調整影像設定 | 40HX 即時 3D 預覽 + 效能↔品質滑桿，可寫回設定檔 | [功能 2](#功能-2--透過預覽調整影像設定3d-設定-分組) |
+| 3 | 管理 3D 設定 · 全域設定 | 29 項（8 驅動鍵 + 18 Metal 全域覆蓋層 + 3 灰），說明區帶實現標註 | [功能 3](#功能-3--管理-3d-設定--全域設定3d-設定-分組) |
+| 4 | 管理 3D 設定 · 程式設定 | 逐程式設定檔 + 40HX 獨立渲染管線 + 按程式名限速 | [功能 4](#功能-4--管理-3d-設定--程式設定即開啟-40hx-獨立渲染) |
+| 5 | 系統資訊與體檢 | 驅動/GSP 狀態、ESP 7 項體檢、擴展驅動補全、重建 AuxKC | [功能 5](#功能-5--系統資訊與體檢系統-分組) |
+| 6 | 顯示與信號輸出（實驗性） | DDC/CI 輸入源切換（預設隱藏） | [功能 6](#功能-6--顯示與信號輸出顯示-分組--實驗性預設隱藏) |
+| 7 | 效能監控（RUSD） | 非 root 直讀功耗/時脈/利用率/視訊記憶體/PCIe | [功能 7](#功能-7--效能監控rusd效能-分組) |
+| 8 | 溫度與風扇 | 溫度保護、自訂風扇曲線與守護看門狗 | [功能 8](#功能-8--溫度與風扇效能-分組) |
+| 9 | Gen2 → Gen3 切換 | 即時鏈路解碼 + `SET_PCIE_SPEED` | [功能 9](#功能-9--gen2--gen3-切換pcie-鏈路-分組) |
+| 10 | 開機自動 Gen3 | 安裝/移除 `gen3auto` LaunchDaemon | [功能 10](#功能-10--開機自動-gen3pcie-鏈路-分組) |
+| 11 | MetalFX 超分 | 實測 Spatial 2.49× / Temporal 1.13× + 轉譯近似模式 | [功能 11](#功能-11--metalfx-超分3d--計算設定-分組) |
+| 12 | FSR 超分 | EASU + RCAS 的 Metal 移植（FSR 4 不可用如實標註） | [功能 12](#功能-12--fsr-超分3d--計算設定-分組) |
+| 13 | 顯示卡主控 / 計算日誌 | NVRM/RM 控制、計算後端狀態與日誌 | [功能 13](#功能-13--顯示卡主控--計算日誌3d--計算設定-分組) |
+| 14 | 頻寬基準 | Gen1/2/3 H2D/D2H/D2D 對比 | [功能 14](#功能-14--頻寬基準診斷與壓力測試-分組) |
+| 15 | 烤機與穩定性 | 滿載烤機 + 遙測曲線 + 穩定性報告 | [功能 15](#功能-15--烤機與穩定性診斷與壓力測試-分組) |
+| 16 | 設定中心與三語介面 | 外觀/更新間隔/登入項/語言/關於/檢查更新 | [功能 16](功能-16--設定中心多國語系與檢查更新) |
+| 17 | CLI `cmp40hx-ctl` | 命令列讀寫 `nvrm610.conf` 使用者區塊 + 帶註解設定 | [功能 17](#功能-17--cli-cmp40hx-ctl-與帶註解驅動設定) |
 
-配置文件位置：驱动键 `nvrm610.conf`（`/Library/GPUBundles/nvmtl/nvrm610.conf`）· 全局覆盖层配置 `/Library/NullMoth/cmp40hx-3d-override.plist` · 注入库 `/Library/NullMoth/libcmp40hx3d.dylib` · 面板档案 `~/Library/Application Support/CMP40HX-ControlPanel/`。
+設定檔位置：驅動鍵 `nvrm610.conf`（`/Library/GPUBundles/nvmtl/nvrm610.conf`）· 全域覆蓋層設定 `/Library/NullMoth/cmp40hx-3d-override.plist` · 注入庫 `/Library/NullMoth/libcmp40hx3d.dylib` · 面板設定檔 `~/Library/Application Support/CMP40HX-ControlPanel/`。
+
+
+
+---
 
 ## 文档索引
 
