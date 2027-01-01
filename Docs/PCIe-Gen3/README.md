@@ -3,7 +3,7 @@
 本目录归档 CMP 40HX 在 macOS 26.7.2 上把 PCIe 链路从开机空闲 Gen1 提升到 **Gen2 x16 / Gen3 x16** 的实测报告与脱敏证据。
 
 - **实测报告（总入口）**：[`PCIe-Gen3-Verification-Report-20261226.md`](PCIe-Gen3-Verification-Report-20261226.md)
-- **对应 EFI 发行版**：[`EFI-v3.5-GEN2-GEN3-VERIFIED/`](../../EFI-v3.5-GEN2-GEN3-VERIFIED) · [说明](../../EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [zip](../../EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验清单](../../Checksums/CMP40HX-v3.5-20261226-files.sha256)
+- **对应 EFI 发行版**：[`EFI-v3.5-GEN2-GEN3-VERIFIED/`](../../EFI-v3.5-GEN2-GEN3-VERIFIED) · [说明](../../EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [zip](../../EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [校验清单](../archive/checksums/CMP40HX-v3.5-20261226-files.sha256)
 - **调速 / 读回工具（CLI）**：[`Tools/CMP40HX-gen3-pcie-tool.c`](../../Tools/CMP40HX-gen3-pcie-tool.c) · [`.command`](../../Tools/CMP40HX-gen3-pcie-tool.command) · 安装脚本 [`Tools/CMP40HX-install-gen3-efi.command`](../../Tools/CMP40HX-install-gen3-efi.command) · NVRM 修复补丁 [`Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch`](../../Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch)
 
 ## 结论一句话

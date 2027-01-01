@@ -72,4 +72,4 @@
 - `Sources/ControlPanelSettingsViews.swift`：设置弹窗（通用/语言/实验性/关于）、独立关于窗口与 `UpdateChecker`。
 - `Sources/WelcomePromoView.swift`：启动宣传首图页。
 - `Sources/cmp40hx-driver-probe.m`、`cmp40hx-power-helper.c`、`cmp40hx-gen3-helper.c`：内置 Metal 帧率/驱动回执探针与 RM 电源升频辅助。
-- 其余硬件模块源码继承自 `Tools/40hxGen3`（RUSD、风扇曲线、跨 GPU 渲染、烤机、PCIe 调速、信号输出）。
+- 其余硬件模块源码继承自前身 `40hxGen3`（RUSD、风扇曲线、跨 GPU 渲染、烤机、PCIe 调速、信号输出）；`40hxGen3` 源码与说明已归档至 [`Docs/archive/40hxGen3/`](../../Docs/archive/40hxGen3/)。

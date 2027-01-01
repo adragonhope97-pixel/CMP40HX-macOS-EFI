@@ -6,7 +6,7 @@
 
 - 实测报告（含证据索引、三轮冷启动时间线、失败码）：[`Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md`](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)
 - 调速 / 读回工具（CLI，源码 + 一键脚本）：[`Tools/CMP40HX-gen3-pcie-tool.c`](Tools/CMP40HX-gen3-pcie-tool.c) · [`Tools/CMP40HX-gen3-pcie-tool.command`](Tools/CMP40HX-gen3-pcie-tool.command) · 安装脚本 [`Tools/CMP40HX-install-gen3-efi.command`](Tools/CMP40HX-install-gen3-efi.command) · NVRM 补丁 [`Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch`](Tools/nvrm-patch/0006-os-strtoul-registry-dword.patch)
-- 校验清单：[`Checksums/CMP40HX-v3.5-20261226-files.sha256`](Checksums/CMP40HX-v3.5-20261226-files.sha256) · 打包下载：[`EFI-v3.5-GEN2-GEN3-VERIFIED.zip`](EFI-v3.5-GEN2-GEN3-VERIFIED.zip)
+- 校验清单：[`Checksums/CMP40HX-v3.5-20261226-files.sha256`](Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256) · 打包下载：[`EFI-v3.5-GEN2-GEN3-VERIFIED.zip`](EFI-v3.5-GEN2-GEN3-VERIFIED.zip)
 
 ---
 
@@ -70,7 +70,7 @@
 | `OC/OpenCore.efi` | `9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4` |
 | `BOOT/BOOTx64.efi` | `d0163dfbe5d2ea46aececd7d7349acfa5b75dfed2993e8489816f3dda71914c8` |
 
-全部文件哈希：[`Checksums/CMP40HX-v3.5-20261226-files.sha256`](Checksums/CMP40HX-v3.5-20261226-files.sha256)（含 `EFI-v3.5-GEN2-GEN3-VERIFIED-README.md` 与本包 zip）。
+全部文件哈希：[`Checksums/CMP40HX-v3.5-20261226-files.sha256`](Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256)（含 `EFI-v3.5-GEN2-GEN3-VERIFIED-README.md` 与本包 zip）。
 
 ## 6. 目录结构
 
@@ -94,7 +94,7 @@ EFI-v3.5-GEN2-GEN3-VERIFIED/
 2. 拷贝本目录 `BOOT/`、`OC/`、`L6/` 到 ESP 的 `EFI/`（合并；保留你自己的 SMBIOS 字段，或由 OpenCore 自动生成）。
 3. 确保 `EFI/OC/Tools/40HXUNLK.EFI` 存在；确认 `Misc->Tools` 条目 `CMP40HX Gen3 Unlock (EFI)` 的 **`RealPath=true`**、`Enabled=true`、`Arguments=--return-to-bootloader`（本包 `config.plist` 已配好，可用 `Tools/CMP40HX-install-gen3-efi.command install` 幂等校验/重写）。若你的 OC 没有文件日志，可不管 `Debug` 两项；保留则可得到 `opencore-*.txt`。
 4. 确认 `boot-args` 含 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5`（以及 v3.0 的 `nvaccel=1 nvfb=1`）。
-5. 若你从零安装（而不是从 v3.0 升级）：先按 [v3.0 说明](EFI-v3.0-METAL-VERIFIED-README.md) 完成 AuxKC + GPUBundles 3.1（`sudo bash L6/install-l6-auxkc.command install`）。
+5. 若你从零安装（而不是从 v3.0 升级）：先按 [v3.0 说明](Docs/archive/EFI-v3.0-METAL-VERIFIED-README.md) 完成 AuxKC + GPUBundles 3.1（`sudo bash L6/install-l6-auxkc.command install`）。
 6. 校验配置：`ocvalidate EFI/OC/config.plist`（OpenCore 1.0.8；本包 `No issues found`）。
 
 **每次冷启动后的操作（熔丝 shadow 易失）**

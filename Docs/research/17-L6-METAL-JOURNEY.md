@@ -106,10 +106,10 @@
 
 ## 5. 证据索引
 
-- 七层审计（20:24）：[`Logs/CMP40HX-audit-20261225-202443.log`](../../Logs/CMP40HX-audit-20261225-202443.log)
-- Metal 计算实测（20:26）：[`Logs/CMP40HX-metal-compute-20261225-202653.log`](../../Logs/CMP40HX-metal-compute-20261225-202653.log)；测试脚本 [`Tools/CMP40HX-metal-compute-test.swift`](../../Tools/CMP40HX-metal-compute-test.swift)
-- 真实 RM/GSP 里程碑（16:42）：[`Logs/CMP40HX-audit-20261225-164256.log`](../../Logs/CMP40HX-audit-20261225-164256.log)
-- 固件对照实验（16:28，615.78.08）：[`Logs/CMP40HX-audit-20261225-162815.log`](../../Logs/CMP40HX-audit-20261225-162815.log)
+- 七层审计（20:24）：[`Logs/CMP40HX-audit-20261225-202443.log`](../archive/logs/CMP40HX-audit-20261225-202443.log)
+- Metal 计算实测（20:26）：[`Logs/CMP40HX-metal-compute-20261225-202653.log`](../archive/logs/CMP40HX-metal-compute-20261225-202653.log)；测试脚本 [`Tools/CMP40HX-metal-compute-test.swift`](../../Tools/CMP40HX-metal-compute-test.swift)
+- 真实 RM/GSP 里程碑（16:42）：[`Logs/CMP40HX-audit-20261225-164256.log`](../archive/logs/CMP40HX-audit-20261225-164256.log)
+- 固件对照实验（16:28，615.78.08）：[`Logs/CMP40HX-audit-20261225-162815.log`](../archive/logs/CMP40HX-audit-20261225-162815.log)
 - 门禁/补丁计划：[`Docs/research/16-RM-GATE-3B-PLAN.md`](16-RM-GATE-3B-PLAN.md)、[`Tools/nvrm-patch/README.md`](../../Tools/nvrm-patch/README.md)
-- L6 部署/回滚：[`L6/README.md`](../../EFI-v3.0-METAL-VERIFIED/L6/README.md)、[`EFI-v3.0-METAL-VERIFIED-README.md`](../../EFI-v3.0-METAL-VERIFIED-README.md)
-- 桌面全部工作底稿（脱敏）：Release 资产 `CMP40HX-project-archive-20261225.zip`；说明见 [`Archive/README.md`](../../Archive/README.md)
+- L6 部署/回滚：[`L6/README.md`](../archive/EFI-v3.0-METAL-VERIFIED/L6/README.md)、[`EFI-v3.0-METAL-VERIFIED-README.md`](../archive/EFI-v3.0-METAL-VERIFIED-README.md)
+- 桌面全部工作底稿（脱敏）：Release 资产 `CMP40HX-project-archive-20261225.zip`；说明见 [`Archive/README.md`](../archive/workdrafts/README.md)

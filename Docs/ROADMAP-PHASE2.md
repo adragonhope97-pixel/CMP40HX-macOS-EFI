@@ -8,7 +8,7 @@
 
 | 项 | 状态 |
 |---|---|
-| L1–L7 | 全 PASS（见 [README §4.1](../README.md#41-七层状态表不得混同) 与 [EFI v3.0 说明](../EFI-v3.0-METAL-VERIFIED-README.md)） |
+| L1–L7 | 全 PASS（见 [README §4.1](../README.md#41-七层状态表不得混同) 与 [EFI v3.0 说明](archive/EFI-v3.0-METAL-VERIFIED-README.md)） |
 | Metal 枚举 | `NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`；`command-queue-OK` |
 | Metal compute | `swift Tools/CMP40HX-metal-compute-test.swift`：1024/1024 回读一致，`commandBuffer status=4` |
 | 未验证边界 | Vulkan（`nvmtl/` 已安装但未跑 compute）、OpenCL、板载音频、USB 定制、睡眠 |
@@ -88,4 +88,4 @@
 
 ---
 
-*第一阶段成果与证据见：[README](../README.md) · [EFI v3.0 说明](../EFI-v3.0-METAL-VERIFIED-README.md) · [17 号 L6 复盘](research/17-L6-METAL-JOURNEY.md) · Release `v3.0`。*
+*第一阶段成果与证据见：[README](../README.md) · [EFI v3.0 说明](archive/EFI-v3.0-METAL-VERIFIED-README.md) · [17 号 L6 复盘](research/17-L6-METAL-JOURNEY.md) · Release `v3.0`。*

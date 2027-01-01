@@ -5,7 +5,7 @@
 > `___x86_return_thunk 0-value`（`0003` 修复），随后又发现 `IOProbeScore=1000`
 > 低于探针 40000 导致 NVRM 不实例化（`0004` 提到 60000），待重启验证 RM 门禁日志。
 > 本目录保留可复现的上游补丁链与构建、部署、回滚步骤。
-> 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Logs/CMP40HX-audit-20261223-221457.log)
+> 证据：[Logs/CMP40HX-audit-20261223-221457.log](../../Docs/archive/logs/CMP40HX-audit-20261223-221457.log)
 > 与 [Docs/research/16-RM-GATE-3B-PLAN.md](../../Docs/research/16-RM-GATE-3B-PLAN.md) §9。
 >
 > **2026-12-26 追加（EFI v3.5 / PCIe Gen3）**：补丁链第 6 枚 `0006-os-strtoul-registry-dword.patch` —— 实现真实 `os_strtoul`，使 `nvregdwords=EnablePCIeGen3=1;RMPcieLinkSpeed=0x5` 生效；重建产物 SHA-256 `2dca2511…` 随 EFI v3.5 发布。详见 §6。
@@ -133,7 +133,7 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"
 | 断言 | `__kmod_info` 段 1；`nm -u` 导入符号与旧版完全一致；`___x86_return_thunk` 0；`STUB os_strtoul` 字符串 0 |
 | 实机结果（第三次冷启动） | `LCAP=0x00454d03`，`genInfo cap=Gen3`；root `SET_PCIE_SPEED(2)/(3)` 均 `0x0`；`LNKSTA=0x11030140`（Gen3 x16）；Gen3 下 Metal compute PASS 1024/1024 |
 
-**部署**：替换 ESP `EFI/OC/Kexts/NVRM.kext`（旧版备份 `e2c7a02f…` 本地留存）；该产物已随 [EFI v3.5](../../EFI-v3.5-GEN2-GEN3-VERIFIED/OC/Kexts/NVRM.kext) 发布（SHA 见 [Checksums/CMP40HX-v3.5-20261226-files.sha256](../../Checksums/CMP40HX-v3.5-20261226-files.sha256)）。**完整实验记录**：[Docs/PCIe-Gen3 报告](../../Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) 与 `Docs/PCIe-Gen3/evidence/build/build-and-verify.txt`。
+**部署**：替换 ESP `EFI/OC/Kexts/NVRM.kext`（旧版备份 `e2c7a02f…` 本地留存）；该产物已随 [EFI v3.5](../../EFI-v3.5-GEN2-GEN3-VERIFIED/OC/Kexts/NVRM.kext) 发布（SHA 见 [Checksums/CMP40HX-v3.5-20261226-files.sha256](../../Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256)）。**完整实验记录**：[Docs/PCIe-Gen3 报告](../../Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md) 与 `Docs/PCIe-Gen3/evidence/build/build-and-verify.txt`。
 
 **回滚**：恢复旧 `NVRM.kext`（`e2c7a02f…`）并删除 `boot-args` 的 `nvregdwords=…`、`40HXUNLK.EFI` 条目，即回到 v3.0 状态（Gen1/Gen2 受 RM 钳制）。
 

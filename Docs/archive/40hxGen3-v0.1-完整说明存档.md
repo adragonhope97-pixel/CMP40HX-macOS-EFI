@@ -5,11 +5,11 @@
 <a id="toolbox-v0-1"></a>
 ## 二十四、40hxGen3 图形界面工具箱（macOS，v0.1）
 
-面向本仓库 EFI v3.5 + 修复版 NVRM（`com.cmp40hx.nvrm7`）+ CMP 40HX 组合的 macOS 原生 SwiftUI 工具箱。**源码完全开源**：[`Tools/40hxGen3/`](Tools/40hxGen3/)。
+面向本仓库 EFI v3.5 + 修复版 NVRM（`com.cmp40hx.nvrm7`）+ CMP 40HX 组合的 macOS 原生 SwiftUI 工具箱。**源码完全开源**：[`Tools/40hxGen3/`](40hxGen3)。
 
 - **成品下载（DMG 安装包）**：[GitHub Releases · `toolbox-v0.1`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/toolbox-v0.1) → 下载 **`40hxGen3-v0.1.dmg`**（附 `.sha256` 校验文件）。
 - **版本与运行环境**：应用版本 **v0.1**（Bundle ID `com.cmp40hx.gen3switch`），`x86_64`、macOS 15+（作者在 macOS 26.7.2 实测），SwiftUI + C helper，ad-hoc 签名，不依赖 Xcode 工程。
-- **许可与边界**：遵循本仓库 [`LICENSE`](LICENSE)（CC BY-NC-SA 4.0）。界面与代码均不使用任何第三方硬件工具品牌名称；所有读数来自驱动/固件真实返回，不做假读数、假滑块。硬件锁死的功能（频率偏移、电压、功耗墙写入、强制 P-State 等）经实测确认无效后**直接从界面删除**，不展示不可用控件。
+- **许可与边界**：遵循本仓库 [`LICENSE`](../../LICENSE)（CC BY-NC-SA 4.0）。界面与代码均不使用任何第三方硬件工具品牌名称；所有读数来自驱动/固件真实返回，不做假读数、假滑块。硬件锁死的功能（频率偏移、电压、功耗墙写入、强制 P-State 等）经实测确认无效后**直接从界面删除**，不展示不可用控件。
 
 ### 24.1 功能总览（九个页签）
 
@@ -31,9 +31,9 @@
 
 | Gen2 → Gen3 切换 | 温度、风扇与自定义曲线 |
 |---|---|
-| ![切换页](Docs/images/toolbox-v0.1/01-switch-gen3.png) | ![温度与风扇](Docs/images/toolbox-v0.1/02-temp-fan-curve.png) |
+| ![切换页](../images/toolbox-v0.1/01-switch-gen3.png) | ![温度与风扇](../images/toolbox-v0.1/02-temp-fan-curve.png) |
 | **显卡主控面板** | **满载烤机与基准** |
-| ![显卡主控面板](Docs/images/toolbox-v0.1/03-control-panel.png) | ![满载烤机](Docs/images/toolbox-v0.1/04-gpu-burn.png) |
+| ![显卡主控面板](../images/toolbox-v0.1/03-control-panel.png) | ![满载烤机](../images/toolbox-v0.1/04-gpu-burn.png) |
 
 ### 24.2 使用教程
 
@@ -141,7 +141,7 @@ xcrun clang -O2 -Wall -Wextra Sources/cmp40hx-gen3-helper.c -framework IOKit -fr
 /tmp/gen3-helper sensors   # 只读查看温度与风扇
 ```
 
-代码目录与模块对应关系见 [`Tools/40hxGen3/README.md`](Tools/40hxGen3/README.md)。图标为项目定制的黑苹果风格/涡轮风格图形素材，代码中的全部品牌字样已清理。
+代码目录与模块对应关系见 [`Tools/40hxGen3/README.md`](40hxGen3/README.md)。图标为项目定制的黑苹果风格/涡轮风格图形素材，代码中的全部品牌字样已清理。
 
 **借用与致谢**：
 - **NullMoth**（macOS NVIDIA 驱动适配与 `nvmtl-smi`/RUSD 思路启发）：本工具读取的 NVRM 栈来自 NullMoth 移植，RUSD 通道与 macOS 用户态 RM 桥接方式参考了开源 RM / NullMoth 社区实现。

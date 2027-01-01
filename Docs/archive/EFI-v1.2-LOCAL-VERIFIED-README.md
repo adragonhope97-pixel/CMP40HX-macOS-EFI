@@ -16,7 +16,7 @@
 | 显示输出 | Intel UHD Graphics P630，2560×1440 @ 60Hz | `system_profiler SPDisplaysDataType` |
 | CMP 40HX | `10DE:1F0B`（系统报告显示 `0x1f02` 系 `device-id` 注入生效）、Rev `0x00A1`、Subsystem `1043:8804`、PCIe x16 / 2.5 GT/s | `system_profiler SPPCIDataType` |
 | 本次启动 | 2026-12-23 20:56:25 | `sysctl -n kern.boottime` |
-| 验收审计 | 2026-12-23 20:58:07 | [Logs/CMP40HX-audit-20261223-205807.log](Logs/CMP40HX-audit-20261223-205807.log) |
+| 验收审计 | 2026-12-23 20:58:07 | [Logs/CMP40HX-audit-20261223-205807.log](logs/CMP40HX-audit-20261223-205807.log) |
 
 > **关于 `1F0B` 与 `1F02`**：硬件真实 PCI ID 为 `10DE:1F0B`。在用 `config.plist` 中的 `device-id = 0x1F02`（RTX 2070）注入只改 IORegistry 属性，不改 PCI 配置空间，也不触及硅片寄存器。本配置单的 verdict 判定不依赖 ID 伪装。
 
@@ -30,7 +30,7 @@
 |----|------|
 | 归属 | **EFI 层**（`NVRAM → boot-args` 含 `-igfxvesa`，强制 P630 走 VESA 帧缓冲） |
 | 历史现象 | 核显 VESA 模式，动态 VRAM 约 14MB，桌面约 20FPS；曾误与「上游无头分支前置条件」耦合 |
-| 修复动作 | 2026-11-01 从在用 EFI 的 `boot-args` 移除 `-igfxvesa`（见 [Docs/BUG-FIX-LOG.md](Docs/BUG-FIX-LOG.md) FIX-6）；公开 README 当时未同步，本配置单予以纠正 |
+| 修复动作 | 2026-11-01 从在用 EFI 的 `boot-args` 移除 `-igfxvesa`（见 [Docs/BUG-FIX-LOG.md](../BUG-FIX-LOG.md) FIX-6）；公开 README 当时未同步，本配置单予以纠正 |
 | 本机在用 `boot-args` | `-v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm`（已无 `-igfxvesa`） |
 | 2026-12-23 L4 证据 | `Intel UHD Graphics P630`：`VRAM (Dynamic, Max): 1536 MB`、`Metal Support: Metal 3`、`2560 x 1440 @ 60.00Hz`；`IONDRVFramebuffer` 实例 = 1 |
 | 状态 | **FIXED（EFI 层）**，与 CMP 40HX 的 RM/GSP/Metal 进展完全解耦 |
@@ -45,7 +45,7 @@
 |------|-----------------|
 | `NVRAM → boot-args` | `-v debug=0x100 keepsyms=1 igfxonln=1 revpatch=sbvmm` |
 | `NVRAM → csr-active-config` | 按在用 EFI（公开模板保留 `03000000`） |
-| `DeviceProperties → PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)` | `model = "NVIDIA CMP 40HX"`；另有 `device-id = 0x1F02` 注入（其他机器须按 [Docs/pci-path-verification.md](Docs/pci-path-verification.md) 复核路径） |
+| `DeviceProperties → PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)` | `model = "NVIDIA CMP 40HX"`；另有 `device-id = 0x1F02` 注入（其他机器须按 [Docs/pci-path-verification.md](../pci-path-verification.md) 复核路径） |
 | `PlatformInfo` | 机型 `iMac20,1`；身份字段按隐私规则不公开 |
 | `ACPI` | SSDT-EC / MCHC / PLUG / PMC / SBUS / USBX（6 个，沿用 v1.0/v1.1） |
 | `Kernel → Add` | 基线 11 项 + AMFIPass + **CMP40HXAccelerator 0.4.3** + **NVRM 0.1.0** |
@@ -59,7 +59,7 @@
 | `CMP40HXAccelerator.kext` | 0.4.3 | `com.cmp40hx.skeleton.accelerator` | `35e050c8136be8ce8302e93247e3503921560ba7508845638e6d627a91a38af0` | `A192C84A-4AED-369B-A74D-DB13F4126EB7` |
 | `NVRM.kext` | 0.1.0 | `com.cmp40hx.nvrm` | `de58708dd69bd85fa8d51d0ac0376c60487ff6c75a84f770c0966bc725a4e42b` | `4863345E-B895-3551-A3DB-DCC8A0731ACA` |
 
-- 两份二进制位于 `EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/`，源码见 [Tools/CMP40HX-Metal-Skeleton](Tools/CMP40HX-Metal-Skeleton) 与 [Tools/CMP40HX-NVRM](Tools/CMP40HX-NVRM)。
+- 两份二进制位于 `EFI-v1.2-LOCAL-VERIFIED/OC/Kexts/`，源码见 [Tools/CMP40HX-Metal-Skeleton](../../Tools/CMP40HX-Metal-Skeleton) 与 [Tools/CMP40HX-NVRM](../../Tools/CMP40HX-NVRM)。
 - **两者 `IOKitPersonalities` 相同**（`IOProviderClass=IOPCIDevice`，vendor `0x10de` + class `0x03000000`），`NVRM` 的 `IOProbeScore=60000` > 探针 `40000`，因此 IOKit 把 PCI 设备判给 NVRM；探针作为 kext 模块驻留，不会实例化（属预期，非加载失败）。
 - `CMP40HX,verdict` 与 `NVRM,verdict` 均由 NVRM 按同一 `PMC_BOOT_0/42` 采样口径实测发布，不伪造 RM/GSP 日志。
 
@@ -100,4 +100,4 @@ bash "/Volumes/系统/CMP40HX-7layer-audit.command"
 bash Tools/mac-03-export-local-config.command
 ```
 
-回滚：每次部署前自动在桌面生成 `CMP40HX-config-before-nvrm-<时间戳>.plist` 与探针旧版备份；恢复备份并删除对应 kext 即可。也可使用 [Tools/mac-99-revert.command](Tools/mac-99-revert.command)。
+回滚：每次部署前自动在桌面生成 `CMP40HX-config-before-nvrm-<时间戳>.plist` 与探针旧版备份；恢复备份并删除对应 kext 即可。也可使用 [Tools/mac-99-revert.command](../../Tools/mac-99-revert.command)。
