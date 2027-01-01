@@ -198,99 +198,377 @@ GPU 满载烤机与稳定性报告，带遥测曲线（温度 / 功耗 / 频率 
 
 ## English
 
-**CMP 40HX macOS driver adaptation project** — three deliverables: **EFI v3.5** (stable), **EFI v3.55Beta** (experimental) and **CMP40HX Control Panel v1.05** (self-developed driver panel, latest). History, research and evidence are archived in [`Docs/`](Docs/README.md).
-
 ### 1. EFI v3.5 (stable, recommended)
 
-PCIe Gen2 → Gen3 x16 unlock: on cold boot pick `CMP40HX Gen3 Unlock (EFI)` in the OpenCore picker (volatile fuse shadow, **no OTP write**), then request the speed change as root in macOS → link trains to **Gen3 x16 (8.0 GT/s)**; Gen2 x16 also works.
+**PCIe Gen2 → Gen3 x16 unlock** stable release: on cold boot run `CMP40HX Gen3 Unlock (EFI)` from the OpenCore picker (volatile fuse shadow unlock, **no OTP write**); after entering macOS issue the speed-change command as administrator and the link trains to **Gen3 x16 (8.0 GT/s)**; the intermediate Gen2 step also works.
 
-| Item | Measured (L4, real machine) |
+| Item | Measured result (L4, real machine) |
 |---|---|
 | EFI unlock | `CMPUNLOCKER-GEN3: RESULT Ok(()) LCAP=00453d03 … gpu_tls=true port_tls=true`, `HANDOFF_READY` |
-| Capability / link | `LCAP=0x00454d03` (max Gen3 x16) · `LNKSTA=0x11030140` = **Gen3 x16 · 8.0 GT/s** · `genInfo=0x00022000` |
-| Compute on Gen3 | Metal compute **1024/1024 PASS**, link stays Gen3 when idle |
-| Compute backends | **Metal (NVMTL)**, **Vulkan (NVK, PhysicalStorageBuffer recommended)**, **OpenCL (CLVK + clspv on NVK)**, **MetalFX Spatial / Temporal** — all adapted and measured |
-| Display | iGPU (UHD P630) drives the display; the 40HX has no display head |
+| Link capability / current link | `LCAP=0x00454d03` (max Gen3 x16) · `LNKSTA=0x11030140` = **Gen3 x16 · 8.0 GT/s** · `genInfo=0x00022000` (cap=Gen3 cur=Gen3) |
+| Compute on Gen3 | Metal compute **1024/1024 PASS**; stays Gen3 when idle |
+| Compute backends | **Metal (NVMTL)**, **Vulkan (NVK, PhysicalStorageBuffer addressing recommended)**, **OpenCL (CLVK + clspv on NVK)**, **MetalFX Spatial / Temporal** — all adapted and measured |
+| Display | driven normally with acceleration by the iGPU (UHD P630); this card has no display head |
 
-Files: [`EFI-v3.5-GEN2-GEN3-VERIFIED/`](EFI-v3.5-GEN2-GEN3-VERIFIED/) · [notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [SHA list](Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256). Install via [`Tools/CMP40HX-install-gen3-efi.command`](Tools/CMP40HX-install-gen3-efi.command) or copy `OC/` to the ESP (`PlatformInfo` serials are cleared — generate your own); after boot run `sudo Tools/CMP40HX-gen3-pcie-tool.command gen3` or use the panel's *PCIe Link › Gen2 → Gen3 Switch*. The fuse shadow is volatile: repeat the unlock + speed change after every full power-off (the panel can install a LaunchDaemon for auto Gen3). Report: [`Docs/PCIe-Gen3/`](Docs/PCIe-Gen3/README.md).
+- **Directory and files**: [`EFI-v3.5-GEN2-GEN3-VERIFIED/`](EFI-v3.5-GEN2-GEN3-VERIFIED/) · [release notes](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [`EFI-v3.5-GEN2-GEN3-VERIFIED.zip`](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [SHA list](Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256)
+- **Install and speed change**: run [`Tools/CMP40HX-install-gen3-efi.command`](Tools/CMP40HX-install-gen3-efi.command) or copy `OC/` manually into the ESP's `EFI/` (`PlatformInfo` Serial/MLB/UUID/ROM are cleared — generate your own) → on cold boot choose `CMP40HX Gen3 Unlock (EFI)` in the OpenCore picker → after boot run `sudo Tools/CMP40HX-gen3-pcie-tool.command gen3` (or use the control panel's "PCIe Link › Gen2 → Gen3 Switch"). All tools: [`Tools/README.md`](Tools/README.md).
+- **Usage boundary**: the fuse shadow is volatile, so **after every full power-off you must repeat the EFI unlock + speed change**; the control panel's "Auto Gen3 at boot" (LaunchDaemon) can automate it.
+- **Measured report**: [`Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md`](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md); **compute evidence**: [`Docs/evidence/`](Docs/evidence/).
 
-### 2. EFI v3.55Beta (experimental, technicians only)
+### 2. EFI v3.55Beta (experimental release, technicians only)
 
-An **experimental video-output unlock** beta plus `40hxGen3 v0.15Beta`. Video output over DP/DVI is **still incomplete**; not for daily use — use EFI v3.5. Audit: [`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md). Assets (Release [`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)): `CMP40HX-EFI-v3.55Beta.zip` (`195de87a…`) and `40hxGen3-v0.15Beta.dmg` (`23a555f6…`). Archive: [`Docs/archive/v3.55Beta-详细说明存档.md`](Docs/archive/v3.55Beta-详细说明存档.md).
+> This is a Beta release for **experimental video-output unlock** plus the last-generation `40hxGen3 v0.15Beta`, for technicians to study DP/DVI display unlock and modify further; **not recommended for daily use by ordinary users** — use EFI v3.5 for daily use.
 
-### 3. CMP40HX Control Panel v1.05 (self-developed driver panel, latest)
+- **EFI `40HXDISP.EFI` (experimental video unlock)**: based on the upstream cmpunlocker `40HXUNLK.EFI`, attempts PDISP front-end fuse/clock/UPHY initialisation; **the full video path was incomplete at that time** and DP/DVI output is not guaranteed. Audit: [`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md).
+- **Picker choice**: for daily compute choose `CMP40HX Gen3 Unlock (EFI)`; the display test entry `CMP40HX Display Unlock Test (EFI)` is for technician cold-boot testing only — do not chain several unlock EFIs in the same power cycle.
+- **Directory and archive**: [`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/) · [detailed notes archive](Docs/archive/v3.55Beta-详细说明存档.md)
+- Downloads (Release [`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)):
 
-**A native macOS SwiftUI driver panel built by this project** (open source). It is **not** NVIDIA software and **not** a port/repack of the Windows panel (that panel ships only PE binaries without source and depends on WinRT/DXGI/NVAPI); no Windows binaries or NVIDIA trademark icons are included. **`40hxGen3` (v0.1 / v0.15Beta) is the predecessor of this panel** — its features were merged and upgraded into the panel; its source and docs are archived in [`Docs/archive/40hxGen3/`](Docs/archive/40hxGen3/).
+| Asset | Description | SHA-256 |
+|---|---|---|
+| [`CMP40HX-EFI-v3.55Beta.zip`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/CMP40HX-EFI-v3.55Beta.zip) | Experimental display EFI + original Gen3 EFI and config | `195de87aa1bedba985fb7b82218a40871f033f4b41748e6fe1b665a7401b14fc` |
+| [`40hxGen3-v0.15Beta.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/40hxGen3-v0.15Beta.dmg) | `40hxGen3` toolbox v0.15Beta (predecessor of the control panel, includes the signal-switch page) | `23a555f62fe41d86fb090d13a03b44c7c623da0de7d4f5dc11f54a4e6ca3141e` |
 
-Download (Release [`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)): [`CMP40HX-ControlPanel-1.05.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg) + `.sha256`. Source: [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/) (build: `bash build-control-panel.sh`, tests: `bash Tests/run-smoke.sh`).
+### 3. CMP40HX Control Panel v1.05 (self-developed driver panel · latest)
 
-Features:
+**CMP40HX Control Panel is the macOS native driver panel developed by this project itself** (written in SwiftUI, fully open source): following the classic graphics control panel layout of "category tree on the left + feature page on the right", it is **implemented from scratch** with native SwiftUI + IOKit / RUSD / RM channels. It is not NVIDIA official software, and not a port or repack of the Windows control panel (the Windows package ships only PE binaries without source and depends on WinRT/DXGI/NVAPI and the Windows driver); it contains no Windows binaries and no NVIDIA trademark icons.
 
-1. **Welcome splash** — shown once per launch with highlights and a GitHub button; disappears after picking any sidebar item.
-2. **Adjust image settings with preview** — performance/quality thumbnails, live 3D preview pinned to the 40HX, pause (P), three radio modes and a performance ↔ quality slider (MSAA 1x–8x, alpha-to-coverage, filtering, gamma, sharpness) that can be written back to the global profile.
-3. **Manage 3D settings — Global (29 items: 26 effective, 3 greyed truthfully)** — classic two-column table with per-item description/typical usage and an "⚙ implementation: non-Windows native interface" note. (A) 8 driver/hardware items: max frame rate (`NVMTL_FPS_LIMIT`, measured 30→29.99–30.00, 60→59.98, unlimited 120.22 FPS), low latency (`NVMTL_GSUB_INFLIGHT` + `NVMTL_COMMIT_AHEAD`), shader cache (`NVMTL_SPVCACHE_*`), thread optimization (`NVMTL_PIPELINE_THREADS` / `NVMTL_PRETRANSLATE_THREADS`), present method (`NVMTL_PRESENT_INLINE`), VR pre-rendered frames (`NVMTL_GSUB_INFLIGHT`), MetalFX driver hooks (`NVMTL_DLSS` / `_FG` / `_RR`, truthful hint without a DLSS runtime), power management (RM `NV2080_CTRL_PERF_BOOST` boost hold). (B) 18 items via the **Metal global override layer** (`libcmp40hx3d.dylib` DYLD injection, `cmp40hx-3d-override.plist`, per-program override): sampler layer 5 (anisotropic filtering, texture quality / trilinear / anisotropic sampling optimization, negative LOD bias via `lodMinClamp`), present layer 3 (vsync, triple buffering, background max FPS via `CAMetalLayer` + `nextDrawable` throttling), screen-space post 6 (sharpen, FXAA, ambient occlusion, gamma correction, MFAA, VR variable-rate supersampling — approximations), forced MSAA 3 (mode / samples / transparency with real resolve), OpenGL rendering GPU 1 (SkyLight `SLSAcceleratorForDisplayAlias` interception + NVAccel `IOGLBundleName=AppleMetalOpenGLRenderer`; verified `GL_VENDOR=NVIDIA`, `GL_VERSION=4.1 Metal - 90.5`). (C) 3 greyed items: CUDA - GPUs, CUDA - sysmem fallback, OpenGL GDI compatibility. Plus three built-in verification probes.
-4. **Manage 3D settings — Program settings (= enable dedicated 40HX rendering)** — per-app profiles with follow-global or override; per-program frame rate via the native `name=fps,*=default` syntax (measured 25.00 FPS); launch-with-profile injecting merged env vars (`NVMTL_PROCESS_ENV=1`) with driver-log receipt; embedded 40HX-only render pipeline (IOSurface presentation, cross-GPU pixel self-check with 0 error) and per-program 40HX load measurement.
-5. **System information & checkup** — driver/GSP status; ESP 7-item checkup and repair; **extension kext checkup & repair (new in v1.05)**: scans `/Library/Extensions` (version, mtime, loaded), lists AuxKC/EFI-injected third-party kexts, one-click install of missing NVAccel / NVRMFB / NVRMAGDC from the bundled repo, and **Rebuild AuxKC (admin)** via `kmutil` with backup.
-6. **Display & signal output (experimental, hidden by default)** — DDC/CI input switching (iGPU `0x11`, J5 DVI `0x03`, J1 DP `0x0F`), learn-current, auto switch back (default 30 s, 3–600 s), CoreGraphics main display switching.
-7. **Performance monitor (RUSD)** — rootless power / clock / utilization / VRAM / PCIe telemetry.
-8. **Temperature & fans** — live temps, RPM, protection thresholds, manual steps and draggable custom fan curves with a daemon watchdog.
-9. **Gen2 → Gen3 switch** — live `LCAP / LNKSTA / GEN_INFO` decode and `SET_PCIE_SPEED` down/up with readback.
-10. **Auto Gen3 at boot** — install/uninstall the `gen3auto` LaunchDaemon (with NVRM-not-ready retry and failure logging).
-11. **MetalFX upscaling** — live capability probe (Spatial / Temporal supported: measured 193.1 → 481.0 FPS = 2.49×, PSNR 29.30 dB; Temporal 217.2 FPS = 1.13×, PSNR 30.41 dB), four native presets + two translated approximation modes (frame interpolation, temporal denoise) for the unsupported Frame Interpolator / Denoised Scaler, benchmark with RUSD telemetry and PNG/report evidence export.
-12. **FSR upscaling** — EASU + RCAS ported from AMD GPUOpen `ffx_fsr1.h` (MIT) to Metal; three preview modes, RCAS sharpness slider, offscreen self-test. FSR 4 requires RDNA4 and is marked unavailable; FSR 2/3 temporal has no official Metal port.
-13. **GPU control / compute logs** — NVRM/RM control, compute backend status, live logs.
-14. **PCIe bandwidth benchmark** — Gen1 / Gen2 / Gen3 H2D / D2H / D2D comparison.
-15. **Stress & stability** — full-load burn-in with telemetry curves and a stability report.
-16. **Settings center (⌘,) + tri-language UI + update check** — appearance, refresh interval, login item, folders, language (简体中文 / English / 繁體中文), experimental toggle, about window, and a real GitHub Releases update check.
-17. **`cmp40hx-ctl` CLI + annotated driver config** — `list/status/get/set/unset/reset/diff/backup/restore` for the `nvrm610.conf` user block, plus [`NVMTL-DRIVER-KEYS.md`](Tools/CMP40HX-ControlPanel/NVMTL-DRIVER-KEYS.md) and [`nvrm610-user-example.conf`](Tools/CMP40HX-ControlPanel/nvrm610-user-example.conf).
+> **Predecessor statement**: the `40hxGen3` GUI toolbox (v0.1 / v0.15Beta) is the **predecessor** of this control panel — its speed control, monitoring, thermal control, burn-in, dedicated 40HX rendering and signal switching features have all been merged into and upgraded as the control panel. The `40hxGen3` source and full documentation are archived at: [`Docs/archive/40hxGen3/`](Docs/archive/40hxGen3/) · [`Docs/archive/40hxGen3-v0.1-完整说明存档.md`](Docs/archive/40hxGen3-v0.1-完整说明存档.md).
 
-**Limits (truthfully stated)**: video output (DP/DVI) is not done and the iGPU drives the display; OpenCL requires CLVK's `libOpenCL`; AO / sharpen / MFAA / VRSS in the override layer are screen-space approximations (`MTLRasterizationRateMap` unsupported); negative LOD is written to the sampler but the current NVMTL backend normalizes negative LOD to mip0; MetalFX Frame Interpolator / Denoised Scaler native paths are unavailable (translated approximations only); no `/Library/NullMoth/dlss` runtime installed.
+**Download** (Release [`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)): [`CMP40HX-ControlPanel-1.05.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg) + [`.sha256`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg.sha256) · source [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)
 
-**License**: CC BY-NC-SA 4.0 ([LICENSE](LICENSE)); third-party components keep their own licenses ([NOTICE](NOTICE)). Independent research project, not affiliated with NVIDIA Corporation; EFI/kext/injection changes carry risk — back up and evaluate before use.
+- Install: mount the DMG → drag the app into "Applications" → first launch right-click "Open" and confirm once more (ad-hoc signed, not notarised; you can build from source yourself). Administrator authorisation is requested when writing driver configuration, changing PCIe link or fan settings.
+- Build: `cd Tools/CMP40HX-ControlPanel && bash build-control-panel.sh` (produces the app and DMG); tests: `bash Tests/run-smoke.sh`.
+
+#### Detailed feature documentation
+
+##### Feature 1 · Welcome splash page
+
+On every launch, the area right of the sidebar shows the CMP40HX Gen3 theme splash (full 16:9 original image) with highlight text (GSP loading, three compute backends adapted, Gen3 x16 unlock); a prominent **"Go to project GitHub"** button below opens this repository in the default browser. Clicking any sidebar item dismisses the page immediately for the rest of this run; it reappears on next launch.
+
+##### Feature 2 · Adjust image settings with preview (3D Settings group)
+
+- On the left, two offscreen thumbnails "**Performance**" and "**Quality**" are generated in real time; on the right, the large preview is **forced to render on the 40HX Metal device** (not the iGPU; bottom-left badge `✓ rendered on the 40HX GPU` plus live FPS; the scene is a sky gradient + striped ground texture + glossy twisted ring, measured about 150 FPS).
+- Provides a `Pause (P)` button and three radio options: `Let the 3D application decide` / `Use the advanced 3D image settings` (with a "via advanced settings" jump button) / `Use my preference emphasizing` a `Performance ↔ Quality` slider.
+- Dragging the slider changes the picture in real time across 1x–8x MSAA, AlphaToCoverage, anisotropic / trilinear / nearest sampling, Gamma and sharpness; clicking "Apply" writes the current preview quality back to the global 3D settings profile.
+
+##### Feature 3 · Manage 3D settings — Global settings (3D Settings group)
+
+Presents **29 settings** in the classic control panel "Feature / Setting" two-column table; clicking any row shows "**Description:**" and "**Typical usage scenarios:**" at the bottom, with per-row restore-default, top-right "Restore default settings" and bottom `Apply / Save profile only / Discard unwritten changes`. Of the 29 items, **26 green dots take effect for real / 3 grey dots are honestly greyed out** (no fake toggles); every item's description starts with a **⚙ Implementation: non-Windows native interface** note:
+
+**(A) Driver / hardware-level effective (8 items)** — written to the `/Library/GPUBundles/nvmtl/nvrm610.conf` user block or sent as RM commands; effective for processes launched afterwards:
+
+| Setting | Underlying implementation and measurement |
+|---|---|
+| Max frame rate | `NVMTL_FPS_LIMIT` (driver native Max Frame Rate). Measured: set 30 → 29.99–30.00 FPS, set 60 → 59.98 FPS, unlimited → 120.22 FPS; the driver log prints `frame-rate limit N fps` |
+| Low latency mode | `NVMTL_GSUB_INFLIGHT` (16/2/1) + `NVMTL_COMMIT_AHEAD`; measured with `1` the driver log returns `at most 1 parts in flight` |
+| Shader cache size | `NVMTL_SPVCACHE_OFF` / `NVMTL_SPVCACHE_MAX_MB` (disabled / 512MB / 1GB / 4GB / unlimited) |
+| Threaded optimization | `NVMTL_PIPELINE_THREADS` + `NVMTL_PRETRANSLATE_THREADS` |
+| Present method | `NVMTL_PRESENT_INLINE` |
+| VR pre-rendered frames | `NVMTL_GSUB_INFLIGHT` (merged with low latency using the smaller value) |
+| MetalFX upscaling (driver hooks) | `NVMTL_DLSS` / `NVMTL_DLSS_FG` / `NVMTL_DLSS_RR`; this machine has no `/Library/NullMoth/dlss` runtime, and the UI states so truthfully |
+| Power management mode | RM `NV2080_CTRL_PERF_BOOST` hardware boost hold: "Prefer maximum performance" starts the `cmp40hx-power-helper` daemon, measured BOOST and CLEAR both return `status=0x0`; switching back to adaptive releases it automatically |
+
+**(B) Metal global override layer (18 items)** — the user-space injection library `/Library/NullMoth/libcmp40hx3d.dylib` installed by the "Metal global override layer" master switch at the top (`DYLD_INSERT_LIBRARIES` injected globally via LaunchAgent `com.cmp40hx.3denv`, configured in `/Library/NullMoth/cmp40hx-3d-override.plist`; per-program override supported):
+
+| Sub-layer | Items and mechanism |
+|---|---|
+| Sampler layer (5 items) | Anisotropic filtering, Texture filtering - Quality / Trilinear optimization / Anisotropic sample optimization / Negative LOD bias — intercepts `newSamplerStateWithDescriptor:` and rewrites `MTLSamplerDescriptor`; negative LOD bias uses `lodMinClamp`: "Allow" widens it to -4.0 (a lower app value is kept), "Clamp" forces negative values to 0 |
+| Present layer (3 items) | Vertical sync, Triple buffering, Background application max frame rate — forces `CAMetalLayer`'s `displaySyncEnabled` / `maximumDrawableCount` and throttles `nextDrawable` |
+| Screen-space post-processing (6 items) | Image sharpening, FXAA, Ambient occlusion, Gamma correction, MFAA, Virtual Reality - Variable Rate Super Sampling — temporary-texture post-processing on the drawable before `present` (AO / sharpen / MFAA / VRSS are screen-space approximations; because native `MTLRasterizationRateMap` is unsupported here, VRSS is simulated with 1:1 at the central fovea + 2×2 neighbourhood average at the edges, and "Auto" only enables it when the drawable is ≥1920×1080) |
+| Forced MSAA (3 items) | Antialiasing - Mode / Settings / Transparency — intercepts pipeline creation and the render pass, uses real MSAA textures and resolves them |
+| OpenGL rendering GPU (1 item) | Intercepts SkyLight `SLSAcceleratorForDisplayAlias` to replace the display-alias accelerator with NVAccel, together with the NVAccel kext `IOGLBundleName=AppleMetalOpenGLRenderer`; newly launched OpenGL processes land on the 40HX: measured `GL_VENDOR=NVIDIA`, `GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`, `GL_VERSION=4.1 Metal - 90.5`, offscreen FBO readback correct |
+
+**(C) Grey dots · unsupported on this machine (3 items)**: CUDA - GPUs, CUDA - Sysmem Fallback Policy (no CUDA backend here), OpenGL GDI compatibility (Windows only) — explicitly greyed out and disabled with the reason written out; no fake toggles, never claimed to take effect.
+
+**Measured verification panel**: at the bottom of the settings page there are three probe buttons (test the panel's current unwritten choices / test the configuration already written to `nvrm610.conf` / verify the effect of power mode on clocks and power consumption); they render real presentation frames on the 40HX Metal device and capture the driver's own log output as receipt.
+
+##### Feature 4 · Manage 3D settings — Program settings (i.e. enable dedicated 40HX rendering)
+
+- A green banner at the top states **"Program settings = enable dedicated 40HX rendering"**: create an independent 40HX rendering / compute parameter profile for each specified program.
+- **Add program**: choose a `.app` application or a command-line executable; set each item to "Follow global" or override individually, with the current global value shown on the right.
+- **Program-specific effective channels**:
+  1. **Max frame rate per program name**: NVMTL natively supports the `program=fps,*=default` syntax (measured: configuring the probe as `program=25,*=0` gives exactly **25.00 FPS**); after clicking "Write program configuration to driver", launching that program normally hits the limit.
+  2. **Launch with profile**: clicking "Launch with this program's configuration" injects the merged global + program environment variables into the target process (with `NVMTL_PROCESS_ENV=1` so the driver reads them); later "Read driver log receipt for this program" verifies the parameters the driver actually loaded.
+- **Integrated dedicated-40HX rendering module**:
+  - **Dedicated 40HX rendering pipeline**: the scene is 100% shaded on the 40HX Metal device, output to an `IOSurface` and then presented by the iGPU (with a cross-GPU pixel consistency self-check, measured error 0; supports a standalone large window and 1–5 load levels).
+  - **Per-program load measurement**: after syncing a program to the measurement list, you can "Launch normally" and "Launch with environment variables", reading 40HX utilisation and temperature in real time to objectively verify whether the program hands its load to the 40HX (limited by macOS SIP and the iGPU compositing architecture, whether a closed-source third-party app chooses the 40HX is up to the app itself / environment variables; the panel does no fake injection).
+
+##### Feature 5 · System information and checkup (System group)
+
+- **Driver / GSP status**: NVRM, NVAccel, NVRMFB, NVRMAGDC and GSP load state and versions at a glance.
+- **ESP 7-item checkup and one-click repair**: reads the EFI partition config and files; repair only changes `config.plist` (backed up first as `config-before-repair-*.plist`) and creates the `LOGS` directory; it does not touch `NVRM.kext` or `40HXUNLK.EFI`.
+- **Extension kext checkup and repair (new in v1.05)**:
+  - "Scan extension kexts" lists all kexts in `/Library/Extensions` (name / version / modification time / **whether loaded**), and additionally lists third-party kexts injected via AuxKC / EFI (such as NVMeFix, `com.cmp40hx.nvrm7`, etc.).
+  - When **NVAccel / NVRMFB / NVRMAGDC** are missing, they can be **installed in one click** from the panel's built-in source (`Resources/KextRepo/`) (written to `/Library/Extensions` after administrator authorisation).
+  - **"Rebuild AuxKC (administrator)"**: calls `kmutil create -n aux` with absolute paths to rebuild `/Library/KernelCollections/AuxiliaryKernelExtensions.kc`; the old file is backed up first as `AuxiliaryKernelExtensions.kc.bak-*`; effective after reboot.
+
+##### Feature 6 · Display and signal output (Display group · experimental, hidden by default)
+
+- Labelled **`Experimental feature · not for non-technical users`** and **absent from the sidebar by default**; it appears only after enabling the switch in `Settings → Experimental features` (with an orange badge and warning banner), and is withdrawn immediately when turned off.
+- Switches the physical input source through the monitor's **DDC/CI** channel (iGPU default `0x11`, J5 DVI `0x03`, J1 DP `0x0F`; supports "Remember current" self-learning; the HDMI button has been removed per actual hardware); trial switching defaults to **auto switch back to the iGPU after 30 seconds** (configurable 3–600 seconds), and supports switching the macOS main desktop via CoreGraphics.
+
+##### Feature 7 · Performance monitor (RUSD) (Performance group)
+
+**Non-root** direct reading of 40HX RUSD telemetry: power, core clock, GPU utilisation, VRAM, PCIe link state; real-time curves and numeric cards — the telemetry source for all hardware pages and upscaling benchmarks in the control panel.
+
+##### Feature 8 · Temperature and fans (Performance group)
+
+Real-time temperature, fan RPM; temperature protection threshold; manual fan levels and **draggable custom fan curves**; daemon watchdog (lease mechanism; when the panel exits the driver default policy is restored automatically).
+
+##### Feature 9 · Gen2 → Gen3 switch (PCIe Link group)
+
+Reads and displays `LCAP / LNKSTA / GEN_INFO` in real time (decoded into capability generation / current generation / width / GPU ID), one-click issues `SET_PCIE_SPEED` (Gen1 / Gen2 / Gen3) and reads back to confirm; underneath it is `NV2080_CTRL_CMD_BUS_SET_PCIE_SPEED`.
+
+##### Feature 10 · Auto Gen3 at boot (PCIe Link group)
+
+Installs / uninstalls a LaunchDaemon (`gen3auto`) that issues the Gen3 speed change automatically after boot; includes automatic retry when NVRM is not ready yet and logs failure reasons.
+
+##### Feature 11 · MetalFX upscaling (3D / Compute group)
+
+- **Capability probe (real-time query on device)**: `MTLFXSpatialScalerDescriptor` / `MTLFXTemporalScalerDescriptor` `supportsDevice` both report **supported** on the 40HX (Temporal input scale 1.0×–2.0×); `Frame Interpolator` and `Denoised Scaler` are natively unsupported and labelled truthfully in the UI, with **translated approximation** modes provided (experimental): frame interpolation = Temporal output blended 50% with the previous frame, presented on alternating frames to approximate 2× frame rate; temporal denoise = Temporal temporal accumulation + 3×3 luminance bilateral denoise.
+- **Live preview**: 40HX offscreen 960×540 → MetalFX 2× → 1920×1080 → presented on the page; six presets (Native / Low direct / Spatial / Temporal / Frame interpolation (translated) / Temporal denoise (translated)) with live FPS. The Temporal pipeline carries MRT motion vectors + depth + Halton 2/3 sub-pixel jitter.
+- **Benchmark and evidence**: four groups (Native / Low direct / Spatial / Temporal), each ≥3 s, capped at 1500 frames, reporting FPS, GPU ms/frame, relative speed-up, PSNR, while sampling power / clock / utilisation / temperature via RUSD; evidence is written to `~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/` (PNG + `report.txt`).
+- **Measured on this machine (`work=1024`)**: native 1920×1080 **193.1 FPS**; direct 662.0 FPS; **Spatial 2× 481.0 FPS (2.49×, PSNR 29.30 dB)**; **Temporal 2× 217.2 FPS (1.13×, PSNR 30.41 dB)**; peaks 163.9 W / 99% / 1950 MHz. At shading load 512, Temporal is only 0.66× (fixed cost ≈3 ms per frame). Evidence: [`Docs/evidence/metalfx-20261231/`](Docs/evidence/metalfx-20261231/README.md).
+
+##### Feature 12 · FSR upscaling (3D / Compute group)
+
+Ports **FSR spatial upscaling EASU (12-tap anisotropic upsampling) + RCAS (robust contrast-adaptive sharpening with a denoise weight)** from AMD GPUOpen's official `ffx_fsr1.h` (MIT licence) to Metal Shading Language:
+
+- Three preview modes (native 1080p / low direct / FSR spatial) + RCAS sharpness slider (0 = strongest sharpening, larger = softer) + "Offscreen self-test" (12 frames read back for pixel statistics, non-black pixels 100%).
+- Boundaries stated truthfully: **FSR 4 (latest) is an AMD RDNA4-exclusive ML hardware path and unavailable on this machine; FSR 2/3 temporal pipelines have no official Metal port**; this page implements the FSR 1.x spatial upscaling algorithm.
+
+##### Feature 13 · GPU control / compute logs (3D / Compute group)
+
+NVRM / RM control entry, a status overview of the compute backends (Metal / Vulkan / OpenCL) and live logs; the panel's internal driver log receipts are also viewed here.
+
+##### Feature 14 · Bandwidth benchmark (Diagnostics & stress tests group)
+
+H2D / D2H / D2D bandwidth comparison under the current Gen1 / Gen2 / Gen3 link, verifying the benefit of the Gen3 speed-up.
+
+##### Feature 15 · Burn-in and stability (Diagnostics & stress tests group)
+
+GPU full-load burn-in and stability report with telemetry curves (temperature / power / clock / utilisation), used to verify cooling and long-term stability.
+
+##### Feature 16 · Settings centre (`⌘,`), languages and update check
+
+- A permanent **Settings** button at the top right: **General** (appearance mode: follow system / light / dark; show-hide real-time status at the bottom of the sidebar; hardware refresh interval 1s/2s/5s; launch at login via `SMAppService`; open config and log folders; restore default UI preferences); **Language** (instant switching among 简体中文 / English / 繁體中文, covering sidebar, 3D setting names/options/descriptions, preview page, splash page and dialogs); **Experimental features** (display & signal output switch and warning); **About** (version, hardware status, Windows 8.1.969.0 → macOS feature comparison, disclaimer).
+- **Check for updates**: really queries this repository's GitHub Releases API, shows the latest release version and date, and opens the release page in the browser with one click.
+
+##### Feature 17 · `cmp40hx-ctl` CLI and annotated driver configuration
+
+- Command-line tool (source [`Tools/CMP40HX-ControlPanel/cmp40hx-ctl.swift`](Tools/CMP40HX-ControlPanel/cmp40hx-ctl.swift)): `list / status / get / set / unset / reset / diff / backup / restore`, reading and writing the `nvrm610.conf` user block directly, with the same marker format the panel's "Apply" uses.
+- Companion docs: [`NVMTL-DRIVER-KEYS.md`](Tools/CMP40HX-ControlPanel/NVMTL-DRIVER-KEYS.md) (key meaning / legal values / Windows equivalent / measured conclusions) and [`nvrm610-user-example.conf`](Tools/CMP40HX-ControlPanel/nvrm610-user-example.conf) (annotated example).
+
+#### Version changes (v1.01 → v1.05)
+
+| Version | Main changes |
+|---|---|
+| **v1.05** | Negative LOD bias and VR variable-rate supersampling turned green; system checkup adds extension kext repair and AuxKC rebuild; new FSR upscaling page; new `cmp40hx-ctl` CLI and annotated driver-key docs; unified "non-Windows native interface" implementation notes on green items |
+| v1.04 | Fixed OpenGL rendering GPU: NVAccel `IOGLBundleName` + SkyLight interception, OpenGL processes land on the 40HX (GL 4.1 Metal - 90.5) |
+| v1.03 | Metal global override layer adds screen-space post-processing (FXAA / sharpen / AO approximation / gamma correction / MFAA) and forced MSAA; new anisotropic sample optimisation and VR pre-rendered frames |
+| v1.02 | New "Metal global override layer" master switch (DYLD injection of `libcmp40hx3d.dylib`); anisotropic filtering / background frame rate / vsync / triple buffering / trilinear / texture filtering quality take effect globally |
+| v1.01 | New MetalFX upscaling page (Spatial / Temporal measurement and evidence export) and MetalFX driver hook items |
+
+#### Known boundaries (stated truthfully)
+
+- Video output (lighting a monitor over DP/DVI) is not finished; the display is still driven by the iGPU; OpenCL must be called through CLVK's `libOpenCL`.
+- In the Metal global override layer, AO / sharpen / MFAA / VRSS are screen-space approximations (native `MTLRasterizationRateMap` is unsupported on this machine); negative LOD bias is genuinely written to the sampler on this NVMTL, but the backend normalises negative LOD to mip0, so picture differences are not yet observable.
+- MetalFX `Frame Interpolator` / `Denoised Scaler` native paths are unavailable on this machine (translated approximations only); no `/Library/NullMoth/dlss` runtime is installed.
+
+### Licence and disclaimer
+
+Project content is licensed under **CC BY-NC-SA 4.0** (Attribution-NonCommercial-ShareAlike 4.0 International, [LICENSE](LICENSE); official legal text <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>); third-party components distributed with it remain under their own licences, see [NOTICE](NOTICE).
+
+**Disclaimer**: this project is independent technical research and is not affiliated with NVIDIA Corporation; it does not contain or distribute Windows control panel binaries or NVIDIA trademark icons. EFI / kext / driver injection touches the kernel and firmware layers and may cause failure to boot, data loss or hardware anomalies; **video output and display unlock are still unfinished**. For all operations (including `nvrm610.conf`, DYLD injection, kext replacement and AuxKC rebuild), back up and evaluate the risk yourself; users bear the consequences.
 
 ---
 
 ## 繁體中文（中国台湾省）
 
-**CMP 40HX macOS 驅動適配工程** — 目前三個交付物：**EFI v3.5**（穩定）、**EFI v3.55Beta**（實驗性）、**CMP40HX 控制面板 v1.05**（自研驅動面板 · 最新）；歷史版本、舊軟體、原理與證據全部收納於 [`Docs/`](Docs/README.md)。
-
 ### 一、EFI v3.5（穩定推薦）
 
-PCIe Gen2 → Gen3 x16 解鎖：冷啟動在 OpenCore 選單選 `CMP40HX Gen3 Unlock (EFI)`（易失熔絲 shadow，**不寫 OTP**），進入 macOS 後以管理員下發調速指令，鏈路訓練到 **Gen3 x16（8.0 GT/s）**；Gen2 x16 中間檔同樣可用。實測：`LCAP=0x00454d03`、`LNKSTA=0x11030140`、`genInfo=0x00022000`，Gen3 下 Metal 計算 1024/1024 PASS；**Metal（NVMTL）、Vulkan（NVK，建議 PhysicalStorageBuffer 尋址）、OpenCL（CLVK + clspv on NVK）、MetalFX Spatial / Temporal** 均已適配驗證；顯示輸出由核顯 UHD P630 負責。檔案：[`EFI-v3.5-GEN2-GEN3-VERIFIED/`](EFI-v3.5-GEN2-GEN3-VERIFIED/) · [版本說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [zip](EFI-v3.5-GEN2-GEN3-VERIFIED.zip)。熔絲 shadow 為易失狀態：每次完全關機後需重新 EFI 解鎖 + 調速（面板可安裝 LaunchDaemon 自動 Gen3）。報告：[`Docs/PCIe-Gen3/`](Docs/PCIe-Gen3/README.md)。
+**PCIe Gen2 → Gen3 x16 解鎖**正式版：冷啟動在 OpenCore 選單執行 `CMP40HX Gen3 Unlock (EFI)`（易失熔絲 shadow 解鎖，**不寫 OTP**），進入 macOS 後以管理員下發調速指令，鏈路訓練到 **Gen3 x16（8.0 GT/s）**；Gen2 中間檔同樣可用。
+
+| 項目 | 實測結果（L4 實機） |
+|---|---|
+| EFI 解鎖 | `CMPUNLOCKER-GEN3: RESULT Ok(()) LCAP=00453d03 … gpu_tls=true port_tls=true`、`HANDOFF_READY` |
+| 鏈路能力 / 目前鏈路 | `LCAP=0x00454d03`（max Gen3 x16）· `LNKSTA=0x11030140` = **Gen3 x16 · 8.0 GT/s** · `genInfo=0x00022000`（cap=Gen3 cur=Gen3） |
+| Gen3 下計算 | Metal compute **1024/1024 PASS**，閒置後維持 Gen3 |
+| 計算後端 | **Metal（NVMTL）**、**Vulkan（NVK，建議 PhysicalStorageBuffer 定址）**、**OpenCL（CLVK + clspv on NVK）**、**MetalFX Spatial / Temporal** 均已適配並實測通過 |
+| 顯示 | 由主機板核顯（UHD P630）正常加速輸出；本卡無顯示頭 |
+
+- **目錄與檔案**：[`EFI-v3.5-GEN2-GEN3-VERIFIED/`](EFI-v3.5-GEN2-GEN3-VERIFIED/) · [版本說明](EFI-v3.5-GEN2-GEN3-VERIFIED-README.md) · [`EFI-v3.5-GEN2-GEN3-VERIFIED.zip`](EFI-v3.5-GEN2-GEN3-VERIFIED.zip) · [SHA 清單](Docs/archive/checksums/CMP40HX-v3.5-20261226-files.sha256)
+- **安裝與調速**：執行 [`Tools/CMP40HX-install-gen3-efi.command`](Tools/CMP40HX-install-gen3-efi.command) 或手動把 `OC/` 複製到 ESP 的 `EFI/`（`PlatformInfo` 的 Serial/MLB/UUID/ROM 已清空，需自行產生）→ 冷啟動在 OpenCore 選單選 `CMP40HX Gen3 Unlock (EFI)` → 進系統後 `sudo Tools/CMP40HX-gen3-pcie-tool.command gen3`（或用控制面板「PCIe 鏈路 › Gen2 → Gen3 切換」）。全部工具見 [`Tools/README.md`](Tools/README.md)。
+- **使用邊界**：熔絲 shadow 為易失狀態，**每次完全關機後需重新走一次 EFI 解鎖 + 調速**；可用控制面板「開機自動 Gen3」（LaunchDaemon）自動完成。
+- **實測報告**：[`Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md`](Docs/PCIe-Gen3/PCIe-Gen3-Verification-Report-20261226.md)；**計算證據**：[`Docs/evidence/`](Docs/evidence/)。
 
 ### 二、EFI v3.55Beta（實驗性發行，僅供技術人員）
 
-實驗性**視頻輸出解鎖** Beta + `40hxGen3 v0.15Beta`。**視頻全鏈路當時未完成**（接 DP/DVI 不保證出畫面），不建議日常使用，日常請用 EFI v3.5。審計：[`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md)。下載（Release [`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)）：`CMP40HX-EFI-v3.55Beta.zip`（`195de87a…`）、`40hxGen3-v0.15Beta.dmg`（`23a555f6…`）。
+> 這是一次**實驗性視頻輸出解鎖**的 Beta 發行 + 最後一代 `40hxGen3 v0.15Beta`，供技術人員研究 DP/DVI 顯示解鎖並二次修改；**不建議一般使用者日常使用**，日常請用 EFI v3.5。
+
+- **EFI `40HXDISP.EFI`（實驗視頻解鎖）**：基於上游 cmpunlocker `40HXUNLK.EFI` 嘗試 PDISP 前端熔絲/時脈/UPHY 初始化；**視頻全鏈路當時未完成**，接 DP/DVI 不保證出畫面。審計見 [`Docs/40HX-DISPLAY-EFI-AUDIT.md`](Docs/40HX-DISPLAY-EFI-AUDIT.md)。
+- **選單選擇**：日常算力請選 `CMP40HX Gen3 Unlock (EFI)`；顯示測試項 `CMP40HX Display Unlock Test (EFI)` 僅供技術人員冷啟動測試，同一上電週期不要連按多個解鎖 EFI。
+- **目錄與存檔**：[`EFI-v3.55Beta-VIDEO-UNLOCK-BETA/`](EFI-v3.55Beta-VIDEO-UNLOCK-BETA/) · [詳細說明存檔](Docs/archive/v3.55Beta-详细说明存档.md)
+- 下載（Release [`v3.55Beta`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/v3.55Beta)）：
+
+| 資產 | 說明 | SHA-256 |
+|---|---|---|
+| [`CMP40HX-EFI-v3.55Beta.zip`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/CMP40HX-EFI-v3.55Beta.zip) | 實驗顯示 EFI + 原 Gen3 EFI 與設定 | `195de87aa1bedba985fb7b82218a40871f033f4b41748e6fe1b665a7401b14fc` |
+| [`40hxGen3-v0.15Beta.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/v3.55Beta/40hxGen3-v0.15Beta.dmg) | `40hxGen3` 工具箱 v0.15Beta（控制面板前身，含信號切換頁） | `23a555f62fe41d86fb090d13a03b44c7c623da0de7d4f5dc11f54a4e6ca3141e` |
 
 ### 三、CMP40HX 控制面板 v1.05（自研驅動面板 · 最新）
 
-**本專案自研的 macOS 原生驅動面板**（SwiftUI 編寫、源碼開源）；不是 NVIDIA 官方軟體，也不是 Windows 控制面板的移植或重打包（Windows 官方包僅有 PE 二進制、無源碼且依賴 WinRT/DXGI/NVAPI），不含 Windows 二進制與 NVIDIA 商標圖示。**`40hxGen3`（v0.1 / v0.15Beta）為本控制面板的前身**，功能已併入並升級；舊源碼與說明歸檔於 [`Docs/archive/40hxGen3/`](Docs/archive/40hxGen3/)。
+**CMP40HX 控制面板是本專案自研的 macOS 原生驅動面板**（SwiftUI 撰寫，原始碼完全開放）：參照經典顯示卡控制面板的「左側分類樹 + 右側功能頁」版面，以原生 SwiftUI + IOKit / RUSD / RM 通道**自行實作**。它不是 NVIDIA 官方軟體，也不是 Windows 控制面板的移植或重新封裝（Windows 官方包僅有 PE 二進制、無原始碼且依賴 WinRT/DXGI/NVAPI 與 Windows 驅動），不含 Windows 二進制與 NVIDIA 商標圖示。
 
-下載（Release [`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)）：[`CMP40HX-ControlPanel-1.05.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg) + `.sha256`；源碼 [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)。
+> **前身聲明**：`40hxGen3` 圖形介面工具箱（v0.1 / v0.15Beta）是本控制面板的**前身**——其調速、監控、溫控、烤機、40HX 獨立渲染與信號切換等功能均已併入並升級為控制面板。`40hxGen3` 原始碼與完整說明已歸檔：[`Docs/archive/40hxGen3/`](Docs/archive/40hxGen3/) · [`Docs/archive/40hxGen3-v0.1-完整说明存档.md`](Docs/archive/40hxGen3-v0.1-完整说明存档.md)。
 
-功能：
+**下載**（Release [`controlpanel-v1.05`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/tag/controlpanel-v1.05)）：[`CMP40HX-ControlPanel-1.05.dmg`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg) + [`.sha256`](https://github.com/adragonhope97-pixel/CMP40HX-macOS-EFI/releases/download/controlpanel-v1.05/CMP40HX-ControlPanel-1.05.dmg.sha256) · 原始碼 [`Tools/CMP40HX-ControlPanel/`](Tools/CMP40HX-ControlPanel/)
 
-1. **啟動宣傳首圖頁** — 每次啟動顯示一次，含亮點與 GitHub 按鈕；點選側欄任一功能即關閉。
-2. **透過預覽調整影像設定** — 效能 / 品質縮圖 + 強制綁定 40HX 的即時 3D 預覽、暫停（P）、三個單選與效能↔品質滑桿（MSAA 1x–8x、AlphaToCoverage、濾波、Gamma、銳度），可一鍵寫回全域檔案。
-3. **管理 3D 設定 —— 全域設定（29 項：26 項綠點真實生效 / 3 項灰點如實標灰）** — 經典雙列表格 + 逐項「說明 / 典型使用情形」，每項說明區標註「⚙ 實現：非 Windows 原生介面」。（A）**驅動 / 硬體級生效 8 項**：最大畫面速率（`NVMTL_FPS_LIMIT`，實測 30→29.99–30.00、60→59.98、不限速 120.22 FPS）、低延遲模式（`NVMTL_GSUB_INFLIGHT` + `NVMTL_COMMIT_AHEAD`）、著色器快取（`NVMTL_SPVCACHE_*`）、執行緒最佳化（`NVMTL_PIPELINE_THREADS` / `NVMTL_PRETRANSLATE_THREADS`）、現行方法（`NVMTL_PRESENT_INLINE`）、VR 預渲染影格數（`NVMTL_GSUB_INFLIGHT`）、MetalFX 超分驅動鉤子（`NVMTL_DLSS` / `_FG` / `_RR`，無執行時期如實提示）、電源管理模式（RM `NV2080_CTRL_PERF_BOOST` 硬體升頻保持）。（B）**Metal 全域覆蓋層 18 項**（`libcmp40hx3d.dylib` DYLD 注入、`cmp40hx-3d-override.plist`，可按程式名覆蓋）：取樣器層 5 項（各向異性過濾、紋理過濾-品質 / 三線性最佳化 / 各向異性取樣最佳化 / 負 LOD 偏移以 `lodMinClamp` 實作）、呈現層 3 項（垂直同步、三重緩衝、背景最大畫面速率，強制 `CAMetalLayer` 屬性 + `nextDrawable` 節流）、螢幕空間後處理 6 項（銳化、FXAA、環境光遮蔽、灰度糾正、MFAA、VR 可變速率超級取樣，皆為近似）、強制 MSAA 3 項（模式 / 設定 / 透明度，真實 resolve）、OpenGL 渲染 GPU 1 項（攔截 SkyLight `SLSAcceleratorForDisplayAlias` + NVAccel `IOGLBundleName=AppleMetalOpenGLRenderer`；實測 `GL_VENDOR=NVIDIA`、`GL_VERSION=4.1 Metal - 90.5`）。（C）**灰點 3 項**：CUDA - GPUs、CUDA - 系統記憶體回退策略、OpenGL GDI 相容性。另含三個實測驗證探針。
-4. **管理 3D 設定 —— 程式設定（即開啟 40HX 獨立渲染）** — 逐程式檔案（跟隨全域或單獨覆蓋）；最大畫面速率支援 NVMTL 原生「程式名=幀率」語法（實測 25.00 FPS）；「以此程式設定啟動」注入合併環境變數（`NVMTL_PROCESS_ENV=1`）並可讀驅動日誌回執；內嵌 40HX 專屬渲染管線（IOSurface 跨 GPU 上屏、像素一致性自檢誤差 0）與指定程式負載實測。
-5. **系統資訊與體檢** — 驅動 / GSP 狀態；ESP 7 項體檢與修復；**擴展驅動體檢與補全（v1.05 新增）**：掃描 `/Library/Extensions`（版本 / 修改時間 / 是否已載入）、列出 AuxKC / EFI 注入的第三方擴展，NVAccel / NVRMFB / NVRMAGDC 缺失可從內建源一鍵補全，並提供「重建 AuxKC（管理員）」。
-6. **顯示與信號輸出（實驗性，預設隱藏）** — DDC/CI 輸入源切換（核顯 `0x11`、J5 DVI `0x03`、J1 DP `0x0F`）、「記目前」自學習、預設 30 秒自動切回（3–600 秒）、CoreGraphics 切換主桌面。
-7. **效能監控（RUSD）** — 非 root 直讀功耗 / 頻率 / 利用率 / 視訊記憶體 / PCIe。
-8. **溫度與風扇** — 即時溫度、RPM、溫度保護、手動檔位與可拖曳自訂風扇曲線、守護看門狗。
-9. **Gen2 → Gen3 切換** — 即時讀取並解碼 `LCAP / LNKSTA / GEN_INFO`，一鍵 `SET_PCIE_SPEED` 並回讀確認。
-10. **開機自動 Gen3** — 安裝 / 卸載 `gen3auto` LaunchDaemon（含 NVRM 未就緒重試與失敗原因落盤）。
-11. **MetalFX 超分** — 真機能力探測（Spatial / Temporal 支援：實測 193.1 → 481.0 FPS = 2.49×、PSNR 29.30 dB；Temporal 217.2 FPS = 1.13×、PSNR 30.41 dB），四檔原生預設 + 兩個轉譯近似模式（影格插值、時域降噪，對應原生不支援的 Frame Interpolator / Denoised Scaler），基準含 RUSD 遙測與 PNG / 報告證據匯出。
-12. **FSR 超分** — 由 AMD GPUOpen `ffx_fsr1.h`（MIT）移植 **EASU + RCAS** 至 Metal；三檔預覽、RCAS 銳度滑桿、離屏自測。**FSR 4 為 AMD RDNA4 專屬、本機不可用；FSR 2/3 時域管線無官方 Metal 移植**，頁面如實標註。
-13. **顯示卡主控 / 計算日誌** — NVRM / RM 控制、計算後端狀態與即時日誌。
-14. **頻寬基準** — Gen1 / Gen2 / Gen3 下 H2D / D2H / D2D 頻寬對比。
-15. **烤機與穩定性** — 滿載烤機、遙測曲線與穩定性報告。
-16. **設定中心（⌘,）+ 三語介面 + 檢查更新** — 外觀、刷新間隔、登入自動啟動、目錄、語言（简体中文 / English / 繁體中文）、實驗性功能、關於視窗與真實 GitHub Releases 檢查更新。
-17. **`cmp40hx-ctl` CLI 與帶註解驅動設定** — `list / status / get / set / unset / reset / diff / backup / restore` 直接讀寫 `nvrm610.conf` 使用者區塊，附 [`NVMTL-DRIVER-KEYS.md`](Tools/CMP40HX-ControlPanel/NVMTL-DRIVER-KEYS.md) 與 [`nvrm610-user-example.conf`](Tools/CMP40HX-ControlPanel/nvrm610-user-example.conf)。
+- 安裝：掛載 DMG → 把 App 拖入「應用程式」→ 首次按右鍵「打開」再確認（ad-hoc 簽章，未公證；可自行由原始碼建置）。寫入驅動設定、調整 PCIe/風扇時會彈出管理員授權。
+- 建置：`cd Tools/CMP40HX-ControlPanel && bash build-control-panel.sh`（產出 App 與 DMG）；測試：`bash Tests/run-smoke.sh`。
 
-**已知邊界（如實說明）**：視頻輸出（DP/DVI）未完成、顯示由核顯負責；OpenCL 需經 CLVK 的 `libOpenCL`；AO / 銳化 / MFAA / VRSS 為螢幕空間近似（`MTLRasterizationRateMap` 本機不支援）；負 LOD 已寫入取樣器但目前 NVMTL 後端把負 LOD 歸一化到 mip0；MetalFX Frame Interpolator / Denoised Scaler 原生路徑不可用（僅轉譯近似）；未安裝 `/Library/NullMoth/dlss` 執行時期。
+#### 功能詳細介紹
 
-**授權**：CC BY-NC-SA 4.0（[LICENSE](LICENSE)）；第三方元件適用各自授權（[NOTICE](NOTICE)）。本專案為獨立技術研究，與 NVIDIA Corporation 無隸屬關係；EFI / kext / 注入操作具風險，請自行備份評估。
+##### 功能 1 · 啟動宣傳首圖頁
+
+每次啟動軟體時，在左側欄右側的功能區域展示 CMP40HX Gen3 主題首圖（完整 16:9 原圖）與亮點文字（GSP 載入、三類計算適配、Gen3 x16 解鎖），下方內建 **「前往專案 GitHub」** 按鈕，點擊即在預設瀏覽器開啟本儲存庫。點選左側邊欄任一功能後該頁立即消失，本次執行內不再出現，下次啟動再現。
+
+##### 功能 2 · 透過預覽調整影像設定（3D 設定 分組）
+
+- 左側即時產生「**效能**」「**品質**」兩張離屏縮圖；右側大視窗預覽**強制指定 40HX Metal 裝置**渲染（非核顯，左下角標註 `✓ 在 40HX GPU 上渲染` 與即時 FPS；場景為天空漸層 + 斜紋地面貼圖 + 高光扭轉環，實測約 150 FPS）。
+- 提供 `暫停 (P)` 按鈕與三個單選：`由 3D 應用程式決定` / `使用「進階 3D 影像」設定`（附「透過進階設定」跳轉按鈕）/ `使用我的優先選擇` 的 `效能 ↔ 品質` 滑桿。
+- 拖動滑桿即時改變畫面在 1x–8x MSAA、AlphaToCoverage、各向異性/三線性/最近鄰取樣、Gamma 與銳度之間的變化；點「套用」可把目前預覽畫質同步回全域 3D 設定設定檔。
+
+##### 功能 3 · 管理 3D 設定 —— 全域設定（3D 設定 分組）
+
+以經典控制面板「功能 / 設定」雙欄表格呈現 **29 項設定**，點擊任一列底部顯示「**說明：**」「**典型使用情形：**」，支援單項還原預設、右上角「還原預設設定」與底部 `套用 / 僅儲存設定檔 / 放棄未寫入變更`。29 項中 **26 項綠點真實生效 / 3 項灰點如實標灰**（不設假開關），每項說明區頂部均帶 **⚙ 實現：非 Windows 原生介面** 標註：
+
+**（A）驅動 / 硬體級生效（8 項）** — 寫入 `/Library/GPUBundles/nvmtl/nvrm610.conf` 使用者區塊或送出 RM 命令，對之後新啟動的行程生效：
+
+| 設定項 | 底層實現與實測 |
+|---|---|
+| 最大畫面速率 | `NVMTL_FPS_LIMIT`（驅動原生 Max Frame Rate）。實測設 30 輸出 29.99–30.00 FPS、設 60 輸出 59.98 FPS、不限速 120.22 FPS，驅動日誌輸出 `frame-rate limit N fps` |
+| 低延遲模式 | `NVMTL_GSUB_INFLIGHT`（16/2/1）+ `NVMTL_COMMIT_AHEAD`；實測 `1` 時驅動日誌回執 `at most 1 parts in flight` |
+| 著色器快取大小 | `NVMTL_SPVCACHE_OFF` / `NVMTL_SPVCACHE_MAX_MB`（停用 / 512MB / 1GB / 4GB / 無限制） |
+| 執行緒最佳化 | `NVMTL_PIPELINE_THREADS` + `NVMTL_PRETRANSLATE_THREADS` |
+| 現行方法 | `NVMTL_PRESENT_INLINE` |
+| VR 預渲染影格數 | `NVMTL_GSUB_INFLIGHT`（與低延遲取較小值合併寫入） |
+| MetalFX 超分（驅動鉤子） | `NVMTL_DLSS` / `NVMTL_DLSS_FG` / `NVMTL_DLSS_RR`；本機未安裝 `/Library/NullMoth/dlss` 執行時期，介面如實提示 |
+| 電源管理模式 | RM `NV2080_CTRL_PERF_BOOST` 硬體升頻保持：「最高效能優先」啟動 `cmp40hx-power-helper` 守護，實測 BOOST 與 CLEAR 均回傳 `status=0x0`；切回自適應自動釋放 |
+
+**（B）Metal 全域覆蓋層（18 項）** — 頂部「Metal 全域覆蓋層」總開關安裝的使用者態注入庫 `/Library/NullMoth/libcmp40hx3d.dylib`（`DYLD_INSERT_LIBRARIES` 經 LaunchAgent `com.cmp40hx.3denv` 全域注入，設定在 `/Library/NullMoth/cmp40hx-3d-override.plist`；可按程式名稱單獨覆蓋）：
+
+| 子層 | 項目與機制 |
+|---|---|
+| 取樣器層（5 項） | 各向異性過濾、紋理過濾 - 品質 / 三線性最佳化 / 各向異性取樣最佳化 / 負 LOD 偏移 —— 攔截 `newSamplerStateWithDescriptor:` 改寫 `MTLSamplerDescriptor`；負 LOD 偏移用 `lodMinClamp`：「允許」放寬到 -4.0（保留應用更低值）、「鎖定」把負值鉗到 0 |
+| 呈現層（3 項） | 垂直同步、三重緩衝、背景應用程式最大畫面速率 —— 強制 `CAMetalLayer` 的 `displaySyncEnabled` / `maximumDrawableCount`，並攔截 `nextDrawable` 節流 |
+| 螢幕空間後處理（6 項） | 影像銳化、FXAA、環境光遮蔽、灰度糾正、MFAA、虛擬實境 - 可變速率超級取樣 —— 在 `present` 前對 drawable 做暫存紋理後處理（AO / 銳化 / MFAA / VRSS 為螢幕空間近似；VRSS 因原生 `MTLRasterizationRateMap` 本機不支援，以中心注視點 1:1 + 邊緣 2×2 鄰域平均模擬，「自動」僅 drawable ≥1920×1080 啟用） |
+| 強制 MSAA（3 項） | 平滑處理 - 模式 / 設定 / 透明度 —— 攔截繪圖管線建立與 render pass，使用真實 MSAA 紋理並 resolve |
+| OpenGL 渲染 GPU（1 項） | 攔截 SkyLight `SLSAcceleratorForDisplayAlias` 把顯示別名加速器替換為 NVAccel，搭配 NVAccel kext `IOGLBundleName=AppleMetalOpenGLRenderer`；新啟動的 OpenGL 行程落在 40HX：實測 `GL_VENDOR=NVIDIA`、`GL_RENDERER=NVIDIA CMP 40HX (NVMTL over NVIDIA CMP 40HX (NVK TU106-A))`、`GL_VERSION=4.1 Metal - 90.5`，離屏 FBO 讀回正確 |
+
+**（C）灰點 · 本機不支援（3 項）**：CUDA - GPUs、CUDA - 系統記憶體回退策略（本機無 CUDA 後端）、OpenGL GDI 相容性（Windows 專屬）—— 明確標灰停用並寫明原因，不設假開關、不冒稱生效。
+
+**實測驗證面板**：設定頁底部內建三個探針按鈕（測試目前面板未寫入的選擇 / 測試已寫入 `nvrm610.conf` 的設定 / 驗證電源模式對時脈與功耗的影響），在 40HX Metal 裝置上跑真實呈現影格並擷取驅動自身輸出日誌作為回執。
+
+##### 功能 4 · 管理 3D 設定 —— 程式設定（即開啟 40HX 獨立渲染）
+
+- 頂部以綠色橫幅標註 **「程式設定即開啟 40HX 獨立渲染」**：為每個指定程式建立獨立的 40HX 渲染 / 計算參數設定檔。
+- **新增程式**：支援選擇 `.app` 應用程式或命令列執行檔；逐項設定「跟隨全域」或單獨覆蓋，右側顯示目前全域值。
+- **程式專屬生效通道**：
+  1. **最大畫面速率依程式名稱生效**：NVMTL 原生支援 `程式名=幀率,*=預設` 語法（實測給探針設定 `程式名=25,*=0` 時恰好為 **25.00 FPS**），點「寫入程式設定到驅動」後正常啟動該程式即命中限速。
+  2. **帶設定檔啟動**：點「以此程式設定啟動」把合併後的全域 + 程式環境變數注入目標行程（帶 `NVMTL_PROCESS_ENV=1` 確保驅動讀取），之後點「讀取該程式的驅動日誌回執」可核驗驅動真實載入的參數。
+- **整合 40HX 全權渲染模組**：
+  - **40HX 專屬渲染管線**：場景 100% 在 40HX Metal 裝置著色，輸出至 `IOSurface` 再由核顯上屏（附跨 GPU 像素一致性自檢，實測誤差為 0；支援獨立大視窗與 1–5 檔負載檔位）。
+  - **指定程式負載實測**：把程式同步到實測清單後，可分別「一般啟動」「帶環境變數啟動」，即時讀取 40HX 利用率與溫度，客觀核實該程式是否把負載交給 40HX（受 macOS SIP 與核顯合成架構限制，閉源第三方 App 是否選擇 40HX 由其自身/環境變數決定，面板不做虛假注入）。
+
+##### 功能 5 · 系統資訊與體檢（系統 分組）
+
+- **驅動 / GSP 狀態**：NVRM、NVAccel、NVRMFB、NVRMAGDC、GSP 載入狀態與版本一眼檢視。
+- **ESP 7 項體檢與一鍵修復**：讀取 EFI 分割區設定與檔案；修復只改 `config.plist`（先備份為 `config-before-repair-*.plist`）並建立 `LOGS` 目錄，不改動 `NVRM.kext` 與 `40HXUNLK.EFI`。
+- **擴展驅動體檢與補全（v1.05 新增）**：
+  - 「掃描擴展驅動」列出 `/Library/Extensions` 全部擴展（名稱 / 版本 / 修改時間 / **是否已載入**），並補列 AuxKC / EFI 注入的第三方擴展（如 NVMeFix、`com.cmp40hx.nvrm7` 等）。
+  - **NVAccel / NVRMFB / NVRMAGDC** 缺失時，可從面板內建來源（`Resources/KextRepo/`）**一鍵補全**（管理員授權後寫入 `/Library/Extensions`）。
+  - **「重建 AuxKC（管理員）」**：以絕對路徑呼叫 `kmutil create -n aux` 重建 `/Library/KernelCollections/AuxiliaryKernelExtensions.kc`，舊檔先備份為 `AuxiliaryKernelExtensions.kc.bak-*`，重新啟動後生效。
+
+##### 功能 6 · 顯示與信號輸出（顯示 分組 · 實驗性，預設隱藏）
+
+- 標註 **`實驗性功能 · 非技術人員不要使用`**，**預設不出現在側欄**；需在 `設定 → 實驗性功能` 開啟開關才浮現（帶橙色徽標與警示橫幅），關閉立即收回。
+- 透過顯示器 **DDC/CI** 通道切換實體輸入來源（核顯預設 `0x11`、J5 DVI `0x03`、J1 DP `0x0F`，支援「記目前」自學習；已依硬體實況移除 HDMI 按鈕）；試切預設 **30 秒自動切回核顯**（可輸入 3–600 秒），支援 CoreGraphics 切換 macOS 主桌面。
+
+##### 功能 7 · 效能監控（RUSD）（效能 分組）
+
+**非 root** 直讀 40HX 的 RUSD 遙測：功耗、核心時脈、GPU 利用率、視訊記憶體、PCIe 鏈路狀態；即時曲線與數值卡片，是控制面板所有硬體頁與超分基準的遙測來源。
+
+##### 功能 8 · 溫度與風扇（效能 分組）
+
+即時溫度、風扇 RPM；溫度保護門檻；手動風扇檔位與**可拖曳自訂風扇曲線**；守護看門狗（租約機制，面板結束時自動還原驅動預設策略）。
+
+##### 功能 9 · Gen2 → Gen3 切換（PCIe 鏈路 分組）
+
+即時讀取並顯示 `LCAP / LNKSTA / GEN_INFO`（解碼出能力代 / 目前代 / 寬度 / GPU 代號），一鍵下發 `SET_PCIE_SPEED`（Gen1 / Gen2 / Gen3）並回讀確認；底層即 `NV2080_CTRL_CMD_BUS_SET_PCIE_SPEED`。
+
+##### 功能 10 · 開機自動 Gen3（PCIe 鏈路 分組）
+
+安裝 / 移除 LaunchDaemon（`gen3auto`）在開機後自動下發 Gen3 調速；內建 NVRM 未就緒時的自動重試與失敗原因落盤。
+
+##### 功能 11 · MetalFX 超分（3D / 計算設定 分組）
+
+- **能力探測（實機即時查詢）**：`MTLFXSpatialScalerDescriptor` / `MTLFXTemporalScalerDescriptor` 的 `supportsDevice` 在 40HX 上均為**支援**（Temporal 輸入縮放 1.0×–2.0×）；`Frame Interpolator` 與 `Denoised Scaler` 原生不支援，介面如實標註，並提供**轉譯近似**模式（實驗）：影格插值 = Temporal 輸出與上一影格 50% 混合、隔格交替呈現近似 2× 影格率；時域降噪 = Temporal 時域累積 + 3×3 亮度雙邊降噪。
+- **即時預覽**：40HX 離屏渲染 960×540 → MetalFX 2× → 1920×1080 → 呈現到頁面；六檔切換（原生 / 低解析度直出 / Spatial / Temporal / 影格插值（轉譯）/ 時域降噪（轉譯））與即時 FPS。Temporal 管線帶 MRT 運動向量 + 深度 + Halton 2/3 次像素 jitter。
+- **基準與證據**：四組（原生 / 直出 / Spatial / Temporal）各 ≥3 秒、上限 1500 影格，輸出 FPS、GPU ms/影格、相對倍數、PSNR，並同步用 RUSD 取樣功耗 / 時脈 / 利用率 / 溫度；證據寫入 `~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/`（PNG + `report.txt`）。
+- **本機實測（`work=1024`）**：原生 1920×1080 **193.1 FPS**；直出 662.0 FPS；**Spatial 2× 481.0 FPS（2.49×，PSNR 29.30 dB）**；**Temporal 2× 217.2 FPS（1.13×，PSNR 30.41 dB）**；峰值 163.9 W / 99% / 1950 MHz。著色負載 512 時 Temporal 僅 0.66×（每影格固定開銷 ≈3 ms）。證據見 [`Docs/evidence/metalfx-20261231/`](Docs/evidence/metalfx-20261231/README.md)。
+
+##### 功能 12 · FSR 超分（3D / 計算設定 分組）
+
+從 AMD GPUOpen 官方 `ffx_fsr1.h`（MIT 授權）把 **FSR 空間超分 EASU（12-tap 各向異性上取樣）+ RCAS（強健對比自適應銳化，含降噪權重）** 移植為 Metal Shading Language：
+
+- 三檔預覽（原生 1080p / 低解析度直出 / FSR 空間超分）+ RCAS 銳度滑桿（0 = 最強銳化，越大越柔）+「離屏自測」（12 影格回讀像素統計，非黑像素 100%）。
+- 如實標註邊界：**FSR 4（最新版）為 AMD RDNA4 獨佔 ML 硬體路徑、本機不可用；FSR 2/3 時域管線官方無 Metal 移植**；本頁落地的是 FSR 1.x 空間超分演算法。
+
+##### 功能 13 · 顯示卡主控 / 計算日誌（3D / 計算設定 分組）
+
+NVRM / RM 控制入口、計算後端（Metal / Vulkan / OpenCL）狀態速覽與即時日誌；面板內部驅動日誌回執也在此檢視。
+
+##### 功能 14 · 頻寬基準（診斷與壓力測試 分組）
+
+Gen1 / Gen2 / Gen3 即時鏈路下的 H2D / D2H / D2D 頻寬對比，驗證 Gen3 提速效益。
+
+##### 功能 15 · 烤機與穩定性（診斷與壓力測試 分組）
+
+GPU 滿載烤機與穩定性報告，帶遙測曲線（溫度 / 功耗 / 時脈 / 利用率），用於驗證散熱與長期穩定性。
+
+##### 功能 16 · 設定中心（`⌘,`）、多國語系與檢查更新
+
+- 右上角常駐 **設定** 按鈕：**一般**（外觀模式 跟隨系統/淺色/深色、側欄底部即時狀態顯示/隱藏、硬體更新間隔 1s/2s/5s、登入 macOS 自動啟動 `SMAppService`、開啟設定與日誌目錄、還原介面預設偏好）；**語言**（简体中文 / English / 繁體中文 即時切換，涵蓋側欄、3D 設定項/選項/說明、預覽頁、宣傳頁與對話框）；**實驗性功能**（顯示與信號輸出開關與警告）；**關於**（版本、硬體狀態、Windows 8.1.969.0 → macOS 功能對照、免責說明）。
+- **檢查更新**：實際請求本儲存庫 GitHub Releases API 顯示最新發行版本與日期，可一鍵在瀏覽器開啟發行頁。
+
+##### 功能 17 · CLI `cmp40hx-ctl` 與帶註解驅動設定
+
+- 命令列工具（原始碼 [`Tools/CMP40HX-ControlPanel/cmp40hx-ctl.swift`](Tools/CMP40HX-ControlPanel/cmp40hx-ctl.swift)）：`list / status / get / set / unset / reset / diff / backup / restore`，直接讀寫 `nvrm610.conf` 使用者區塊，標記格式與面板「套用」完全相容。
+- 配套文件：[`NVMTL-DRIVER-KEYS.md`](Tools/CMP40HX-ControlPanel/NVMTL-DRIVER-KEYS.md)（鍵含義 / 合法值 / Windows 對應 / 實測結論）與 [`nvrm610-user-example.conf`](Tools/CMP40HX-ControlPanel/nvrm610-user-example.conf)（帶註解範例）。
+
+#### 版本變更（v1.01 → v1.05）
+
+| 版本 | 主要變化 |
+|---|---|
+| **v1.05** | 負 LOD 偏移、VR 可變速率超級取樣轉綠；系統體檢新增擴展驅動補全與重建 AuxKC；新增 FSR 超分頁；新增 `cmp40hx-ctl` CLI 與帶註解驅動鍵文件；綠項統一「非 Windows 原生介面」實現標註 |
+| v1.04 | 修復 OpenGL 渲染 GPU：NVAccel `IOGLBundleName` + SkyLight 攔截，OpenGL 行程落在 40HX（GL 4.1 Metal - 90.5） |
+| v1.03 | Metal 全域覆蓋層新增螢幕空間後處理（FXAA / 銳化 / AO 近似 / 灰度糾正 / MFAA）與強制 MSAA；新增各向異性取樣最佳化、VR 預渲染影格數 |
+| v1.02 | 新增「Metal 全域覆蓋層」總開關（DYLD 注入 `libcmp40hx3d.dylib`），各向異性 / 背景影格率 / 垂直同步 / 三重緩衝 / 三線性 / 紋理過濾品質全域生效 |
+| v1.01 | 新增 MetalFX 超分頁（Spatial / Temporal 實測與證據匯出）與 MetalFX 驅動鉤子項 |
+
+#### 已知邊界（如實說明）
+
+- 視頻輸出（DP/DVI 點亮顯示器）未完成，顯示仍由核顯負責；OpenCL 須經 CLVK 的 `libOpenCL` 呼叫。
+- Metal 全域覆蓋層中 AO / 銳化 / MFAA / VRSS 為螢幕空間近似實現（原生 `MTLRasterizationRateMap` 本機不支援）；負 LOD 偏移在目前 NVMTL 上已真實寫入取樣器，但後端把負 LOD 歸一化到 mip0，畫面差異暫不可觀察。
+- MetalFX `Frame Interpolator` / `Denoised Scaler` 原生路徑在本機不可用（僅轉譯近似）；`/Library/NullMoth/dlss` 執行時期未安裝。
+
+### 授權與免責聲明
+
+專案內容採用 **CC BY-NC-SA 4.0**（Attribution-NonCommercial-ShareAlike 4.0 International，[LICENSE](LICENSE)；官方全文 <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>）；隨包分發的第三方元件適用各自授權，見 [NOTICE](NOTICE)。
+
+**免責聲明**：本專案為獨立技術研究，與 NVIDIA Corporation 無隸屬關係；不包含、不分發 Windows 控制面板二進制或 NVIDIA 商標圖示。EFI / kext / 驅動注入涉及核心與韌體層，可能造成無法開機、資料遺失或硬體異常；**視頻輸出與顯示解鎖尚未完成**。所有操作（含 `nvrm610.conf`、DYLD 注入、kext 替換與 AuxKC 重建）請自行備份並評估風險，使用者自行承擔後果。
 
 ---
 
