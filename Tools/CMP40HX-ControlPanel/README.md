@@ -14,12 +14,12 @@
   - **v1.01**：新增「MetalFX 超分」页（Spatial/Temporal 真机实测 2.49×/1.13×）与 MetalFX 超分（驱动钩子）项（NVMTL_DLSS/_FG/_RR）。
 - 首次打开若提示无法验证开发者：右键 `CMP40HX-ControlPanel.app` → **打开** → 再点一次**打开**（未做 Apple 公证，源码完全公开可自行构建）。
 - **强烈建议先把 App 拷入「应用程序」（`/Applications`）再启动**，不要直接从 DMG 窗口里双击运行：直接跑 DMG 内 App 会触发 macOS App Translocation（隔离到临时路径运行）。
-- **v1.0 功能更新（覆盖原 DMG 同名发布）**：侧栏「3D / 计算设置」新增 **MetalFX 超分** 页（Spatial / Temporal 实时预览 + 实测基准 + PNG/报告证据导出，详见功能总览第 7 项）。
-- **v1.0 稳定性修订（覆盖原 DMG 同名发布）**：启动宣传首图改为预解码 PNG（绕开 AppleVPA/JPEG 硬件解码路径）；链路/传感器后台轮询限频并改为 `.utility` 优先级，RUSD 高频采样仅在监控页开启；开机自启 `gen3auto` 增加早期 NVRM 未就绪自动重试（`KeepAlive.SuccessfulExit=false` + 10s 间隔）与失败原因落盘。
+- **v1.05 新增**：「FSR 超分」页（EASU+RCAS Metal 移植）；系统体检「扩展驱动体检与补全」（含重建 AuxKC）；`cmp40hx-ctl` CLI 与带注释驱动键文档；负 LOD 偏移 / VR 可变速率超级取样转绿。
+- **稳定性**：启动宣传首图预解码 PNG；链路/传感器后台轮询限频并 `.utility` 优先级，RUSD 高频采样仅监控页开启；开机自启 `gen3auto` 在 NVRM 未就绪时自动重试并落盘失败原因。
 - 源码构建（只需 Xcode Command Line Tools，macOS 15+ / x86_64）：
   ```bash
   cd Tools/CMP40HX-ControlPanel
-  bash build-control-panel.sh   # 产出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.0.dmg
+  bash build-control-panel.sh   # 产出 dist/CMP40HX-ControlPanel.app 与 dist/CMP40HX-ControlPanel-1.05.dmg
   bash Tests/run-smoke.sh       # 运行逻辑断言 + 真实 GitHub 更新检查 + 离屏渲染冒烟测试
   ```
 
@@ -30,10 +30,10 @@
 - 点击左侧边栏任意功能后该页立即关闭，本次运行内不再回来。
 
 ### 2. 管理 3D 设置（默认核心功能）
-- **全局设置**：完整收录经典控制面板 28 项 3D 参数（图像锐化、CUDA 项、OpenGL GPU、垂直同步、三重缓冲、低延时、各向异性、后台最大帧率、MSAA 各子项、最大帧速率、环境光吸收、电源管理模式、着色器缓存、纹理过滤 4 项、线程优化、VR 2 项），双列「功能/设置」表 + 选中行「说明 / 典型使用情形」+ 行内与全局恢复默认 + 圆点颜色标明真实生效通道：
-  - **绿点（写驱动/硬件，真生效）**：最大帧速率 → `NVMTL_FPS_LIMIT`；低延时 → `NVMTL_GSUB_INFLIGHT`（16/2/1）与 `NVMTL_COMMIT_AHEAD`；着色器缓存大小 → `NVMTL_SPVCACHE_OFF`/`NVMTL_SPVCACHE_MAX_MB`；线程优化 → `NVMTL_PIPELINE_THREADS`/`NVMTL_PRETRANSLATE_THREADS`；现行方法 → `NVMTL_PRESENT_INLINE`；电源管理模式（最高性能优先）→ 守护保持 RM `NV2080_CTRL_PERF_BOOST` `BOOST_TO_MAX`。
-  - **橙点（实时作用于预览页 + 保存档案）**：MSAA 倍率、AF、三线性、灰度纠正、透明度 AA、纹理过滤质量、图像锐化等。
-  - **金点/灰点（仅存档或本机不支持）**：如实说明原因，不伪造生效。
+- **全局设置**：完整收录经典控制面板 29 项 3D 参数（26 项绿点真实生效 / 3 项灰点如实标灰），双列「功能/设置」表 + 选中行「说明 / 典型使用情形」+ 行内与全局恢复默认 + 每项说明区带「⚙ 实现：非 Windows 原生接口」标注：
+  - **绿点 · 驱动/硬件级（8 项）**：最大帧速率 → `NVMTL_FPS_LIMIT`；低延时 → `NVMTL_GSUB_INFLIGHT`（16/2/1）与 `NVMTL_COMMIT_AHEAD`；着色器缓存大小 → `NVMTL_SPVCACHE_OFF`/`NVMTL_SPVCACHE_MAX_MB`；线程优化 → `NVMTL_PIPELINE_THREADS`/`NVMTL_PRETRANSLATE_THREADS`；现行方法 → `NVMTL_PRESENT_INLINE`；VR 预渲染帧数 → `NVMTL_GSUB_INFLIGHT`；MetalFX 超分（驱动钩子）→ `NVMTL_DLSS`/`_FG`/`_RR`；电源管理模式（最高性能优先）→ 守护保持 RM `NV2080_CTRL_PERF_BOOST` `BOOST_TO_MAX`。
+  - **绿点 · Metal 全局覆盖层（18 项，注入库 `libcmp40hx3d.dylib`）**：采样器层 5（各向异性过滤、纹理过滤-质量/三线性/各向异性采样优化/负 LOD 偏移）、呈现层 3（垂直同步/三重缓冲/后台最大帧率）、屏幕空间后处理 6（锐化/FXAA/环境光吸收/灰度纠正/MFAA/VR 可变速率超级取样）、强制 MSAA 3（模式/设置/透明度）、OpenGL 渲染 GPU 1。
+  - **灰点（3 项，本机不支持）**：CUDA - GPUs、CUDA - 系统内存回退策略、OpenGL GDI 兼容性（如实说明原因，不伪造生效）。
 - **程序设置（即开启 40HX 独立渲染）**：
   - 添加 `.app` 或命令行程序，逐项设置「跟随全局」或独立覆盖值。
   - 「最大帧速率」支持 NVMTL 原生按程序名语法（`程序名=帧率,*=默认`）写入 `nvrm610.conf`，正常启动该程序即生效。
@@ -56,13 +56,24 @@
 - **通用**：外观（跟随系统/浅色/深色）、侧栏底部实时状态显隐、硬件刷新间隔（1s/2s/5s）、登录自动启动（`SMAppService`）、打开配置与日志目录、恢复面板默认显示设置。
 - **语言**：简体中文 / English / 繁體中文 即时切换（覆盖 3D 设置项、选项、说明、侧栏与弹窗）。
 - **实验性功能**：「显示与信号输出」开关与风险说明。
-- **关于与版本更新**：显示当前版本 **v1.0**；**检查更新**按钮真实请求本项目 GitHub Releases API 返回最新发布信息并可在浏览器打开发布页；点击「关于」弹出独立窗口展示 Windows 版功能对照与免责说明。
+- **关于与版本更新**：显示当前版本 **v1.05**；**检查更新**按钮真实请求本项目 GitHub Releases API 返回最新发布信息并可在浏览器打开发布页；点击「关于」弹出独立窗口展示 Windows 版功能对照与免责说明。
 
 ### 7. MetalFX 超分（3D / 计算设置 分组）
 - **能力探测**：真机实时查询 `supportsDevice`——Spatial / Temporal 为支持（Temporal 输入缩放 1.0×–2.0×），Frame Interpolator / Denoised Scaler 为不支持并如实置灰。
 - **实时预览**：40HX 离屏渲染 960×540 → MetalFX 2× → 1920×1080，四档切换（原生 / 低分辨率直出 / Spatial / Temporal）与实时 FPS；Temporal 带 MRT 运动矢量、深度与 Halton 亚像素 jitter。
 - **基准**：原生 / 低分辨率直出 / Spatial 2× / Temporal 2× 四组实测（FPS、GPU ms/帧、相对原生倍数、PSNR），RUSD 同步采功耗/频率/利用率；证据导出到 `~/Library/Application Support/CMP40HX-ControlPanel/metalfx-evidence/`（同名 PNG 覆盖 + `report.txt`）。
 - 本机实测（`work=1024`）：Spatial 481 FPS（2.49× 原生，PSNR 29.30 dB）、Temporal 217 FPS（1.13×，PSNR 30.41 dB）。详见仓库 `Docs/evidence/metalfx-20261231/`。
+
+### 8. 系统体检 · 扩展驱动体检与补全（v1.05）
+- 「扫描扩展驱动」列出 `/Library/Extensions` 全部扩展（名称 / 版本 / 修改时间 / 是否已载入），并补列 AuxKC / EFI 注入的第三方扩展。
+- NVAccel / NVRMFB / NVRMAGDC 缺失时可从内置源（`Resources/KextRepo/`）一键补全；另提供「重建 AuxKC（管理员）」（`kmutil create -n aux`，旧文件先备份）。
+
+### 9. FSR 超分（3D / 计算设置 分组，v1.05）
+- 由 AMD GPUOpen `ffx_fsr1.h`（MIT）移植的 **EASU + RCAS**（FSR 1.x 空间超分）Metal 实现；三档预览（原生 / 低分辨率直出 / FSR）、RCAS 锐度滑条、离屏自测。
+- 如实标注：FSR 4 为 AMD RDNA4 独占、本机不可用；FSR 2/3 时域管线无官方 Metal 移植。
+
+### 10. CLI `cmp40hx-ctl` 与带注释驱动配置（v1.05）
+- `list / status / get / set / unset / reset / diff / backup / restore`，直接读写 `nvrm610.conf` 用户块；配套 `NVMTL-DRIVER-KEYS.md` 与 `nvrm610-user-example.conf`。
 
 ## 目录结构
 - `Sources/ControlPanelMain.swift`：主窗口外壳、侧栏分类与可见性规则、设置入口。
